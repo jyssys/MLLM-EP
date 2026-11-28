@@ -12,8 +12,12 @@ def select(root, include_kineto):
         path = root/"state"/name
         if path.is_file():
             paths.add(path.relative_to(root))
-    for name in ("study_config.json","moe_layout.json","backend_facts.json","*_nixl_reads.json*","*_decode_calibration.json"):
+    for name in ("study_config.json","moe_layout.json","backend_facts.json","*_nixl_reads.json*","*_decode_calibration.json",
+                 "D0_engine_metrics.jsonl","d_token_clock.jsonl","d_scheduler_trace.jsonl"):
         paths.update(path.relative_to(root) for path in (root/"online").glob(name) if path.is_file())
+    for name in ("d_token_clock.jsonl","d_scheduler_trace.jsonl"):
+        if (root/name).is_file():
+            paths.add(Path(name))
     return sorted(paths)
 
 

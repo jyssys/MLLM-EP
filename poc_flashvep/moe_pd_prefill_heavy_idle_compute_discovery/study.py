@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 import json
 import os
@@ -13,6 +14,9 @@ import time
 import aiohttp
 
 from ..pd_resource_complementary_parallelism import moe_ep_native, native
+from ..pd_resource_complementary_parallelism.decode_stream import CONNECTION_KEEPALIVE_S
+from .backlog_dispatch import BacklogDispatch
+from .idle_gate import IdleGate
 
 
 MODEL_REVISION = "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39"
@@ -112,8 +116,13 @@ async def worker_call(session,port,method,*args):
 
 
 async def run(args, servers, cases, decode_sources):
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=480),
-                                    connector=aiohttp.TCPConnector(limit=0),trust_env=False) as session:
+    async with AsyncExitStack() as resources, aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=480),
+                                    connector=aiohttp.TCPConnector(limit=0,keepalive_timeout=CONNECTION_KEEPALIVE_S),
+                                    trust_env=False) as session:
+        if args.decode_io_cpus:
+            from ..pd_resource_complementary_parallelism.decode_stream import IsolatedDecodeClient
+
+            args.decode_client = await resources.enter_async_context(IsolatedDecodeClient(args.decode_io_cpus))
         await asyncio.gather(*(native.ready(session,server) for server in servers))
         p = [port for label,port,_ in servers if label.startswith("P")]
         d = [port for label,port,_ in servers if not label.startswith("P")]
@@ -124,7 +133,7 @@ async def run(args, servers, cases, decode_sources):
         native.write(args.out/"warmup.json",warm)
         if not all(row["status"]=="OK" for row in warm):
             raise RuntimeError("Native warmup failed")
-        if args.activity_library:
+        if args.activity_library or args.cross_layer_blocks:
             layouts = {}
             for role,port,_ in servers:
                 async with session.post(native.URL(port,"collective_rpc"),json={"method":"study_cache_layout"}) as response:
@@ -143,7 +152,16 @@ async def run(args, servers, cases, decode_sources):
                 experts[role] = {"results":ranks}
             native.write(args.out/"moe_layout.json",experts)
         global_natural = args.natural
+        deflect_at = args.deflect_at
         for case in cases:
+            args.deflect_at = args.route_case.get(case.label,deflect_at)
+            if case.label in args.gate_case:
+                backlog, limit = args.gate_case[case.label]
+                args.idle_gate = IdleGate(backlog, limit, args.max_helper_tokens)
+            else:
+                args.idle_gate = None
+            dispatch = args.dispatch_case.get(case.label)
+            args.backlog_dispatch = BacklogDispatch(*dispatch,args.max_helper_tokens) if dispatch else None
             args.natural = global_natural or case.label in args.natural_case
             raw = case.label,case.source,case.rows,case.qps
             if case.label in args.profile:
@@ -183,6 +201,22 @@ def main():
     parser.add_argument("--profile",action="append",default=[])
     parser.add_argument("--shape",action="append",default=[])
     parser.add_argument("--deflect-at",type=int,default=0)
+    parser.add_argument("--gate-case",action="append",default=[],metavar="LABEL:P_BACKLOG:NATIVE_LIMIT")
+    parser.add_argument("--dispatch-case",action="append",default=[],metavar="LABEL:P_CREDITS:BACKLOG:NATIVE_LIMIT")
+    parser.add_argument("--route-case",action="append",default=[],metavar="LABEL:P_BACKLOG")
+    parser.add_argument("--d-scheduler-cls")
+    parser.add_argument("--d-scheduler-trace")
+    parser.add_argument("--d-token-clock")
+    parser.add_argument("--d-engine-metrics",action="store_true")
+    parser.add_argument("--p-cpus")
+    parser.add_argument("--d-cpus")
+    parser.add_argument("--client-cpus")
+    parser.add_argument("--decode-io-cpus",help="Measure D SSE on an independent local process with these CPUs")
+    parser.add_argument("--latency-only",action="store_true",help="Keep counter snapshots, skip periodic polling during traffic")
+    parser.add_argument("--cross-layer-blocks",action="store_true")
+    parser.add_argument("--nixl-push",action="store_true")
+    parser.add_argument("--block-size",type=int,choices=(16,32,64),default=16)
+    parser.add_argument("--max-helper-tokens",type=int,default=16384)
     parser.add_argument("--prefix-fraction",type=float,help="P fraction for the static Generic Token Split")
     parser.add_argument("--natural",action="store_true")
     parser.add_argument("--natural-case",action="append",default=[])
@@ -201,6 +235,54 @@ def main():
     labels = {case.label for case in cases}
     if len(labels) != len(cases):
         parser.error("Cohort labels must be unique")
+    gate_cases = {}
+    for specification in args.gate_case:
+        try:
+            label,backlog,limit = specification.split(":")
+            backlog,limit = int(backlog),int(limit)
+        except ValueError:
+            parser.error("Invalid exclusive D gate")
+        if label not in labels or label in gate_cases or min(backlog,limit)<0:
+            parser.error("Use one gate with nonnegative limits per listed cohort")
+        gate_cases[label] = backlog,limit
+    if gate_cases and (args.layout!="pd" or args.prefix_fraction is not None or args.deflect_at or args.profile):
+        parser.error("Test the exclusive D gate separately from ordinary deflection, token split and profiling")
+    args.gate_case = gate_cases
+    route_cases = {}
+    for specification in args.route_case:
+        try:
+            label,backlog = specification.split(":")
+            backlog = int(backlog)
+        except ValueError:
+            parser.error("Invalid D-local request routing")
+        if label not in labels or label in route_cases or label in gate_cases or backlog<1:
+            parser.error("Use one route with a positive P backlog for an eligible cohort")
+        route_cases[label] = backlog
+    if (route_cases or args.d_scheduler_cls) and (args.layout!="pd" or args.prefix_fraction is not None):
+        parser.error("Test the D scheduler and whole routing in the full-PD configuration")
+    if args.d_scheduler_trace and (not args.d_scheduler_cls or not Path(args.d_scheduler_trace).is_absolute()):
+        parser.error("Provide a custom D scheduler and an absolute file for diagnostic scheduler tracing")
+    if args.d_token_clock and (not args.d_scheduler_cls or not Path(args.d_token_clock).is_absolute()):
+        parser.error("Provide a custom scheduler and an absolute file for the diagnostic token clock")
+    if args.d_engine_metrics and args.layout!="pd":
+        parser.error("Engine metrics collection is a D-only option")
+    if args.decode_io_cpus and (args.layout!="pd" or args.profile or args.decode_case):
+        parser.error("Use the isolated D HTTP reader for full PD serving comparisons")
+    args.route_case = route_cases
+    dispatch_cases = {}
+    for specification in args.dispatch_case:
+        try:
+            label,credits,backlog,limit = specification.split(":")
+            credits,backlog,limit = int(credits),int(backlog),int(limit)
+        except ValueError:
+            parser.error("Invalid P FIFO dispatch configuration")
+        if (label not in labels or label in dispatch_cases or label in gate_cases or label in route_cases
+                or credits<1 or min(backlog,limit)<0):
+            parser.error("Use one FIFO dispatch with positive P credits and nonnegative limits per cohort")
+        dispatch_cases[label] = credits,backlog,limit
+    if dispatch_cases and (args.layout!="pd" or args.deflect_at or args.prefix_fraction is not None or args.profile):
+        parser.error("Test FIFO dispatch independently of token split, global deflection and profiling")
+    args.dispatch_case = dispatch_cases
     if (set(args.profile)|set(args.shape)|set(args.natural_case))-labels:
         parser.error("Observed and Natural EOS labels must name requested cases")
     if (args.profile or args.shape) and (args.layout != "pd" or not args.activity_library
@@ -219,21 +301,46 @@ def main():
         parser.error("Deflection and prepared decode require PD")
     if args.prefix_fraction is not None and (not 0<args.prefix_fraction<1 or args.deflect_at):
         parser.error("Use a positive partial prefix fraction with its own comparison arm")
+    if (args.cross_layer_blocks or args.block_size!=16) and (args.layout!="pd" or args.prefix_fraction is not None):
+        parser.error("Transport layout experiments use the full PD handoff")
+    if args.nixl_push and (args.layout!="pd" or args.prefix_fraction is not None or args.decode_case or args.nixl_observer_source):
+        parser.error("NIXL Push requires paired whole-request PD and excludes READ-only diagnostics")
     expected = 1 if args.layout=="prefill" else 2
     if len(os.environ["CUDA_VISIBLE_DEVICES"].split(",")) != expected:
         parser.error("The lease must exactly match the worker placement")
     args.mode = args.layout if args.layout in ("pd","prefill") else "dp"
     args.attention,args.p_tp,args.apc,args.no_chunk = "FLASH_ATTN",1,False,False
     args.profile_case,args.shape_case = None,None
-    args.cross_layer_blocks,args.enforce_eager = False,False
+    args.force_hnd,args.enforce_eager = args.cross_layer_blocks,False
     args.decode_all2all_backend,args.decode_batch_tokens = None,None
     args.prefix_connector_module = f"{__package__}.token_connector" if args.prefix_fraction is not None else None
-    extension = args.layout_audit or args.nixl_observer_source
+    extension = args.layout_audit or args.nixl_observer_source or args.cross_layer_blocks
     args.worker_extension = f"{__package__}.layout_worker.LayoutWorker" if extension else None
+    groups = []
+    for text in (args.p_cpus,args.d_cpus,args.client_cpus,args.decode_io_cpus):
+        if text:
+            try:
+                cpus = {int(cpu) for cpu in text.split(",")}
+            except ValueError:
+                parser.error("Provide CPU affinity as comma-separated CPU IDs")
+            if not cpus<=os.sched_getaffinity(0) or any(cpus&group for group in groups):
+                parser.error("Affinity needs authorized CPUs disjoint across P, D and client")
+            groups.append(cpus)
     args.out.mkdir(parents=True,exist_ok=False)
+    if args.d_engine_metrics:
+        from .engine_metrics import prepare_stat_logger_overlay
+
+        args.d_engine_overlay = str(prepare_stat_logger_overlay(args.out/".engine-stats-plugin"))
+    source_files = [Path(__file__),Path(native.__file__),Path(native.__file__).with_name("decode_stream.py")]
+    for name in ("backlog_dispatch.py","idle_gate.py","decode_priority_scheduler.py","engine_metrics.py"):
+        path = Path(__file__).with_name(name)
+        if path.is_file():
+            source_files.append(path)
     native.write(args.out/"study_config.json",{**vars(args),"model_revision":MODEL_REVISION,
                                                "slo":native.SLO,"source_revision":MODEL_REVISION,
                                                "slo_units":"milliseconds"} | {
+            "experiment_source_sha256":{path.name:native.sha256(path.read_bytes()).hexdigest() for path in source_files},
+            "client_connection_keepalive_s":CONNECTION_KEEPALIVE_S,
             "out":str(args.out),"activity_library":str(args.activity_library),
             "nixl_observer_sha256":native.sha256(Path(args.nixl_observer_source).read_bytes()).hexdigest()
             if args.nixl_observer_source else None})
@@ -249,6 +356,8 @@ def main():
             member = index if role=="R" else 0
             servers.append(native.launch(args,role,member,start,ntp,args.port+index))
         args.batch_tokens = configured
+        if args.client_cpus:
+            os.sched_setaffinity(0,{int(cpu) for cpu in args.client_cpus.split(",")})
         asyncio.run(run(args,servers,cases,decode))
     finally:
         for _,_,process in servers:

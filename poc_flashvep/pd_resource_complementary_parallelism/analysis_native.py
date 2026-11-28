@@ -27,6 +27,8 @@ PROM_COUNTERS = {"vllm:num_preemptions_total", "vllm:prompt_tokens_by_source_tot
                  "vllm:request_queue_time_seconds_sum", "vllm:request_prefill_time_seconds_count",
                  "vllm:request_prefill_time_seconds_sum", "vllm:request_decode_time_seconds_count",
                  "vllm:request_decode_time_seconds_sum", "vllm:nixl_bytes_transferred_count",
+                 "vllm:request_time_per_output_token_seconds_count", "vllm:request_time_per_output_token_seconds_sum",
+                 "vllm:inter_token_latency_seconds_count", "vllm:inter_token_latency_seconds_sum",
                  "vllm:nixl_bytes_transferred_sum", "vllm:nixl_xfer_time_seconds_count",
                  "vllm:nixl_xfer_time_seconds_sum", "vllm:nixl_post_time_seconds_count",
                  "vllm:nixl_post_time_seconds_sum", "vllm:nixl_num_failed_transfers_total",

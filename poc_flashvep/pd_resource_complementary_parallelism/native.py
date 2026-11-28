@@ -14,6 +14,8 @@ import time
 
 import aiohttp
 
+from .decode_stream import read_d_stream
+
 GIB = 1024**3
 MODEL = "study"
 SLO = {"ttft_ms": 5000, "tpot_ms": 33, "max_itl_ms": 34}
@@ -35,7 +37,7 @@ def launch(args, role, member, start_device, tp, port):
     command = [
         sys.executable, "-m", "vllm.entrypoints.openai.api_server", "--host", "127.0.0.1", "--port", str(port),
         "--model", args.model, "--served-model-name", MODEL, "--dtype", "bfloat16",
-        "--max-model-len", str(args.max_model_len), "--block-size", "16",
+        "--max-model-len", str(args.max_model_len), "--block-size", str(getattr(args,"block_size",16)),
         "--max-num-batched-tokens", str(args.batch_tokens),
         "--max-num-seqs", str(args.max_seqs), "--generation-config", "vllm",
         "--tensor-parallel-size", str(tp), "--kv-cache-memory-bytes", str(int(args.cache_gib * GIB)),
@@ -45,11 +47,33 @@ def launch(args, role, member, start_device, tp, port):
     ]
     if role in ("P", "D"):
         handoff = {"kv_connector": "NixlConnector", "kv_role": "kv_producer" if role == "P" else "kv_consumer"}
+        if getattr(args,"nixl_push",False):
+            handoff.update(kv_connector="NixlPushConnector",kv_load_failure_policy="fail")
         if module := getattr(args,"prefix_connector_module",None):
             handoff.update(kv_connector="ExactTextPrefixNixlConnector",kv_connector_module_path=module)
         if args.cross_layer_blocks:
             handoff["kv_connector_extra_config"] = {"enable_cross_layers_blocks": True}
+            if getattr(args,"force_hnd",False):
+                env["VLLM_KV_CACHE_LAYOUT"] = "HND"
         command += ["--kv-transfer-config", json.dumps(handoff)]
+    if role == "D" and (scheduler := getattr(args,"d_scheduler_cls",None)):
+        command += ["--scheduler-cls",scheduler]
+        if trace := getattr(args,"d_scheduler_trace",None):
+            env["MOE_IDLE_SCHEDULER_TRACE"] = str(trace)
+        if token_clock := getattr(args,"d_token_clock",None):
+            env["MOE_IDLE_TOKEN_CLOCK"] = str(token_clock)
+    if role == "D" and (overlay := getattr(args,"d_engine_overlay",None)):
+        from ..moe_pd_prefill_heavy_idle_compute_discovery.engine_metrics import PLUGIN_NAME
+
+        pythonpath = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = os.pathsep.join([overlay,pythonpath]) if pythonpath else overlay
+        env["MOE_IDLE_ENGINE_METRICS"] = str((args.out/"D0_engine_metrics.jsonl").resolve())
+        if "VLLM_PLUGINS" in env:
+            plugins = [p for p in env["VLLM_PLUGINS"].split(",") if p and p!=PLUGIN_NAME]
+            env["VLLM_PLUGINS"] = ",".join([*plugins,PLUGIN_NAME])
+    cpus = getattr(args,"p_cpus",None) if role in ("P","PREF") else getattr(args,"d_cpus",None)
+    if cpus:
+        command = ["taskset","--cpu-list",cpus,*command]
     extension = getattr(args,"worker_extension",None)
     if args.activity_library or args.shape_case or args.cross_layer_blocks or extension:
         env.update(VLLM_SERVER_DEV_MODE="1")
@@ -146,14 +170,23 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     d = min(candidates, key=outstanding.get)
     prompt = row["prompt_token_ids"]
     result = {"id": row["request_id"], "arrival": deadline, "start": start, "input": len(prompt),
-              "P_port": p, "D_port": d, "expected_output": row["output_tokens"]}
+              "P_port": p, "D_port": d, "expected_output": row["output_tokens"], "study_request_index":index}
     tokens, stamp, event_sizes = [], [], []
     base = {"model": MODEL, "prompt": prompt, "temperature": 0.0,
             "max_tokens": row["output_tokens"], "ignore_eos": not args.natural, "stream": True,
             "return_token_ids": True}
     request_id = f"pd-study-{index}"
+    push = getattr(args,"nixl_push",False)
+    p_request_id = request_id if push else request_id+":P"
+    d_request_id = request_id if push else request_id+":D"
     deflected = bool(args.mode == "pd" and args.deflect_at and outstanding[p] >= args.deflect_at
                      and outstanding[d] == 0)
+    gate = getattr(args, "idle_gate", None)
+    broker = getattr(args, "backlog_dispatch", None)
+    reserved = False
+    if gate:
+        deflected, result["gate_reason"] = gate.route(outstanding[p], len(prompt))
+        reserved = deflected
     fraction = getattr(args, "prefix_fraction", None)
     result["execution"] = ("D_local_prefill" if deflected else
                            "PD_token_suffix" if fraction is not None else
@@ -162,7 +195,15 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
         # Independent P service reference. This is an internal one-token stage
         # calibration. All end-to-end fixed serving requests use at least 16.
         base["max_tokens"] = 1
+    route = None
     try:
+        if broker:
+            route = await broker.enter(len(prompt))
+            deflected = route.helper
+            if deflected:
+                result["execution"] = "D_local_prefill"
+        if deflected and getattr(args,"d_scheduler_cls",None):
+            base["vllm_xargs"] = {"moe_idle_assist": 1}
         if args.mode == "pd" and not deflected:
             provisional = dict(base, max_tokens=1, stream=False, ignore_eos=True)
             if fraction is not None:
@@ -178,7 +219,7 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
             outstanding[p] += 1
             try:
                 async with session.post(URL(p, "v1/completions"), json=provisional,
-                                        headers={"x-request-id": request_id + ":P"}) as response:
+                                        headers={"x-request-id": p_request_id}) as response:
                     warm = await response.json()
                     if not response.ok:
                         raise RuntimeError(f"P {response.status}: {str(warm)[:1200]}")
@@ -200,26 +241,23 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
             result["remote_block_groups"] = [len(g) for g in blocks] if blocks and isinstance(blocks[0], list) else [len(blocks)]
             d = min(decode, key=outstanding.get)
             result["D_port"] = d
+            if gate:
+                await gate.enter_native()
+                reserved = True
+            if broker:
+                await broker.enter_native(route)
         result["d_submit"] = time.monotonic()
         outstanding[d] += 1
         try:
-            async with session.post(URL(d, "v1/completions"), json=base,
-                                    headers={"x-request-id": request_id + ":D"}) as response:
-                if not response.ok:
-                    raise RuntimeError(f"D {response.status}: {(await response.text())[:1200]}")
-                async for raw in response.content:
-                    if not raw.startswith(b"data:") or raw.strip() == b"data: [DONE]":
-                        continue
-                    obj = json.loads(raw[5:])
-                    if "error" in obj:
-                        raise RuntimeError(str(obj["error"])[:1200])
-                    for chunk in obj.get("choices", ()):
-                        incoming = chunk.get("token_ids") or []
-                        if incoming:
-                            now = time.monotonic()
-                            tokens.extend(incoming)
-                            stamp.extend([now] * len(incoming))
-                            event_sizes.append(len(incoming))
+            if decode_client := getattr(args,"decode_client",None):
+                reply = await decode_client.stream(d,base,d_request_id)
+                result.update(d_submit=reply.d_submit,d_client_forwarded=reply.forwarded_at,
+                              d_stream_finish=reply.stream_finish)
+                tokens,stamp,event_sizes = reply.tokens,reply.stamps,reply.groups
+                if reply.error:
+                    raise RuntimeError(reply.error)
+            else:
+                await read_d_stream(session,d,base,d_request_id,tokens,stamp,event_sizes)
         finally:
             outstanding[d] -= 1
         if not stamp or (not args.natural and len(tokens) != base["max_tokens"]):
@@ -232,6 +270,12 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
                       slo_pass=ttft <= SLO["ttft_ms"] and tpot <= SLO["tpot_ms"] and max(itl, default=0) <= SLO["max_itl_ms"])
     except (TimeoutError, aiohttp.ClientError, RuntimeError, KeyError, ValueError) as error:
         result.update(status="FAILED", error=str(error), slo_pass=False)
+    finally:
+        if reserved:
+            gate.leave(deflected, success=result.get("status")=="OK")
+        if route:
+            broker.leave(route,d_uncertain="d_submit" in result and result.get("status")!="OK")
+            result.update(route.receipt())
     result.update(finish=time.monotonic(), tokens=tokens, token_times=stamp, sse_groups=event_sizes)
     return result
 
@@ -266,10 +310,12 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
         await reset_profiler(session, profile_servers, "start_profile", out, args.activity_library)
     if shape_observed:
         await shapes(session, servers, "start")
-    from .telemetry import poll_gpu
+    observers = []
+    if not getattr(args,"latency_only",False):
+        from .telemetry import poll_gpu
 
-    sampler = asyncio.create_task(sample_queues(session, servers, out / "queues.jsonl"))
-    monitor = asyncio.create_task(poll_gpu(out / "gpu.jsonl"))
+        observers = [asyncio.create_task(sample_queues(session, servers, out / "queues.jsonl")),
+                     asyncio.create_task(poll_gpu(out / "gpu.jsonl"))]
     start = time.monotonic() + 0.2
     origin = time.time() - time.monotonic()
     tasks = [asyncio.create_task(generate(session, args, row, start + row["arrival_unit_s"] / rate,
@@ -280,9 +326,9 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
             row = await task
             results.append(row)
             f.write(json.dumps(row) + "\n")
-    sampler.cancel()
-    monitor.cancel()
-    await asyncio.gather(sampler, monitor, return_exceptions=True)
+    for observer in observers:
+        observer.cancel()
+    await asyncio.gather(*observers, return_exceptions=True)
     if profiled:
         await reset_profiler(session, profile_servers, "stop_profile", out, args.activity_library)
     if shape_observed:
@@ -302,6 +348,9 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
         "slo": SLO, "natural": args.natural, "trace_sha256": sha256(source.read_bytes()).hexdigest(),
         "cache_gib_per_device": args.cache_gib, "batch_tokens": args.batch_tokens,
         "prefill_workers": len(prefill), "decode_workers": len(decode), "p_tp": args.p_tp,
+        "periodic_host_sampling": bool(observers),
+        "nixl_transport": "push" if getattr(args,"nixl_push",False) else "pull",
+        "split_decode_reader": bool(getattr(args,"decode_client",None)),
     })
     print(name + suffix, len(results), sum(row["status"] == "OK" for row in results), flush=True)
     if not any(row["status"] == "OK" for row in results):
