@@ -45,15 +45,18 @@ def launch(args, role, member, start_device, tp, port):
     ]
     if role in ("P", "D"):
         handoff = {"kv_connector": "NixlConnector", "kv_role": "kv_producer" if role == "P" else "kv_consumer"}
+        if module := getattr(args,"prefix_connector_module",None):
+            handoff.update(kv_connector="ExactTextPrefixNixlConnector",kv_connector_module_path=module)
         if args.cross_layer_blocks:
             handoff["kv_connector_extra_config"] = {"enable_cross_layers_blocks": True}
         command += ["--kv-transfer-config", json.dumps(handoff)]
-    if args.activity_library or args.shape_case or args.cross_layer_blocks:
+    extension = getattr(args,"worker_extension",None)
+    if args.activity_library or args.shape_case or args.cross_layer_blocks or extension:
         env.update(VLLM_SERVER_DEV_MODE="1")
         if args.activity_library:
             env.update(PD_ACTIVITY_LIBRARY=str(args.activity_library.resolve()),
                        PD_ACTIVITY_OUTPUT=str((args.out / "activity" / label).resolve()))
-        command += ["--worker-extension-cls",
+        command += ["--worker-extension-cls", extension or
                     "poc_flashvep.pd_resource_complementary_parallelism.kernel_worker.KernelActivityWorker"]
     if args.profile_case and not args.activity_library:
         command += ["--profiler-config", json.dumps({
@@ -151,7 +154,9 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     request_id = f"pd-study-{index}"
     deflected = bool(args.mode == "pd" and args.deflect_at and outstanding[p] >= args.deflect_at
                      and outstanding[d] == 0)
+    fraction = getattr(args, "prefix_fraction", None)
     result["execution"] = ("D_local_prefill" if deflected else
+                           "PD_token_suffix" if fraction is not None else
                            "PD_handoff" if args.mode == "pd" else "local")
     if args.mode == "prefill":
         # Independent P service reference. This is an internal one-token stage
@@ -160,6 +165,12 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     try:
         if args.mode == "pd" and not deflected:
             provisional = dict(base, max_tokens=1, stream=False, ignore_eos=True)
+            if fraction is not None:
+                cut = int(len(prompt) * fraction) // 16 * 16
+                if not 0 < cut < len(prompt):
+                    raise ValueError("Token split requires a nonempty page-aligned prefix and suffix")
+                provisional["prompt"] = prompt[:cut]
+                result.update(p_cut_tokens=cut, d_suffix_tokens=len(prompt)-cut)
             provisional["kv_transfer_params"] = {
                 "do_remote_decode": True, "do_remote_prefill": False,
                 "remote_engine_id": None, "remote_block_ids": None, "remote_host": None, "remote_port": None,
@@ -175,6 +186,11 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
                 outstanding[p] -= 1
             result["p_finish"] = time.monotonic()
             base["kv_transfer_params"] = warm["kv_transfer_params"]
+            if fraction is not None and base["kv_transfer_params"].get("remote_num_tokens") != cut:
+                raise RuntimeError("P did not export the exact frozen prefix cut")
+            if fraction is not None:
+                base["kv_transfer_params"]["moe_campaign_text_prefix"] = {
+                    "prefix_tokens":cut,"full_prompt_tokens":len(prompt)}
             result["serialized_kv_handoff_metadata_bytes"] = len(
                 json.dumps(base["kv_transfer_params"], separators=(",", ":")).encode()
             )
@@ -278,6 +294,7 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
         "profile_roles": [server[0] for server in profile_servers] if profiled else [],
         "start": start, "clock_epoch_minus_mono": origin,
         "nixl_cross_layer_blocks_requested": args.cross_layer_blocks, "deflect_at": args.deflect_at,
+        "prefix_fraction": getattr(args,"prefix_fraction",None),
         "deflected_count": sum(r["execution"] == "D_local_prefill" for r in results),
         "deflected_completed_input_tokens": sum(r["input"] for r in results
                                                if r["execution"] == "D_local_prefill" and r["status"] == "OK"),

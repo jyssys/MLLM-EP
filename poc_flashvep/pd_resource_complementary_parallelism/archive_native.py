@@ -31,12 +31,12 @@ def allowed(source, full):
             yield rel
 
 
-def pack(source, groups, target, include_kineto):
+def pack(source, groups, target, include_kineto, select=allowed):
     files = []
     with target.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as zipped:
         with tarfile.open(fileobj=zipped, mode="w") as archive:
             for group in groups:
-                for relative in allowed(source / group, include_kineto):
+                for relative in select(source / group, include_kineto):
                     name = Path(group) / relative
                     path = source / name
                     info = archive.gettarinfo(str(path), arcname=str(name))

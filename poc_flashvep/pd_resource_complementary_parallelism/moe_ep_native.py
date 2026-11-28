@@ -46,6 +46,9 @@ def launch(args, role, start_device, port):
     ]
     if args.enforce_eager:
         command.append("--enforce-eager")
+    if extension := getattr(args,"worker_extension",None):
+        env["VLLM_SERVER_DEV_MODE"] = "1"
+        command += ["--worker-extension-cls",extension]
     if args.profile_case:
         command += ["--profiler-config", json.dumps({
             "profiler": "torch", "torch_profiler_dir": str((args.out / "profiles" / label).resolve()),
