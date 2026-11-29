@@ -266,8 +266,8 @@ def main():
         parser.error("Provide a custom scheduler and an absolute file for the diagnostic token clock")
     if args.d_engine_metrics and args.layout!="pd":
         parser.error("Engine metrics collection is a D-only option")
-    if args.decode_io_cpus and (args.layout!="pd" or args.profile or args.decode_case):
-        parser.error("Use the isolated D HTTP reader for full PD serving comparisons")
+    if args.decode_io_cpus and (args.layout=="prefill" or args.decode_case):
+        parser.error("Use the isolated streaming HTTP reader for full serving comparisons")
     args.route_case = route_cases
     dispatch_cases = {}
     for specification in args.dispatch_case:

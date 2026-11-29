@@ -58,6 +58,10 @@ def launch(args, role, start_device, port):
     if args.mode == "pd":
         handoff = {"kv_connector": "NixlConnector", "kv_role": "kv_producer" if role == "P" else "kv_consumer"}
         command += ["--kv-transfer-config", json.dumps(handoff)]
+    if role == "R":
+        cpus = ",".join(group for group in (getattr(args, "p_cpus", None), getattr(args, "d_cpus", None)) if group)
+        if cpus:
+            command = ["taskset", "--cpu-list", cpus, *command]
     native.write(args.out / f"{label}_command.json", {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]})
     with (args.out / f"{label}.log").open("x") as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT)

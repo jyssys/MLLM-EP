@@ -72,6 +72,12 @@ def launch(args, role, member, start_device, tp, port):
             plugins = [p for p in env["VLLM_PLUGINS"].split(",") if p and p!=PLUGIN_NAME]
             env["VLLM_PLUGINS"] = ",".join([*plugins,PLUGIN_NAME])
     cpus = getattr(args,"p_cpus",None) if role in ("P","PREF") else getattr(args,"d_cpus",None)
+    if role == "R":
+        first = getattr(args, "p_cpus", None)
+        if tp > 1:
+            cpus = ",".join(group for group in (first, cpus) if group)
+        elif member == 0 and first:
+            cpus = first
     if cpus:
         command = ["taskset","--cpu-list",cpus,*command]
     extension = getattr(args,"worker_extension",None)

@@ -81,7 +81,10 @@ class KernelActivityWorker:
         for tag in ("exported", "dropped", "invalid"):
             getattr(lib, "pd_activity_" + tag).restype = ctypes.c_uint64
         torch.cuda.synchronize()
-        rc = lib.pd_activity_start(256)
+        buffer_mib = int(os.environ.get("PD_ACTIVITY_BUFFER_MIB", "256"))
+        if not 8 <= buffer_mib <= 4096:
+            raise ValueError("CUPTI host collection buffer must be between 8 and 4096 MiB")
+        rc = lib.pd_activity_start(buffer_mib)
         if rc:
             raise RuntimeError(f"CUPTI start failed with {rc}")
         self._pd_kernel_activity = (lib, clock(lib))
