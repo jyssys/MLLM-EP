@@ -34,11 +34,12 @@ def launch(args, role, member, start_device, tp, port):
                         "VLLM_NIXL_SIDE_CHANNEL_PORT": str(port + 1000),
                         "VLLM_NIXL_SIDE_CHANNEL_HOST": "127.0.0.1", "PYTHONHASHSEED": "0"}
     env.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
+    decode_budget = getattr(args, "independent_d_batch_tokens", None) if role == "D" else None
     command = [
         sys.executable, "-m", "vllm.entrypoints.openai.api_server", "--host", "127.0.0.1", "--port", str(port),
         "--model", args.model, "--served-model-name", MODEL, "--dtype", "bfloat16",
         "--max-model-len", str(args.max_model_len), "--block-size", str(getattr(args,"block_size",16)),
-        "--max-num-batched-tokens", str(args.batch_tokens),
+        "--max-num-batched-tokens", str(decode_budget or args.batch_tokens),
         "--max-num-seqs", str(args.max_seqs), "--generation-config", "vllm",
         "--tensor-parallel-size", str(tp), "--kv-cache-memory-bytes", str(int(args.cache_gib * GIB)),
         "--enable-prefix-caching" if args.apc else "--no-enable-prefix-caching",
@@ -56,6 +57,8 @@ def launch(args, role, member, start_device, tp, port):
             if getattr(args,"force_hnd",False):
                 env["VLLM_KV_CACHE_LAYOUT"] = "HND"
         command += ["--kv-transfer-config", json.dumps(handoff)]
+    if role in ("P", "D") and (speculative := getattr(args, f"{role.lower()}_speculative_config", None)):
+        command += ["--speculative-config", json.dumps(speculative)]
     if role == "D" and (scheduler := getattr(args,"d_scheduler_cls",None)):
         command += ["--scheduler-cls",scheduler]
         if trace := getattr(args,"d_scheduler_trace",None):
@@ -94,7 +97,11 @@ def launch(args, role, member, start_device, tp, port):
             "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
             "ignore_frontend": True,
         })]
-    write(args.out / f"{label}_command.json", {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]})
+    launch_receipt = {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]}
+    if getattr(args, "capture_launch_environment", False):
+        keys = ("VLLM_USE_V2_MODEL_RUNNER", "VLLM_KV_CACHE_LAYOUT", "VLLM_NIXL_SIDE_CHANNEL_PORT", "OMP_NUM_THREADS")
+        launch_receipt["runtime_environment"] = {key: env.get(key) for key in keys}
+    write(args.out / f"{label}_command.json", launch_receipt)
     with (args.out / f"{label}.log").open("x") as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT)
     return label, port, process
@@ -189,6 +196,8 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
                      and outstanding[d] == 0)
     gate = getattr(args, "idle_gate", None)
     broker = getattr(args, "backlog_dispatch", None)
+    early = getattr(args, "early_admission", None)
+    draft_claimed = False
     reserved = False
     if gate:
         deflected, result["gate_reason"] = gate.route(outstanding[p], len(prompt))
@@ -211,6 +220,9 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
         if deflected and getattr(args,"d_scheduler_cls",None):
             base["vllm_xargs"] = {"moe_idle_assist": 1}
         if args.mode == "pd" and not deflected:
+            if early:
+                d_reserved = outstanding[d] or (broker and broker.has_d_obligation)
+                result["early_draft_id"] = early.maybe_start(prompt, base["max_tokens"], outstanding[p], d_reserved)
             provisional = dict(base, max_tokens=1, stream=False, ignore_eos=True)
             if fraction is not None:
                 cut = int(len(prompt) * fraction) // 16 * 16
@@ -252,6 +264,9 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
                 reserved = True
             if broker:
                 await broker.enter_native(route)
+        if early:
+            result["early_drain_wait_ms"] = await early.before_decode()
+            draft_claimed = True
         result["d_submit"] = time.monotonic()
         outstanding[d] += 1
         try:
@@ -277,6 +292,8 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     except (TimeoutError, aiohttp.ClientError, RuntimeError, KeyError, ValueError) as error:
         result.update(status="FAILED", error=str(error), slo_pass=False)
     finally:
+        if draft_claimed:
+            early.release(result.get("status") == "OK")
         if reserved:
             gate.leave(deflected, success=result.get("status")=="OK")
         if route:

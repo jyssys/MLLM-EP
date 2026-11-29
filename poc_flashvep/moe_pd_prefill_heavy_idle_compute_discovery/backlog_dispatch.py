@@ -58,6 +58,10 @@ class BacklogDispatch:
         self._helper_active = False
         self.d_unavailable = False
 
+    @property
+    def has_d_obligation(self):
+        return bool(self._helper_active or self._active_d or self._pending_d)
+
     async def enter(self, prompt_tokens):
         self._require_available()
         if prompt_tokens < 1:
