@@ -41,11 +41,15 @@ def launch(args, role, member, start_device, tp, port):
         "--max-model-len", str(args.max_model_len), "--block-size", str(getattr(args,"block_size",16)),
         "--max-num-batched-tokens", str(decode_budget or args.batch_tokens),
         "--max-num-seqs", str(args.max_seqs), "--generation-config", "vllm",
-        "--tensor-parallel-size", str(tp), "--kv-cache-memory-bytes", str(int(args.cache_gib * GIB)),
+        "--tensor-parallel-size", str(tp),
         "--enable-prefix-caching" if args.apc else "--no-enable-prefix-caching",
         "--no-enable-chunked-prefill" if args.no_chunk else "--enable-chunked-prefill",
         "--enable-request-id-headers", "--attention-backend", args.attention,
     ]
+    if args.cache_gib is None:
+        command += ["--gpu-memory-utilization", str(args.gpu_memory_utilization)]
+    else:
+        command += ["--kv-cache-memory-bytes", str(int(args.cache_gib * GIB))]
     if role in ("P", "D"):
         handoff = {"kv_connector": "NixlConnector", "kv_role": "kv_producer" if role == "P" else "kv_consumer"}
         if getattr(args,"nixl_push",False):
@@ -57,7 +61,7 @@ def launch(args, role, member, start_device, tp, port):
             if getattr(args,"force_hnd",False):
                 env["VLLM_KV_CACHE_LAYOUT"] = "HND"
         command += ["--kv-transfer-config", json.dumps(handoff)]
-    if role in ("P", "D") and (speculative := getattr(args, f"{role.lower()}_speculative_config", None)):
+    if speculative := getattr(args, f"{role.lower()}_speculative_config", None):
         command += ["--speculative-config", json.dumps(speculative)]
     if role == "D" and (scheduler := getattr(args,"d_scheduler_cls",None)):
         command += ["--scheduler-cls",scheduler]
@@ -81,6 +85,8 @@ def launch(args, role, member, start_device, tp, port):
             cpus = ",".join(group for group in (first, cpus) if group)
         elif member == 0 and first:
             cpus = first
+    if affinity := getattr(args, "independent_worker_cpus", None):
+        cpus = affinity[start_device]
     if cpus:
         command = ["taskset","--cpu-list",cpus,*command]
     extension = getattr(args,"worker_extension",None)
@@ -97,6 +103,8 @@ def launch(args, role, member, start_device, tp, port):
             "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
             "ignore_frontend": True,
         })]
+    if flags := getattr(args, "additional_server_flags", None):
+        command += flags
     launch_receipt = {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]}
     if getattr(args, "capture_launch_environment", False):
         keys = ("VLLM_USE_V2_MODEL_RUNNER", "VLLM_KV_CACHE_LAYOUT", "VLLM_NIXL_SIDE_CHANNEL_PORT", "OMP_NUM_THREADS")
@@ -235,6 +243,7 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
                 "remote_engine_id": None, "remote_block_ids": None, "remote_host": None, "remote_port": None,
             }
             outstanding[p] += 1
+            result["p_submit"] = time.monotonic()
             try:
                 async with session.post(URL(p, "v1/completions"), json=provisional,
                                         headers={"x-request-id": p_request_id}) as response:
@@ -244,6 +253,9 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
             finally:
                 outstanding[p] -= 1
             result["p_finish"] = time.monotonic()
+            p_tokens = (warm.get("choices") or [{}])[0].get("token_ids")
+            if p_tokens:
+                result["p_probe_token"] = p_tokens[0]
             base["kv_transfer_params"] = warm["kv_transfer_params"]
             if fraction is not None and base["kv_transfer_params"].get("remote_num_tokens") != cut:
                 raise RuntimeError("P did not export the exact frozen prefix cut")
