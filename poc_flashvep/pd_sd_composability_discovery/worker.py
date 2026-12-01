@@ -184,12 +184,17 @@ class ComposabilityWorker(KernelActivityWorker):
         events, originals = [], []
         active = {}
         limit = 48000
+        stride = int(os.environ.get("ELASTIC_SCOPE_STRIDE", "1"))
+        steps = 0
+
+        def capturing():
+            return stride == 1 or steps % stride == 0
 
         def install(obj, attribute, label):
             original = getattr(obj, attribute)
 
             def measured(*args, **kwargs):
-                if len(events) >= limit:
+                if not capturing() or len(events) >= limit:
                     return original(*args, **kwargs)
                 begin, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
                 started = time.monotonic_ns()
@@ -212,6 +217,10 @@ class ComposabilityWorker(KernelActivityWorker):
         execute = self.execute_model
 
         def batch(scheduled):
+            nonlocal steps
+            steps += 1
+            if not capturing():
+                return execute(scheduled)
             active.clear()
             draft_slots = scheduled.scheduled_spec_decode_tokens.values()
             active.update(queries=scheduled.total_num_scheduled_tokens,
@@ -227,6 +236,8 @@ class ComposabilityWorker(KernelActivityWorker):
 
         def prepared(*args, **kwargs):
             indices, metadata = prepare(*args, **kwargs)
+            if not capturing():
+                return indices, metadata
             active["verifier_draft_rows"] = sum(metadata.num_draft_tokens) if metadata else 0
             active["prefill_rows"] = {
                 rid: min(rows, len(request.prompt_token_ids) - request.num_computed_tokens)
@@ -246,6 +257,8 @@ class ComposabilityWorker(KernelActivityWorker):
 
         def layout(*args, **kwargs):
             outcome = choose(*args, **kwargs)
+            if not capturing():
+                return outcome
             mode, batch_shape = outcome[:2]
             active.update(graph=mode.name, padded_queries=batch_shape.num_tokens)
             return outcome
@@ -261,7 +274,9 @@ class ComposabilityWorker(KernelActivityWorker):
         if hasattr(draft_model, "precompute_and_store_context_kv"):
             install(draft_model, "precompute_and_store_context_kv", "context_kv_projection")
         self._composition_hooks, self._composition_events, self._composition_limit = originals, events, limit
-        engine_observer.start()
+        self._composition_stride = stride
+        if stride == 1:
+            engine_observer.start()
         if "PD_ACTIVITY_LIBRARY" in os.environ:
             self.study_activity_start()
         return {"rank": self.rank}
@@ -277,4 +292,4 @@ class ComposabilityWorker(KernelActivityWorker):
                   for label, start, end, record, first, last in self._composition_events]
         self._composition_hooks, self._composition_events = [], []
         return {"rank": self.rank, "events": events, "truncated": len(events) >= self._composition_limit,
-                "engine": engine_observer.stop(), "kernel_activity": capture}
+                "engine": engine_observer.stop(), "kernel_activity": capture, "sample_stride": self._composition_stride}

@@ -127,22 +127,39 @@ async def run(args, servers, cases):
             receipt = await rpc(session, producers, "composability_omit_dflash_query")
             native.write(args.out / "dflash_producer_intervention.json", receipt)
         if args.skip_unused_dflash_queries:
-            receipt = await rpc(session, servers, "composability_skip_unused_dflash_queries")
+            replicas = [server for server in servers if server[0].startswith("R")]
+            receipt = await rpc(session, replicas, "composability_skip_unused_dflash_queries")
             native.write(args.out / "dflash_query_intervention.json", receipt)
+        if args.mode == "hybrid":
+            from ..speculation_aware_elastic_serving.hybrid import static_router
+
+            args.cohort_dispatch = static_router(args, servers)
+        dispatch = getattr(args, "cohort_dispatch", native.generate)
         outstanding = dict.fromkeys(prefill + decode, 0)
         for case in cases:
             name, _, rows, _ = case
             args.natural = name in args.natural_case
-            warm = await asyncio.gather(*(native.generate(session, args, row, time.monotonic(), i,
-                                                          prefill, decode, outstanding)
+            warm = await asyncio.gather(*(dispatch(session, args, row, time.monotonic(), i,
+                                                 prefill, decode, outstanding)
                                           for i, row in enumerate(rows[:args.warm])))
             native.write(args.out / f"{name}-warmup.json", warm)
             if not all(r["status"] == "OK" for r in warm):
                 raise RuntimeError(f"Serving warmup failed for {name}")
             if args.decode_burst:
                 await independent_decode(args, session, servers, prefill[0], decode[0], case, layouts)
-            elif args.observe or args.observe_v2_draft:
-                suffix = "_v2_draft" if args.observe_v2_draft else "_light_engine" if args.engine_only else ""
+            elif args.temporal_counters:
+                await native.cohort(session, args, servers, case)
+                await rpc(session, servers, "composability_start_temporal")
+                await native.cohort(session, args, servers, case, "_observer")
+                native.write(args.out / f"{name}-observer.json", await rpc(session, servers, "composability_stop_temporal"))
+            elif args.observe or args.observe_v2_draft or args.geometry_counters:
+                suffix = ""
+                if args.observe_v2_draft:
+                    suffix = "_v2_draft"
+                elif args.engine_only:
+                    suffix = "_light_engine"
+                elif args.geometry_counters:
+                    suffix = "_geometry"
                 await native.cohort(session, args, servers, case, "_clean_before")
                 await rpc(session, servers, "composability_start" + suffix)
                 args.latency_only = not args.poll_gpu
@@ -153,15 +170,16 @@ async def run(args, servers, cases):
             else:
                 await native.cohort(session, args, servers, case)
         if args.skip_unused_dflash_queries:
+            replicas = [server for server in servers if server[0].startswith("R")]
             native.write(args.out / "dflash_query_counts.json",
-                         await rpc(session, servers, "composability_context_only_counts"))
+                         await rpc(session, replicas, "composability_context_only_counts"))
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--model", type=Path, required=True)
     cli.add_argument("--out", type=Path, required=True)
-    cli.add_argument("--mode", choices=("dp", "pd", "prefill"), required=True)
+    cli.add_argument("--mode", choices=("dp", "pd", "prefill", "hybrid"), required=True)
     cli.add_argument("--prefill-workers", type=int, default=1)
     cli.add_argument("--decode-workers", type=int, default=1)
     cli.add_argument("--replicas", type=int, default=2)
@@ -174,6 +192,12 @@ def main():
     cli.add_argument("--observe", action="store_true")
     cli.add_argument("--observe-v2-draft", action="store_true")
     cli.add_argument("--engine-only", action="store_true")
+    cli.add_argument("--geometry-counters", action="store_true")
+    cli.add_argument("--temporal-counters", action="store_true")
+    cli.add_argument("--sample-scope-stride", type=int)
+    cli.add_argument("--hybrid-pd-pct", type=int)
+    cli.add_argument("--transition-count", type=int, default=0)
+    cli.add_argument("--resident-transition", action="store_true")
     cli.add_argument("--poll-gpu", action="store_true")
     cli.add_argument("--unpacked", action="store_true")
     cli.add_argument("--batch-tokens", type=int, default=8192)
@@ -211,14 +235,14 @@ def main():
         cli.error("Use the fixed compatible drafter for each speculative method")
     if args.prefill_context_only and (args.method != "dflash" or args.mode != "pd"):
         cli.error("Native context-only preparation is a DFlash Prefill role control")
-    if args.omit_p_dflash_query and (args.method != "dflash" or args.mode != "pd"
+    if args.omit_p_dflash_query and (args.method != "dflash" or args.mode not in {"pd", "hybrid", "prefill"}
                                     or args.apc or args.prefill_context_only or args.decode_burst):
         cli.error("The producer-only diagnostic requires DFlash and fixed native handoff")
     if args.prefill_budget is not None and (args.method != "eagle3" or args.mode != "pd" or args.prefill_budget < 1):
         cli.error("Prefill budget is a supported native EAGLE3 role-specific control")
     if args.kernel_activity and (not args.observe or len(args.case) != 1):
         cli.error("Collect one CUDA activity window per server process")
-    if args.mixed_chunk_cap is not None and (args.mode != "dp" or args.mixed_chunk_cap < 1):
+    if args.mixed_chunk_cap is not None and (args.mode not in {"dp", "hybrid"} or args.mixed_chunk_cap < 1):
         cli.error("Mixed prefill budget applies only to aggregated inference")
     if args.adaptive_width and (args.method != "eagle3" or args.mode != "dp"):
         cli.error("Native dynamic width reference uses independent EAGLE3 replicas")
@@ -231,16 +255,40 @@ def main():
         cli.error("The V2 draft observer requires an aggregated model-based speculator")
     if args.engine_only and not args.observe:
         cli.error("Engine-only profiling is a bracketed observer control")
-    if args.skip_unused_dflash_queries and (latest or args.method != "dflash" or args.mode != "dp"):
+    if args.sample_scope_stride is not None:
+        if not args.observe or args.engine_only or args.sample_scope_stride < 2:
+            cli.error("Sampled CUDA scopes require the V1 CUDA observer")
+        os.environ["ELASTIC_SCOPE_STRIDE"] = str(args.sample_scope_stride)
+    if args.geometry_counters and (latest or args.observe or args.observe_v2_draft or args.decode_burst):
+        cli.error("Geometry counters use the independent bracketed V1 observer")
+    if args.temporal_counters and (latest or args.observe or args.observe_v2_draft or args.geometry_counters
+                                  or args.decode_burst or args.mode not in {"dp", "pd"} or args.method == "ar"):
+        cli.error("Temporal counters use the pinned native speculator and V1 observer")
+    if args.skip_unused_dflash_queries and (latest or args.method != "dflash" or args.mode not in {"dp", "hybrid"}):
         cli.error("The intervention tests the older native aggregated DFlash runner")
     if args.replica_routing != "least-requests" and args.mode != "dp":
         cli.error("Replica routing applies only to aggregated inference")
+    if args.mode == "hybrid":
+        if not (args.hybrid_pd_pct is not None and 0 < args.hybrid_pd_pct < 100):
+            cli.error("Static hybrid requires an explicit share of requests sent to PD")
+        if (args.prefill_workers, args.decode_workers, args.replicas) != (1, 1, 2):
+            cli.error("Static hybrid uses 1P1D and DP2")
+        if latest or args.observe or args.geometry_counters:
+            cli.error("The initial hybrid control uses clean V1 measurements")
+    elif args.hybrid_pd_pct is not None:
+        cli.error("A hybrid share requires --mode hybrid")
+    if args.transition_count and (args.mode != "dp" or args.method not in {"eagle3", "dflash"} or args.replicas != 2
+                                  or args.natural_case or args.geometry_counters or args.observe or latest
+                                  or not 2 <= args.transition_count <= 6 or len(args.case) != 1):
+        cli.error("The drained restart probe starts from DP2 with a pinned speculator and a single fixed-output case")
+    if args.resident_transition and (not args.transition_count or not args.mixed_chunk_cap):
+        cli.error("The resident probe requires the same cap on both existing connector workers")
     args.model = str(args.model.resolve(strict=True))
     args.out.mkdir(parents=True)
     args.capture_launch_environment = True
     args.no_chunk = args.deflect_at = False
     args.natural = False
-    args.cross_layer_blocks = args.mode == "pd" and not args.unpacked
+    args.cross_layer_blocks = (args.mode in {"pd", "hybrid"} or args.omit_p_dflash_query) and not args.unpacked
     args.force_hnd = not latest
     args.profile_case = args.shape_case = None
     args.activity_library = args.kernel_activity
@@ -258,7 +306,14 @@ def main():
         ]
     if args.mixed_chunk_cap is not None:
         os.environ["COEXEC_MIXED_CAP"] = str(args.mixed_chunk_cap)
-        args.additional_server_flags += [
+    if args.temporal_counters:
+        os.environ["ELASTIC_SCOPE_STRIDE"] = "32"
+    if args.geometry_counters or args.temporal_counters:
+        module = "poc_flashvep.speculation_aware_elastic_serving.observer"
+        args.worker_extension = f"{module}.CounterWorker"
+        args.additional_server_flags += ["--scheduler-cls", f"{module}.CounterScheduler"]
+    elif args.mixed_chunk_cap is not None:
+        args.aggregate_server_flags = [
             "--scheduler-cls", "poc_flashvep.chunked_prefill_sd_coexecution.controls.AdaptiveChunkScheduler",
         ]
     args.latency_only = True
@@ -295,6 +350,7 @@ def main():
         if args.prefill_budget:
             args.p_speculative_config = spec | {"num_speculative_tokens": args.prefill_budget}
     roles = {"dp": ("R",) * args.replicas, "pd": ("P",) * args.prefill_workers + ("D",) * args.decode_workers,
+             "hybrid": ("P", "D", "R", "R"),
              "prefill": ("PREF",)}[args.mode]
     if len(roles) != len(os.environ["CUDA_VISIBLE_DEVICES"].split(",")) or len(roles) not in (1, 2, 4):
         cli.error("Assign exactly one runtime worker to each leased H200")
@@ -304,8 +360,14 @@ def main():
     native.write(args.out / "controller.json", {"argv": [sys.executable, *sys.argv], "mode": args.mode,
                  "method": args.method, "runtime": "vllm-0.34.0" if latest else "vllm",
                  "loaded_spec": getattr(args, "d_speculative_config", None),
-                 "mixed_chunk_cap": args.mixed_chunk_cap, "replica_routing": args.replica_routing})
+                 "mixed_chunk_cap": args.mixed_chunk_cap, "replica_routing": args.replica_routing,
+                 "hybrid_pd_pct": args.hybrid_pd_pct})
     cases = load_cases(args)
+    if args.transition_count:
+        from ..speculation_aware_elastic_serving.switch_probe import measure
+
+        asyncio.run(measure(args, cases[0]))
+        return
     servers = []
     try:
         members = dict.fromkeys(roles, 0)

@@ -26,7 +26,7 @@ def groups(source, capacity):
         yield current
 
 
-def pack(entries, out):
+def pack(entries, out, compressed_limit=LIMIT):
     if not entries:
         raise ValueError("Provide raw evidence from at least one experiment")
     pending = list(groups(entries, 330 * 2**20))
@@ -36,7 +36,7 @@ def pack(entries, out):
         members = pending.pop(0)
         file = out / f"raw-{index:02}.tar.gz"
         roll_archive(members, file)
-        if file.stat().st_size > LIMIT:
+        if file.stat().st_size > compressed_limit:
             if len(members) == 1:
                 raise ValueError(f"Single compressed receipt exceeds the checked size limit: {members[0][1]}")
             mid = len(members) // 2

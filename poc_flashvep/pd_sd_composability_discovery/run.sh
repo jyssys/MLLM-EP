@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if (( $# < 5 )); then
-    echo "Usage: bash run.sh EPOCH DEVICES dense|moe dp|pd|prefill ar|eagle3|dflash OPTIONS" >&2
+    echo "Usage: bash run.sh EPOCH DEVICES dense|moe dp|pd|prefill|hybrid ar|eagle3|dflash OPTIONS" >&2
     exit 2
 fi
 epoch=$1

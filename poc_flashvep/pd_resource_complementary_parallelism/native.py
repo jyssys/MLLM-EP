@@ -50,8 +50,8 @@ def launch(args, role, member, start_device, tp, port):
         command += ["--gpu-memory-utilization", str(args.gpu_memory_utilization)]
     else:
         command += ["--kv-cache-memory-bytes", str(int(args.cache_gib * GIB))]
-    if role in ("P", "D"):
-        handoff = {"kv_connector": "NixlConnector", "kv_role": "kv_producer" if role == "P" else "kv_consumer"}
+    if role in ("P", "D") or (role == "PREF" and getattr(args, "omit_p_dflash_query", False)):
+        handoff = {"kv_connector": "NixlConnector", "kv_role": "kv_consumer" if role == "D" else "kv_producer"}
         if getattr(args,"nixl_push",False):
             handoff.update(kv_connector="NixlPushConnector",kv_load_failure_policy="fail")
         if module := getattr(args,"prefix_connector_module",None):
@@ -105,10 +105,12 @@ def launch(args, role, member, start_device, tp, port):
         })]
     if flags := getattr(args, "additional_server_flags", None):
         command += flags
+    if role == "R" and (flags := getattr(args, "aggregate_server_flags", None)):
+        command += flags
     launch_receipt = {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]}
     if getattr(args, "capture_launch_environment", False):
         keys = ("VLLM_USE_V2_MODEL_RUNNER", "VLLM_KV_CACHE_LAYOUT", "VLLM_NIXL_SIDE_CHANNEL_PORT",
-                "OMP_NUM_THREADS", "COEXEC_MIXED_CAP", "PDSD_NIXL_OVERLAY")
+                "OMP_NUM_THREADS", "COEXEC_MIXED_CAP", "PDSD_NIXL_OVERLAY", "ELASTIC_SCOPE_STRIDE")
         launch_receipt["runtime_environment"] = {key: env.get(key) for key in keys}
     write(args.out / f"{label}_command.json", launch_receipt)
     with (args.out / f"{label}.log").open("x") as log:
@@ -366,7 +368,8 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
                      asyncio.create_task(poll_gpu(out / "gpu.jsonl"))]
     start = time.monotonic() + 0.2
     origin = time.time() - time.monotonic()
-    tasks = [asyncio.create_task(generate(session, args, row, start + row["arrival_unit_s"] / rate,
+    dispatch = getattr(args, "cohort_dispatch", generate)
+    tasks = [asyncio.create_task(dispatch(session, args, row, start + row["arrival_unit_s"] / rate,
                                          i, prefill, decode, counts)) for i, row in enumerate(rows)]
     results = []
     with (out / "requests.jsonl").open("w", buffering=1) as f:
