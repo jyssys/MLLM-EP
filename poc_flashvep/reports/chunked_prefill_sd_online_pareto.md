@@ -104,9 +104,9 @@ The long N512 trace realized 1.737 req/s for all four arms under the 1.85 req/s 
 | Agg EAGLE3 phase-aware | 2.166 | 5.834 | 13.358 | 2.691 | 507/512 | 1.718 |
 | Agg C256 DFlash with context-only query skip | 2.390 | 8.063 | 17.635 | 3.086 | 493/512 | 1.669 |
 | Agg C256 native DFlash | 2.508 | 8.209 | 17.693 | 3.244 | 495/512 | 1.676 |
-| Packed PD DFlash with context-only P | 3.778 | 4.186 | 13.123 | 4.463 | 509/512 | 1.720 |
+| Packed PD DFlash with context-only P | 3.778 | 4.463 | 13.123 | 4.186 | 509/512 | 1.720 |
 
-The EAGLE3 arm reduced E2E p95 by 39.7% and TTFT p95 by 42.7% versus packed PD DFlash. Higher TPOT prevented relative decode noninferiority. The positive gap p99 increase was 1.8%. The EAGLE3 arm completed all requests and the packed PD arm completed 511. A server disconnect counts against the packed PD denominator. Joint goodput was nearly equal. For the 511 jointly completed requests, the paired median E2E change was −0.587 s and the paired mean bootstrap interval was −0.946 to −0.625 s.
+The EAGLE3 arm reduced E2E p95 by 35.7% and TTFT p95 by 42.7% versus packed PD DFlash. TPOT p95 increased by 30.7%, exceeding the relative decode protection margin. The positive gap p99 increase was 1.8%. The EAGLE3 arm completed all requests and the packed PD arm completed 511. A server disconnect counts against the packed PD denominator. Joint goodput was nearly equal. For the 511 jointly completed requests, the paired median E2E change was −0.587 s and the paired mean bootstrap interval was −0.946 to −0.625 s.
 
 At C256, context-only DFlash query skipping lowered E2E p95 by 4.9% in N512 and increased it by 4.8% in the associated N128 restart. Both C256 controls passed 120/128 in that shorter cohort, below the absolute decode requirement. The much larger C128 effect was measured under its own cap and workload.
 
