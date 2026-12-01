@@ -61,6 +61,8 @@ def main():
             raise RuntimeError("Official code-test environment failed its isolation controls")
         for path in sorted(root.glob("dense-*-natural/result/*/run.json")):
             case, epoch = path.parent.name, path.parent.parent.parent.name
+            if case not in TRACES:
+                continue
             cohort = rows(path.with_name("requests.jsonl"))
             trace = (root / "workloads" / TRACES[case]).read_bytes()
             frozen_rows = {row["request_id"]: row for row in json.loads(trace)["requests"]}

@@ -41,18 +41,22 @@ def role_command(args, role, port):
         args.python, "-m", "sglang.launch_server", "--host", HOST, "--port", port,
         "--model-path", args.model, "--served-model-name", native.MODEL, "--tp-size", 1,
         "--dtype", "bfloat16", "--max-running-requests", 128, "--max-total-tokens", args.cache_tokens,
-        "--chunked-prefill-size", 8192, "--page-size", 16, "--context-length", args.max_model_len,
+        "--chunked-prefill-size", args.chunk_tokens, "--page-size", 16, "--context-length", args.max_model_len,
         "--disable-radix-cache", "--attention-backend", "fa3", "--skip-server-warmup",
         "--stream-interval", 1, "--enable-metrics",
     ]
     if role in ("P0", "D0"):
         cmd.extend(["--disaggregation-mode", "prefill" if role == "P0" else "decode",
                     "--disaggregation-transfer-backend", "nixl", "--disaggregation-bootstrap-port", BOOTSTRAP_PORT])
+    if args.mixed_chunk:
+        cmd.append("--enable-mixed-chunk")
     if args.draft:
         cmd.extend(["--speculative-algorithm", args.method.upper(), "--speculative-draft-model-path", args.draft])
         if args.method == "eagle3":
             cmd.extend(["--speculative-num-steps", 3, "--speculative-eagle-topk", 1,
                         "--speculative-num-draft-tokens", 4])
+            if args.adaptive_speculation:
+                cmd.append("--speculative-adaptive")
         else:
             block = json.loads((args.draft / "config.json").read_text())["block_size"]
             cmd.extend(["--speculative-num-draft-tokens", block, "--speculative-draft-attention-backend", "fa3"])
@@ -172,7 +176,10 @@ async def execute(args, servers, cases):
             native.write(out / "run.json", {"mode": args.mode, "case": case, "qps": qps, "start": start,
                          "trace_sha256": sha256(source.read_bytes()).hexdigest(), "count": len(rows),
                          "natural": False, "apc": False, "target_capacity_tokens": args.cache_tokens,
-                         "runtime": "sglang+smg"})
+                         "runtime": "sglang+smg", "batch_tokens": args.chunk_tokens,
+                         "mixed_chunk_requested": args.mixed_chunk, "chunked": True,
+                         "prefill_workers": int(args.mode == "pd"),
+                         "decode_workers": 1 if args.mode == "pd" else 2})
             await native.snapshot(session, servers[:-1], out, "after")
             if case == "smoke" and failed:
                 raise ValueError(f"Native SGLang streaming failed for {failed}/{len(rows)} smoke requests")
@@ -189,9 +196,16 @@ def main():
     cli.add_argument("--case", action="append", required=True)
     cli.add_argument("--limit", type=int, default=64)
     cli.add_argument("--max-model-len", type=int, default=33024)
+    cli.add_argument("--chunk-tokens", type=int, default=8192)
+    cli.add_argument("--mixed-chunk", action="store_true")
+    cli.add_argument("--adaptive-speculation", action="store_true")
     args = cli.parse_args()
     if (args.method != "ar") != bool(args.draft):
         cli.error("The selected native speculation mode requires its pinned drafter")
+    if args.chunk_tokens < 16 or args.chunk_tokens % 16 or (args.mixed_chunk and args.mode != "dp"):
+        cli.error("Use a page-aligned chunk and a native aggregated mixed arm")
+    if args.adaptive_speculation and args.method != "eagle3":
+        cli.error("Adaptive speculation is enabled only for the supported EAGLE3 comparison")
     args.out.mkdir(parents=True)
     native.write(args.out / "controller.json", {"mode": args.mode, "method": args.method, "runtime": "sglang+smg"})
     devices = os.environ["CUDA_VISIBLE_DEVICES"].split(",")

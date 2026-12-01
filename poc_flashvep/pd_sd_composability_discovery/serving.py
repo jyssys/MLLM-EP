@@ -120,10 +120,15 @@ async def run(args, servers, cases):
             raise RuntimeError("The allocated Target cache differs from the registered control")
         prefill = [port for role, port, _ in servers if role.startswith("P")]
         decode = [port for role, port, _ in servers if not role.startswith("P")]
+        if args.replica_routing == "least-tokens":
+            args.replica_outstanding_tokens = dict.fromkeys(decode, 0)
         if args.omit_p_dflash_query:
-            producers = [server for server in servers if server[0] == "P0"]
+            producers = [server for server in servers if server[0].startswith("P")]
             receipt = await rpc(session, producers, "composability_omit_dflash_query")
             native.write(args.out / "dflash_producer_intervention.json", receipt)
+        if args.skip_unused_dflash_queries:
+            receipt = await rpc(session, servers, "composability_skip_unused_dflash_queries")
+            native.write(args.out / "dflash_query_intervention.json", receipt)
         outstanding = dict.fromkeys(prefill + decode, 0)
         for case in cases:
             name, _, rows, _ = case
@@ -136,16 +141,20 @@ async def run(args, servers, cases):
                 raise RuntimeError(f"Serving warmup failed for {name}")
             if args.decode_burst:
                 await independent_decode(args, session, servers, prefill[0], decode[0], case, layouts)
-            elif args.observe:
+            elif args.observe or args.observe_v2_draft:
+                suffix = "_v2_draft" if args.observe_v2_draft else "_light_engine" if args.engine_only else ""
                 await native.cohort(session, args, servers, case, "_clean_before")
-                await rpc(session, servers, "composability_start")
+                await rpc(session, servers, "composability_start" + suffix)
                 args.latency_only = not args.poll_gpu
                 await native.cohort(session, args, servers, case, "_observer")
-                native.write(args.out / f"{name}-observer.json", await rpc(session, servers, "composability_stop"))
+                native.write(args.out / f"{name}-observer.json", await rpc(session, servers, "composability_stop" + suffix))
                 args.latency_only = True
                 await native.cohort(session, args, servers, case, "_clean_after")
             else:
                 await native.cohort(session, args, servers, case)
+        if args.skip_unused_dflash_queries:
+            native.write(args.out / "dflash_query_counts.json",
+                         await rpc(session, servers, "composability_context_only_counts"))
 
 
 def main():
@@ -163,6 +172,8 @@ def main():
     cli.add_argument("--natural-case", action="append", default=[])
     cli.add_argument("--decode-burst", nargs="+", type=int, default=[])
     cli.add_argument("--observe", action="store_true")
+    cli.add_argument("--observe-v2-draft", action="store_true")
+    cli.add_argument("--engine-only", action="store_true")
     cli.add_argument("--poll-gpu", action="store_true")
     cli.add_argument("--unpacked", action="store_true")
     cli.add_argument("--batch-tokens", type=int, default=8192)
@@ -180,8 +191,15 @@ def main():
     cli.add_argument("--draft-attention")
     cli.add_argument("--prefill-context-only", action="store_true")
     cli.add_argument("--omit-p-dflash-query", action="store_true")
+    cli.add_argument("--skip-unused-dflash-queries", action="store_true")
     cli.add_argument("--prefill-budget", type=int)
     cli.add_argument("--kernel-activity", type=Path)
+    cli.add_argument("--mixed-chunk-cap", type=int)
+    cli.add_argument("--adaptive-width", action="store_true")
+    cli.add_argument("--native-adaptive-verification", action="store_true")
+    cli.add_argument("--scheduled-target-cap", type=int)
+    cli.add_argument("--replica-routing", choices=("least-requests", "round-robin", "least-tokens"),
+                     default="least-requests")
     args = cli.parse_args()
     if min(args.prefill_workers, args.decode_workers, args.replicas) < 1:
         cli.error("Each participating role needs at least one worker")
@@ -193,26 +211,55 @@ def main():
         cli.error("Use the fixed compatible drafter for each speculative method")
     if args.prefill_context_only and (args.method != "dflash" or args.mode != "pd"):
         cli.error("Native context-only preparation is a DFlash Prefill role control")
-    if args.omit_p_dflash_query and (args.method != "dflash" or args.mode != "pd" or args.prefill_workers != 1
+    if args.omit_p_dflash_query and (args.method != "dflash" or args.mode != "pd"
                                     or args.apc or args.prefill_context_only or args.decode_burst):
-        cli.error("The producer-only diagnostic uses a single DFlash P worker and fixed native handoff")
+        cli.error("The producer-only diagnostic requires DFlash and fixed native handoff")
     if args.prefill_budget is not None and (args.method != "eagle3" or args.mode != "pd" or args.prefill_budget < 1):
         cli.error("Prefill budget is a supported native EAGLE3 role-specific control")
     if args.kernel_activity and (not args.observe or len(args.case) != 1):
         cli.error("Collect one CUDA activity window per server process")
+    if args.mixed_chunk_cap is not None and (args.mode != "dp" or args.mixed_chunk_cap < 1):
+        cli.error("Mixed prefill budget applies only to aggregated inference")
+    if args.adaptive_width and (args.method != "eagle3" or args.mode != "dp"):
+        cli.error("Native dynamic width reference uses independent EAGLE3 replicas")
+    latest = os.environ.get("COEXEC_MRV2") == "1"
+    if args.native_adaptive_verification and (not latest or args.method == "ar"):
+        cli.error("This reference needs Model Runner V2 and a supported speculator")
+    if latest and (args.observe or args.omit_p_dflash_query):
+        cli.error("The asynchronous V1 worker hooks apply only to the original runtime")
+    if args.observe_v2_draft and (not latest or args.method == "ar" or args.mode != "dp" or args.decode_burst):
+        cli.error("The V2 draft observer requires an aggregated model-based speculator")
+    if args.engine_only and not args.observe:
+        cli.error("Engine-only profiling is a bracketed observer control")
+    if args.skip_unused_dflash_queries and (latest or args.method != "dflash" or args.mode != "dp"):
+        cli.error("The intervention tests the older native aggregated DFlash runner")
+    if args.replica_routing != "least-requests" and args.mode != "dp":
+        cli.error("Replica routing applies only to aggregated inference")
     args.model = str(args.model.resolve(strict=True))
     args.out.mkdir(parents=True)
     args.capture_launch_environment = True
     args.no_chunk = args.deflect_at = False
     args.natural = False
     args.cross_layer_blocks = args.mode == "pd" and not args.unpacked
-    args.force_hnd = True
+    args.force_hnd = not latest
     args.profile_case = args.shape_case = None
     args.activity_library = args.kernel_activity
     args.worker_extension = WORKER
+    args.additional_server_flags = []
+    if latest:
+        args.additional_server_flags += ["--disable-extensible-kv-cache"]
+    if args.scheduled_target_cap:
+        if not latest or not 0 < args.scheduled_target_cap <= args.batch_tokens:
+            cli.error("The V2 target cap must fit the native allocation")
+        args.additional_server_flags += ["--max-num-scheduled-tokens", str(args.scheduled_target_cap)]
     if args.observe:
         args.additional_server_flags = [
             "--scheduler-cls", "poc_flashvep.pd_sd_composability_discovery.engine_observer.NativeObserver",
+        ]
+    if args.mixed_chunk_cap is not None:
+        os.environ["COEXEC_MIXED_CAP"] = str(args.mixed_chunk_cap)
+        args.additional_server_flags += [
+            "--scheduler-cls", "poc_flashvep.chunked_prefill_sd_coexecution.controls.AdaptiveChunkScheduler",
         ]
     args.latency_only = True
     args.p_tp = 1
@@ -229,10 +276,22 @@ def main():
         else:
             tokens = args.draft_tokens or 3
         spec = {"method": args.method, "num_speculative_tokens": tokens, "model": str(draft)}
+        if args.native_adaptive_verification:
+            spec["enable_adaptive_verification"] = True
+        if args.adaptive_width:
+            spec["num_speculative_tokens_per_batch_size"] = [
+                (1, 4, tokens), (5, 8, min(tokens, 2)), (9, args.max_seqs, 1),
+            ]
         if args.draft_attention:
             spec["attention_backend"] = args.draft_attention
         args.r_speculative_config = args.d_speculative_config = args.pref_speculative_config = spec
-        args.p_speculative_config = spec | {"prefill_context_kv_only": True} if args.prefill_context_only else spec
+        args.p_speculative_config = spec.copy()
+        if args.native_adaptive_verification:
+            args.p_speculative_config["enable_adaptive_verification"] = False
+        # V2 already marks non-final prefill and the final output step as
+        # discardable for the producer's native one-token probe.
+        if args.prefill_context_only and not latest:
+            args.p_speculative_config["prefill_context_kv_only"] = True
         if args.prefill_budget:
             args.p_speculative_config = spec | {"num_speculative_tokens": args.prefill_budget}
     roles = {"dp": ("R",) * args.replicas, "pd": ("P",) * args.prefill_workers + ("D",) * args.decode_workers,
@@ -243,7 +302,9 @@ def main():
         args.independent_worker_cpus = [",".join(map(str, range(i, i + 12, 2))) for i in (1, 13, 25, 37)]
         args.reader_cpus = "57,59"
     native.write(args.out / "controller.json", {"argv": [sys.executable, *sys.argv], "mode": args.mode,
-                 "method": args.method, "loaded_spec": getattr(args, "d_speculative_config", None)})
+                 "method": args.method, "runtime": "vllm-0.34.0" if latest else "vllm",
+                 "loaded_spec": getattr(args, "d_speculative_config", None),
+                 "mixed_chunk_cap": args.mixed_chunk_cap, "replica_routing": args.replica_routing})
     cases = load_cases(args)
     servers = []
     try:

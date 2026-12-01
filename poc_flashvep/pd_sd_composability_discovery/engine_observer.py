@@ -8,21 +8,30 @@ from vllm.v1.core.sched.scheduler import Scheduler
 
 _events = None
 _limit = 50000
+_iterations = {}
+_record_prefill_geometry = False
 
 
-def start():
-    global _events
+def start(record_prefill_geometry=False):
+    global _events, _record_prefill_geometry
     _events = []
+    _record_prefill_geometry = record_prefill_geometry
+    _iterations.clear()
 
 
 def stop():
     global _events
     events, _events = _events, None
+    _iterations.clear()
     return {"events": events, "truncated": events is not None and len(events) >= _limit}
 
 
 def active():
     return _events is not None and len(_events) < _limit
+
+
+def iteration(scheduled):
+    return _iterations.get(id(scheduled))
 
 
 class Observation:
@@ -39,12 +48,21 @@ class Observation:
         running = len(self.running)
         output = super().schedule(throttle_prefills)
         if output.total_num_scheduled_tokens or waiting:
-            _events.append({"event": "schedule", "start_ns": start_ns, "ns": time.monotonic_ns(),
-                            "waiting": waiting, "running": running, "query_rows": output.num_scheduled_tokens,
-                            "valid_proposals": {key: sum(token >= 0 for token in slots)
-                                                for key, slots in output.scheduled_spec_decode_tokens.items()},
-                            "reserved_proposals": {key: len(slots)
-                                                   for key, slots in output.scheduled_spec_decode_tokens.items()}})
+            index = len(_events)
+            if output.total_num_scheduled_tokens:
+                _iterations[id(output)] = index
+            record = {"event": "schedule", "iteration": index, "start_ns": start_ns, "ns": time.monotonic_ns(),
+                      "waiting": waiting, "running": running, "query_rows": output.num_scheduled_tokens,
+                      "valid_proposals": {key: sum(token >= 0 for token in slots)
+                                          for key, slots in output.scheduled_spec_decode_tokens.items()},
+                      "reserved_proposals": {key: len(slots)
+                                             for key, slots in output.scheduled_spec_decode_tokens.items()}}
+            if _record_prefill_geometry:
+                record["prefill_rows"] = {
+                    rid: min(count, max(0, req.num_prompt_tokens - req.num_computed_tokens + count))
+                    for rid, count in output.num_scheduled_tokens.items() if (req := self.requests.get(rid))
+                }
+            _events.append(record)
         return output
 
     def _update_from_kv_xfer_finished(self, kv_connector_output):
@@ -65,8 +83,9 @@ class Observation:
 
     def update_from_output(self, scheduler_output, model_runner_output):
         output = super().update_from_output(scheduler_output, model_runner_output)
-        if active() and output:
-            _events.append({"event": "commit", "ns": time.monotonic_ns(),
+        index = _iterations.pop(id(scheduler_output), None)
+        if active() and (output or index is not None):
+            _events.append({"event": "commit", "iteration": index, "ns": time.monotonic_ns(),
                             "tokens": {record.request_id: len(record.new_token_ids)
                                        for client in output.values() for record in client.outputs
                                        if record.new_token_ids},

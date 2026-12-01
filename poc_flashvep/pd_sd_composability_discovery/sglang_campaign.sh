@@ -4,12 +4,13 @@ set -uo pipefail
 phase=${1:?Use smoke or online}
 server=${PDSD_SERVER_ROOT:-$(realpath ..)}
 root=${PDSD_RUN_ROOT:-"$server/h200_composability_runs"}
+assets=${PDSD_ASSET_ROOT:-"$root"}
 runtime=${PDSD_RUNTIME:-"$server/mllm_epd_runtime_env"}
 prior=${PDSD_INPUT_ROOT:-"$server/h200_resource_pd_runs"}
-marker="$root/runtime-candidates/sglang/path.txt"
+marker="$assets/runtime-candidates/sglang/path.txt"
 if [[ ! -f "$marker" ]]; then exit 0; fi
 read -r alternate < "$marker"
-if [[ ! -s "$root/runtime-candidates/sglang/server-help.txt" ]]; then exit 0; fi
+if [[ ! -s "$assets/runtime-candidates/sglang/server-help.txt" ]]; then exit 0; fi
 export XDG_CACHE_HOME="$alternate/cache"
 export LIBRARY_PATH="$prior/linker-driver${LIBRARY_PATH:+:$LIBRARY_PATH}"
 export PATH="$alternate/bin:$PATH"
@@ -17,7 +18,7 @@ export CC="$runtime/bin/x86_64-conda-linux-gnu-gcc"
 export CXX="$runtime/bin/x86_64-conda-linux-gnu-g++"
 export NVCC_CCBIN="$CXX"
 cuda_candidates=("$alternate"/lib/python*/site-packages/nvidia/cu13)
-kit_marker="$root/runtime-candidates/sglang/toolkit-path.txt"
+kit_marker="$assets/runtime-candidates/sglang/toolkit-path.txt"
 if [[ -f "$kit_marker" ]]; then
     read -r kit < "$kit_marker"
     cuda_candidates=("$kit")
@@ -37,11 +38,11 @@ serve() {
     local options=()
     [[ ! -e "$root/$epoch/state/complete.json" && ! -e "$root/$epoch/state/failure.json" ]] || return 0
     case "$method" in
-        eagle3) options=(--draft "$root/model-assets/dense-sglang-eagle3") ;;
-        dflash) options=(--draft "$root/model-assets/dense-dflash") ;;
+        eagle3) options=(--draft "$assets/model-assets/dense-sglang-eagle3") ;;
+        dflash) options=(--draft "$assets/model-assets/dense-dflash") ;;
     esac
     "$runtime/bin/python" -m poc_flashvep.mllm_specific_disaggregation_discovery.gpu_epoch \
-        --run-dir "$root/$epoch" --devices 5,6 --wall-seconds 650 -- \
+        --run-dir "$root/$epoch" --devices 5,6 --wall-seconds "${PDSD_WALL_SECONDS:-650}" -- \
         taskset --cpu-list 33,35,37,39 "$runtime/bin/python" -u -m poc_flashvep.pd_sd_composability_discovery.sglang_serving \
         --python "$alternate/bin/python" --out "$root/$epoch/result" --model "$prior/models/qwen3-8b" \
         --mode "$arch" --method "$method" "${options[@]}" "$@" > "$root/$epoch.launch.log" 2>&1
@@ -71,7 +72,7 @@ if [[ "$phase" == smoke ]]; then
         serve pd "$method" "$(smoke_name "$method")" "${smoke[@]}"
     done
 elif [[ "$phase" == online ]]; then
-    read -r middle upper budget < "$root/factorial_contract.txt" || exit 1
+    read -r middle upper budget < "$assets/factorial_contract.txt" || exit 1
     cases=(--limit 128 --case "l16-o128-medium:$prior/frozen/16384x128-n128.json:1.85"
            --case "l4-o256-medium:$prior/frozen/4096x256-n128.json:$middle")
     for method in ar eagle3 dflash; do
@@ -83,4 +84,7 @@ elif [[ "$phase" == online ]]; then
             echo "NOT_RUN SGLang $method factorial after its PD smoke did not qualify" >&2
         fi
     done
+elif [[ "$phase" == run ]]; then
+    shift
+    serve "$@"
 fi

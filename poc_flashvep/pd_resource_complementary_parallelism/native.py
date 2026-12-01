@@ -107,7 +107,8 @@ def launch(args, role, member, start_device, tp, port):
         command += flags
     launch_receipt = {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]}
     if getattr(args, "capture_launch_environment", False):
-        keys = ("VLLM_USE_V2_MODEL_RUNNER", "VLLM_KV_CACHE_LAYOUT", "VLLM_NIXL_SIDE_CHANNEL_PORT", "OMP_NUM_THREADS")
+        keys = ("VLLM_USE_V2_MODEL_RUNNER", "VLLM_KV_CACHE_LAYOUT", "VLLM_NIXL_SIDE_CHANNEL_PORT",
+                "OMP_NUM_THREADS", "COEXEC_MIXED_CAP", "PDSD_NIXL_OVERLAY")
         launch_receipt["runtime_environment"] = {key: env.get(key) for key in keys}
     write(args.out / f"{label}_command.json", launch_receipt)
     with (args.out / f"{label}.log").open("x") as log:
@@ -190,6 +191,13 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     candidates = decode or prefill
     d = min(candidates, key=outstanding.get)
     prompt = row["prompt_token_ids"]
+    routing = getattr(args, "replica_routing", "least-requests")
+    weights = None
+    if routing == "round-robin":
+        d = candidates[index % len(candidates)]
+    elif routing == "least-tokens":
+        weights = args.replica_outstanding_tokens
+        d = min(candidates, key=lambda port: (weights[port], outstanding[port]))
     result = {"id": row["request_id"], "arrival": deadline, "start": start, "input": len(prompt),
               "P_port": p, "D_port": d, "expected_output": row["output_tokens"], "study_request_index":index}
     tokens, stamp, event_sizes = [], [], []
@@ -281,6 +289,9 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
             draft_claimed = True
         result["d_submit"] = time.monotonic()
         outstanding[d] += 1
+        if weights is not None:
+            routed_tokens = len(prompt) + row["output_tokens"]
+            weights[d] += routed_tokens
         try:
             if decode_client := getattr(args,"decode_client",None):
                 reply = await decode_client.stream(d,base,d_request_id)
@@ -293,6 +304,8 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
                 await read_d_stream(session,d,base,d_request_id,tokens,stamp,event_sizes)
         finally:
             outstanding[d] -= 1
+            if weights is not None:
+                weights[d] -= routed_tokens
         if not stamp or (not args.natural and len(tokens) != base["max_tokens"]):
             raise RuntimeError(f"Expected {base['max_tokens']} output tokens, received {len(tokens)}")
         itl = [1000 * (later - first) for first, later in itertools.pairwise(stamp)]

@@ -29,9 +29,15 @@ case "$family/$method" in
 esac
 mkdir -p "$run_root"
 py="$runtime/bin/python"
-export PATH="$runtime/bin:$PATH" CC="$runtime/bin/x86_64-conda-linux-gnu-gcc" CXX="$runtime/bin/x86_64-conda-linux-gnu-g++"
+compiler=${PDSD_COMPILER_RUNTIME:-"$runtime"}
+export PATH="$runtime/bin:$PATH" CC="$compiler/bin/x86_64-conda-linux-gnu-gcc" CXX="$compiler/bin/x86_64-conda-linux-gnu-g++"
 export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 LIBRARY_PATH="$prior/linker-driver${LIBRARY_PATH:+:$LIBRARY_PATH}"
-export VLLM_USE_V2_MODEL_RUNNER=0 VLLM_KV_CACHE_LAYOUT=HND VLLM_USE_FLASHINFER_SAMPLER=0
+export VLLM_KV_CACHE_LAYOUT="${COEXEC_V2_KV_LAYOUT:-HND}" VLLM_USE_FLASHINFER_SAMPLER=0
+if [[ "${COEXEC_MRV2:-0}" != 1 ]]; then export VLLM_USE_V2_MODEL_RUNNER=0; fi
+if [[ "${COEXEC_MRV2:-0}" == 1 && "$mode" == pd && -f "$run_root/runtime-candidates/vllm034/nixl152-overlay.txt" ]]; then
+    read -r PDSD_NIXL_OVERLAY < "$run_root/runtime-candidates/vllm034/nixl152-overlay.txt"
+    export PDSD_NIXL_OVERLAY PYTHONPATH="$PDSD_NIXL_OVERLAY${PYTHONPATH:+:$PYTHONPATH}"
+fi
 export VLLM_DISABLE_REQUEST_ID_RANDOMIZATION=1
 for argument in "$@"; do
     if [[ "$argument" == FLASHINFER ]]; then
@@ -41,7 +47,7 @@ for argument in "$@"; do
         fi
     fi
 done
-lease=(--run-dir "$run_root/$epoch" --devices "$devices" --wall-seconds 5500)
+lease=(--run-dir "$run_root/$epoch" --devices "$devices" --wall-seconds "${PDSD_WALL_SECONDS:-5500}")
 IFS=, read -r -a assigned <<< "$devices"
 driver_cpus=33,35,37,39
 if (( ${#assigned[@]} == 4 )); then driver_cpus=49,51,53,55; fi
