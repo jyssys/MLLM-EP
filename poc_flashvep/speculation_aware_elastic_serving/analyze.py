@@ -101,7 +101,7 @@ def score(row):
     return feasible, row["goodput"] if feasible else row["decode_fraction"], -row["e2e_ms"]["p95"]
 
 
-def paired_data(root, a, b):
+def paired_data(root, a, b, successful_only=True):
     records = [sorted(rows(root / record["ledger"]), key=lambda r: r["arrival"]) for record in (a, b)]
     left, right = records
     starters = left[0]["arrival"], right[0]["arrival"]
@@ -111,7 +111,7 @@ def paired_data(root, a, b):
             raise ValueError(f"Different request identities or contract for {a['epoch']} vs {b['epoch']}")
         if abs((p["arrival"] - starters[0]) - (q["arrival"] - starters[1])) > 1e-5:
             raise ValueError(f"Unmatched scheduled arrivals: {a['epoch']} vs {b['epoch']}")
-        if success(p) and success(q):
+        if not successful_only or (success(p) and success(q)):
             pairs.append((p, q))
     return pairs
 

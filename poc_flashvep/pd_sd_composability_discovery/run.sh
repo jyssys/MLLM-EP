@@ -50,7 +50,11 @@ done
 lease=(--run-dir "$run_root/$epoch" --devices "$devices" --wall-seconds "${PDSD_WALL_SECONDS:-5500}")
 IFS=, read -r -a assigned <<< "$devices"
 driver_cpus=33,35,37,39
-if (( ${#assigned[@]} == 4 )); then driver_cpus=49,51,53,55; fi
+if (( ${#assigned[@]} >= 4 )); then driver_cpus=49,51,53,55; fi
+if (( ${#assigned[@]} == 8 )) && [[ "$devices" != 0,1,2,3,4,5,6,7 ]]; then
+    echo "The eight-worker affinity map requires physical H200 order 0,1,2,3,4,5,6,7" >&2
+    exit 2
+fi
 serving=(taskset --cpu-list "$driver_cpus" "$py" -u -m poc_flashvep.pd_sd_composability_discovery.serving
          --out "$run_root/$epoch/result" --model "$prior/models/$model" --mode "$mode" --method "$method" "${draft[@]}" "$@")
 exec "$py" -m poc_flashvep.mllm_specific_disaggregation_discovery.gpu_epoch "${lease[@]}" -- "${serving[@]}"

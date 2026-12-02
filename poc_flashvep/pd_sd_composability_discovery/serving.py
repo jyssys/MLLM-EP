@@ -147,11 +147,12 @@ async def run(args, servers, cases):
                 raise RuntimeError(f"Serving warmup failed for {name}")
             if args.decode_burst:
                 await independent_decode(args, session, servers, prefill[0], decode[0], case, layouts)
-            elif args.temporal_counters:
+            elif args.temporal_counters or args.retirement_counters:
+                suffix = "retirements" if args.retirement_counters else "temporal"
                 await native.cohort(session, args, servers, case)
-                await rpc(session, servers, "composability_start_temporal")
+                await rpc(session, servers, f"composability_start_{suffix}")
                 await native.cohort(session, args, servers, case, "_observer")
-                native.write(args.out / f"{name}-observer.json", await rpc(session, servers, "composability_stop_temporal"))
+                native.write(args.out / f"{name}-observer.json", await rpc(session, servers, f"composability_stop_{suffix}"))
             elif args.observe or args.observe_v2_draft or args.geometry_counters:
                 suffix = ""
                 if args.observe_v2_draft:
@@ -194,6 +195,8 @@ def main():
     cli.add_argument("--engine-only", action="store_true")
     cli.add_argument("--geometry-counters", action="store_true")
     cli.add_argument("--temporal-counters", action="store_true")
+    cli.add_argument("--retirement-counters", action="store_true",
+                     help="Replay with exact commits, phase rows, and sampled engine queues without CUDA events")
     cli.add_argument("--sample-scope-stride", type=int)
     cli.add_argument("--hybrid-pd-pct", type=int)
     cli.add_argument("--transition-count", type=int, default=0)
@@ -261,8 +264,11 @@ def main():
         os.environ["ELASTIC_SCOPE_STRIDE"] = str(args.sample_scope_stride)
     if args.geometry_counters and (latest or args.observe or args.observe_v2_draft or args.decode_burst):
         cli.error("Geometry counters use the independent bracketed V1 observer")
-    if args.temporal_counters and (latest or args.observe or args.observe_v2_draft or args.geometry_counters
-                                  or args.decode_burst or args.mode not in {"dp", "pd"} or args.method == "ar"):
+    if args.temporal_counters and args.retirement_counters:
+        cli.error("Select one temporal observer")
+    if (args.temporal_counters or args.retirement_counters) and (
+            latest or args.observe or args.observe_v2_draft or args.geometry_counters
+            or args.decode_burst or args.mode not in {"dp", "pd"} or args.method == "ar"):
         cli.error("Temporal counters use the pinned native speculator and V1 observer")
     if args.skip_unused_dflash_queries and (latest or args.method != "dflash" or args.mode not in {"dp", "hybrid"}):
         cli.error("The intervention tests the older native aggregated DFlash runner")
@@ -308,7 +314,7 @@ def main():
         os.environ["COEXEC_MIXED_CAP"] = str(args.mixed_chunk_cap)
     if args.temporal_counters:
         os.environ["ELASTIC_SCOPE_STRIDE"] = "32"
-    if args.geometry_counters or args.temporal_counters:
+    if args.geometry_counters or args.temporal_counters or args.retirement_counters:
         module = "poc_flashvep.speculation_aware_elastic_serving.observer"
         args.worker_extension = f"{module}.CounterWorker"
         args.additional_server_flags += ["--scheduler-cls", f"{module}.CounterScheduler"]
@@ -352,16 +358,20 @@ def main():
     roles = {"dp": ("R",) * args.replicas, "pd": ("P",) * args.prefill_workers + ("D",) * args.decode_workers,
              "hybrid": ("P", "D", "R", "R"),
              "prefill": ("PREF",)}[args.mode]
-    if len(roles) != len(os.environ["CUDA_VISIBLE_DEVICES"].split(",")) or len(roles) not in (1, 2, 4):
+    if len(roles) != len(os.environ["CUDA_VISIBLE_DEVICES"].split(",")) or len(roles) not in (1, 2, 4, 8):
         cli.error("Assign exactly one runtime worker to each leased H200")
-    if len(roles) == 4:
-        args.independent_worker_cpus = [",".join(map(str, range(i, i + 12, 2))) for i in (1, 13, 25, 37)]
+    if len(roles) >= 4:
+        node1 = (1, 13, 25, 37)
+        starts = (0, 12, 24, 36, *node1) if len(roles) == 8 else node1
+        args.independent_worker_cpus = [",".join(map(str, range(i, i + 12, 2))) for i in starts]
         args.reader_cpus = "57,59"
     native.write(args.out / "controller.json", {"argv": [sys.executable, *sys.argv], "mode": args.mode,
                  "method": args.method, "runtime": "vllm-0.34.0" if latest else "vllm",
                  "loaded_spec": getattr(args, "d_speculative_config", None),
                  "mixed_chunk_cap": args.mixed_chunk_cap, "replica_routing": args.replica_routing,
-                 "hybrid_pd_pct": args.hybrid_pd_pct})
+                 "hybrid_pd_pct": args.hybrid_pd_pct,
+                 "driver_checkout": str(Path(__file__).resolve().parents[2]),
+                 "observer": "retirements" if args.retirement_counters else "cuda_scopes" if args.temporal_counters else None})
     cases = load_cases(args)
     if args.transition_count:
         from ..speculation_aware_elastic_serving.switch_probe import measure
