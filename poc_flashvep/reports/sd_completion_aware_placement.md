@@ -1,0 +1,100 @@
+# Placement and worker completion times
+
+The primary comparison is fixed-width DFlash K15 on the same fully replicated H200 pool. Placement happens at a new request's arrival. Each submitted request remains on its selected worker. Existing target and drafter KV remain resident. The initial cohorts use the exact 16K/128 offered trace on DP2 and a matched document/conversation mixture at output 512 on DP4.
+
+The online comparisons use round robin, least outstanding requests, least outstanding total tokens and calibrated remaining service. The service-time baseline has independently measured pure and mixed prefill rates and batch-dependent decode rates. It sees the first client token and cumulative progress every 50 ms. These updates estimate how much decode work remains and refine the active worker's effective token rate. Selection includes pending prompt work, residual output budget, known cache capacity and the predicted new request work. CPU decision time and all stream IPC appear in the measured run.
+
+The frozen DFlash table uses 34,364 pure prefill tokens/s, 11,285 mixed prefill tokens/s, and 264/829/1,162 committed tokens/s for resident decode batches of one/four/eight. The pure and decode rates come from pinned independent P/D stage calibration. Mixed prefill comes from the guarded single-GPU document control at output 512. These rates are initial estimates. During replay, measured streaming feedback contributes to the worker-specific decode score. [Phase state and baseline contracts](sd_phase_straggler_poc_spec.md#comparators-and-promotion)
+
+The static-service comparison uses the same residual-token progress with fixed measured rates. The SLO-aware proxy prioritizes workers under the predicted 5 s prompt limit and with less than 5% decode misses at the nearest measured batch size. It uses the same service table and progress cadence. Both are transparent local references. The primary APC-off contract gives every route zero prefix reuse credit. A standalone deployment of a public cache-aware router or an APC-on placement experiment has a separate implementation scope.
+
+## Offline completion test
+
+The replay models worker queues and their actual finite target page budget. It fits iteration intervals from independent guarded native traces, retains the offered arrival offsets and consumes the native emitted-token groups of each request. Its completion rule forecasts the change in existing and new requests' finish times for each admissible worker, charging the prefill wait, currently executing iteration, and remaining rounds. This rule sees actual future emitted-token groups after each request arrives. Its outcomes are `OFFLINE_ORACLE`. The service policy in the same model uses its configured rate table and previous progress.
+
+The model has no measured replica migration or socket-delivery simulator. Compare its native anchor to actual held-out TTFT and E2E and inspect the exact execution-shape coverage. Give a failed validation no performance weight. A validated offline gain still requires a same-budget native online intervention before method promotion.
+
+On the first N128 DP2 DFlash control, calibration using document/512 alone misses the measured TTFT and E2E p95 by 21.82% and 19.56%. This first fit is unqualified. A second fit uses 16K/128 shapes from the guarded DP1 repeat and takes each round's scheduled proposal count from the ledger. Its timing errors are 5.34% and 4.12%. With this fit, the modeled p95 E2E is 2.343 s for least outstanding requests, 2.556 s for service time, and 2.374 s for the completion forecast. Every simulated arm attains the engine SLO for all 128 offers. The least-request arm's modeled p95 is 31 ms lower than the completion forecast. The fit uses the same workload at a different GPU count. An independent four-worker mixture and the measured routing arms are separate checks.
+
+With the same arrivals and output 512, the new fit's TTFT and E2E p95 errors are 8.77% and 7.04%. The modeled completion forecast gives 13.941 s E2E p95 and 32 joint passes under the engine approximation. The modeled service baseline gives 13.530 s with 33 passes, and round robin gives 13.515 s with 32. The replay uses the same finite target-page and batch constraints in every arm. Its result concerns the evaluated completion forecast and the two recorded offered traces.
+
+The matched DP2 document and conversation traces provide a separate shape and prompt check. Anchor E2E p95 errors are 0.22% and 6.65%. The completion forecast improves modeled p95 by 0.44% for documents and 0.13% for conversations against least outstanding tokens, the strongest modeled reference on both. Every policy has 128/128 modeled joint successes in these lower-load cohorts. The replay preserves each request's observed full-round emission sequence across candidate batch geometries. Actual BF16 outputs and accepted proposals can vary with geometry, as evaluated separately in the correctness controls.
+
+The four-worker conversation condition uses distinct offsets and a different concurrency geometry. The replay's anchor TTFT and E2E p95 errors are 1.29% and 1.66%. The forecast gives 3.088 s E2E p95 against measured-service routing's modeled 3.243 s, a 4.78% improvement inside the simulation. All 128 requests pass the modeled joint gate in both. The document companion fails the serving observer guard, and its forecast remains diagnostic. Hash checks show that the DP4 mixture reuses 64 held-out prompts from each of the DP2 single-domain probes. This is a replay across replica counts and arrival offsets. The separate stage calibration shares zero prompts with the tested mixture.
+
+### Joint replay with a future-known offered trace
+
+A second offline control swaps the assignments of two offered requests within 16 arrival positions and replays the complete schedule after each proposal. It preserves each worker's total request count and charges all recorded emissions, native step costs and finite pages. It searches up to 96 proposals per objective. The two objectives separately favor engine joint goodput and large pure prompt share, subject first to predicted decode attainment. This is a search over recorded future work under phase 128 and is labeled `OFFLINE_ORACLE`.
+
+On the finite DP2 16K/512 pressure point, the joint-goodput search moves 33 to 39 engine joint passes (0.396 → 0.473 req/s) over the service-time replay. Its E2E p95 moves from 13.530 to 13.585 s. The pure-first search raises large pure prompt share from 16.61% to 18.98%, while E2E p95 worsens to 14.355 s and joint goodput falls to 0.386 req/s. The native anchor errors are 8.77% in TTFT p95 and 7.04% in E2E p95. Six extra passes in a finite pressure cohort give a large fractional increase from a low starting pass count. This model lacks delivery stalls and benefits from all future arrivals and emissions.
+
+On the DP4 conversation trace, the joint-goodput search gives 2.104 versus 2.100 engine req/s for its best starting layout, with 128/128 joint passes throughout. The pure-first layout raises estimated pure share from 53.15% to 55.99%. It gives 3.528 s E2E p95, compared with 3.255 s from the existing prior-conditioned service benchmark and 3.088 s from the per-arrival future-round forecast. Increasing the prefill share alone is a weak choice of objective. The pressure-point gain is conditional on the fixed cap and a threshold-sensitive simulation, so it requires comparison to the measured deadline and service controls before it can motivate any new routing.
+
+The same search on the mixed-domain DP4 QPS 2.019 trace gives 128/128 engine joint successes with every policy. Its native anchor errors are 6.33% for TTFT p95 and 2.90% for E2E p95. The joint-goodput search leaves modeled goodput at 2.089 req/s to three decimal places, with 3.061 s E2E p95 versus 3.102 s for service-time routing. The pure-first search raises modeled pure share to 51.12% versus 43.92% under service-time routing, with 3.524 s E2E p95 and 2.086 req/s. The search changes the amount of pure work more than the service outcome.
+
+## Balanced placement and completion pattern
+
+The fixed assignment comparison changes short-range co-location while preserving the same offered requests and cluster work. The spread layout gives each worker one document and one conversation per block of eight offers. The paired layout co-locates two documents or two conversations and rotates each block. Over 128 requests each worker sees 16 from each group and 16,384 output-budget tokens in both arms. The largest cross-layout per-worker prompt work change is 4.44%. All assignments use earlier calibration labels and the offered position. These are online executions of frozen assignment controls.
+
+The measured service-time comparator receives the same prior domain labels, a calibrated low/high decode curve for batches of 1/4/8/16/24, and actual per-request stream progress. The independent low/high singleton rates are 263.0/295.1 committed tokens/s and the rates at batch four are 810.9/970.2. It scores normalized remaining decode work, pending prompt cost, the known target cache capacity and a worker's recent progress. Confirming matching center rates after rendering both layouts requires the native engine's token-retirement records. The protocol retains full runs and every aligned 10-second window, with 5% tolerance on both weighted full-round yield and tokens per live-worker second. [Matched controls](sd_phase_straggler_poc_spec.md#cross-request-prefill-test)
+
+## Native DP2 routing controls
+
+These clean DFlash K15 endpoints use identical 16K prompts, arrivals, mixed cap 128, QPS 1.85 and N128. All offers complete. The phase columns come from separate guard-passing captures. The existing least-request baseline has clean E2E/goodput 2.642 s/1.788 req/s at output 128 and 14.940 s/0.344 req/s at output 512. [Native serving endpoints](sd_phase_straggler_online_evaluation.md#matched-native-operating-points)
+
+| Output / route | TTFT p95 (s) | TPOT p95 (ms) | Positive gap p99 (ms) | E2E p95 (s) | Decode / joint passes | Goodput (req/s) | Pure ≥4,096 share |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 128 / round robin | 2.009 | 5.922 | 13.887 | 2.540 | 128 / 128 | 1.789 | — |
+| 128 / least tokens | 1.963 | 5.745 | 14.023 | 2.421 | 128 / 128 | 1.789 | 75.41% |
+| 128 / service time | 2.179 | 6.055 | 13.597 | 2.533 | 128 / 128 | 1.788 | 73.33% |
+| 512 / round robin | 12.645 | 5.977 | 15.361 | 14.516 | 123 / 29 | 0.342 | — |
+| 512 / least tokens | 12.905 | 6.239 | 15.465 | 14.849 | 125 / 29 | 0.343 | 16.74% |
+| 512 / service time | 12.733 | 5.845 | 15.173 | 14.436 | 123 / 28 | 0.332 | 17.36% |
+
+Service-time routing's p95 CPU decision cost is 0.130 ms at output 128 and 0.206 ms at 512. At output 512, the larger pure share under service-time routing coexists with one fewer clean joint pass than under least tokens. All measured policies in the table use the same prompt budget. The original 16K/512 pressure point is useful for testing additional headroom over adaptive admission.
+
+## Same-width DP4 completion test
+
+All 12 clean/observed/clean cohorts at both offered rates match every frozen assignment when checked against the actual submitted replica port. Both DFlash layouts at both rates pass the observer guard. Weighted full-width yield excludes padding, the initial prompt commit and terminal emissions. Effective service rate counts subsequent committed tokens per live-worker second. The completion SD uses the actual retirement times of the first set of concurrently live requests within each worker's busy interval. This separates overlapping requests' finishes from changes in aggregate batch duration.
+
+| Offered QPS / assignment | Weighted yield | Decode tok/live-worker s | Median completion SD (ms) | Large pure rows | TTFT / E2E p95 (s) | Decode / joint passes | Output tok/s | Joint goodput (req/s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.019 / spread | 2.1810 | 413.14 | 182.90 | 34.95% | 1.330 / 3.598 | 116 / 116 | 1,070.0 | 1.894 |
+| 2.019 / completion pairing | 2.1729 | 381.42 | 500.65 | 30.64% | 1.348 / 3.762 | 120 / 120 | 1,068.2 | 1.956 |
+| 2.019 / domain-calibrated service time | 2.1749 | 332.01 | 620.36 | 45.73% | 1.106 / 3.254 | 120 / 120 | 1,070.3 | 1.960 |
+| 3.20 / spread | 2.1870 | 470.29 | 203.69 | 17.49% | 1.972 / 4.752 | 128 / 128 | 1,611.8 | 3.148 |
+| 3.20 / completion pairing | 2.1820 | 456.57 | 322.83 | 13.66% | 2.044 / 4.560 | 128 / 128 | 1,635.3 | 3.194 |
+| 3.20 / domain-calibrated service time | — | — | — | — | 1.497 / 4.223 | 114 / 114 | 1,640.5 | 2.854 |
+
+At QPS 3.20 both average rate measures match within the prespecified 5% tolerance. Co-active completion dispersion rises 58.5% at the median under pairing and large pure share falls 3.83 points. Three of four aligned 10-second windows also match both rate measures and all offer identities. The pure share decreases in two and increases in one. The three windows have no change in joint pass counts. Clean E2E p95 changes by −4.05%, with a paired 95% interval of −0.389 to +0.350 s. TTFT p95 increases 3.69%, TPOT p95 increases 5.06%, positive gap p99 increases 0.77%, and joint goodput increases 1.46%. The larger completion spread is observed despite a similar center rate. It coexists with smaller changes in the service endpoints and no robust E2E improvement.
+
+Across the same two guarded QPS 3.20 captures, the request-level commit-rate mean and population standard deviation are 261.1 ± 104.2 and 261.7 ± 103.7 tokens/s. The corresponding p5/p50/p95 are 173.8/236.4/464.4 and 161.3/240.6/471.0. The unweighted per-request full-round yield is 2.350 ± 0.801 and 2.346 ± 0.812. These marginal distributions are close. Across the observed overlapping decode intervals, the gap from penultimate to final retirement changes at the median from 347.4 ms (24 intervals) to 583.0 ms (21 intervals), while at p95 it changes from 1,367.2 to 1,242.1 ms. The placement changes which decoders finish together. The last-retirement gap also includes intervals when no prompt work is waiting. The queue-qualified release test measures that additional condition separately. [Qualified last-decode transitions](sd_phase_straggler_discovery.md#the-final-decode-exposes-a-different-requests-prefill)
+
+At QPS 2.019 the two layouts differ by 7.99% on effective live-worker rate even though their full-width yield and total output throughput are close. Only one of six 10-second windows matches both rates. In that window the pure share changes by +0.24 points and joint passes stay 24/24. Over the full cohort both fixed assignments miss 95% absolute decode attainment. The paired arm's low-yield E2E p95 increases from 3.375 to 3.807 s while the high-yield E2E p95 falls from 3.911 to 3.550 s. The domain-calibrated service baseline gives lower E2E than either fixed assignment. At QPS 3.20 the high-yield cohort's positive gap p99 increases from 13.723 to 15.392 ms after pairing even with 64/64 decode passes. The low-yield cohort's E2E p95 stays near 4.5 s and all 64 offers pass. These contrasts use the same offered cohort and measured stream delivery.
+
+At QPS 3.20 service-time routing is faster than both fixed assignments and misses the absolute attainment gate at 114/128. Its phase observer drift is 5.14%, so its pure-share and completion-dispersion columns stay unqualified. Goodput rises by 11.9% over this specific service-time arm under pairing and 1.46% over the fully SLO-feasible spread comparator. The smaller comparison places the apparent policy benefit in scope. At output 512 on DP2, the additional static-service and SLO-aware references give 15.647 and 14.707 s E2E p95, with 121/128 and 122/128 decode passes. Their joint goodputs are 0.311 and 0.309 req/s.
+
+An independent same-trace service-time process at QPS 3.20 gives 118/128 and 128/128 joint passes across its two clean cohorts, with 4.055/4.107 s E2E p95 and 2.925/3.203 joint req/s. Its clock capture qualifies at 3.48% and joins all 128 offers within the 34 ms gap limit. The first and later clean brackets have maximum gaps of 182.8 ms and 33.3 ms, respectively. The initial 11.9% advantage depended on the below-SLO service cohort. The fully feasible clean service repeat has about 9.9% lower E2E p95 than pairing and slightly higher goodput. [Same-token controls](sd_output_delivery_attribution.md)
+
+This test changes short-range co-location and observes the resulting completion distribution. The completion-paired labels describe the intended grouping. The distribution shows what actually ran. Arrival interactions, prompt sizes and changing batch occupancy still matter within each worker. The test supplies direct evidence that similar aggregate rate summaries do not specify prompt scheduling opportunities. Its policy comparison has limited incremental value against the stronger controls.
+
+### Matched AR placement control
+
+Fresh AR DP4 runs replay the same 128 prompt IDs, output 512, QPS 3.20 and both frozen assignments. Both observers qualify within 0.48%. The commit count is one per full round in both arms. Spread and pairing process 408.80 and 406.97 tokens per live-worker second, with all four 10-second windows matching the two rate measures. Median co-active completion dispersion is 302.7 and 316.0 ms. Pure ≥4,096 share falls from 6.69% to 4.93%. Placement changes prompt opportunity under AR as well, with a smaller dispersion shift than the corresponding DFlash replay.
+
+The AR clean E2E p95 is 6.704 → 6.525 s, with a paired 95% interval of [−0.640,+0.163] s. TTFT p95 is 1.995 → 1.792 s, TPOT p95 9.674 → 9.702 ms and positive gap p99 13.952 → 14.852 ms. Joint passes are 119 → 128 and goodput 2.826 → 3.065 req/s. The 6.45% growth in positive gap p99 exceeds the strict protection threshold even as absolute attainment improves. A single-token decoder and its workload-dependent service can exhibit the same direction of placement and pure-prefill effects. [Same-rate and completion comparison](../sd_phase_straggler_discovery/results/figures/08b_rate_matched_completion_dispersion.png)
+
+## Same service policy without a yield-stratum cost table
+
+The next DP4 process uses the same fixed DFlash K15 and route decision, outstanding work, stream progress and costs. It uses a single independent mean decode-rate table where the domain-conditioned arm has separate low/high rate estimates. Both use actual progress updates. Each row below uses 128 completed offers and the same frozen input SHA at the given rate. The confidence intervals use paired moving blocks over request IDs.
+
+| QPS / service costs | TTFT p95 (s) | TPOT p95 (ms) | Positive gap p99 (ms) | E2E p95 (s) | Decode / joint passes | Output tok/s | Joint req/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2.019 / mean | 1.079 | 4.719 | 11.366 | 3.181 | 120 / 120 | 1,071.6 | 1.962 |
+| 2.019 / domain | 1.106 | 4.918 | 11.459 | 3.254 | 120 / 120 | 1,070.3 | 1.960 |
+| 3.20 / mean | 1.479 | 5.685 | 13.854 | 4.142 | 128 / 128 | 1,638.8 | 3.201 |
+| 3.20 / domain | 1.497 | 5.743 | 15.052 | 4.223 | 114 / 114 | 1,640.5 | 2.854 |
+| 3.20 / independent domain repeat, first clean | 1.590 | 5.610 | 14.618 | 4.055 | 118 / 118 | 1,624.4 | 2.925 |
+| 3.20 / independent domain repeat, later clean | 1.513 | 5.609 | 13.506 | 4.107 | 128 / 128 | 1,639.8 | 3.203 |
+
+Domain features change first-clean paired E2E by +73 ms at QPS 2.019 and +80 ms at QPS 3.20. The respective 95% intervals are [−75,+280] and [−113,+305] ms. The independent domain repeat's first clean contrast is −87 ms [−241,+157] against the mean-cost run. The routes are sensitive to observed progress and rare gap tails. The mean-cost arm at QPS 3.20 is fully SLO-feasible and gives 4.142 s E2E and 3.201 joint req/s, compared with 4.560 s and 3.194 for completion pairing. It outperforms pairing on TTFT and TPOT as well. This control measures the incremental value of adding a domain-conditioned SD cost within the tested routing policy. [Measured feature contrast](../sd_phase_straggler_discovery/results/figures/15b_domain_feature_ablation.png)

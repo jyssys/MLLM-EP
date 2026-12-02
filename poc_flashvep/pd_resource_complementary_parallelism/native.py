@@ -1,6 +1,7 @@
 """Native vLLM 1P/1D and DP with real NIXL and fixed Poisson schedules."""
 import argparse
 import asyncio
+from functools import partial
 from hashlib import sha256
 import itertools
 import json
@@ -105,6 +106,8 @@ def launch(args, role, member, start_device, tp, port):
         })]
     if flags := getattr(args, "additional_server_flags", None):
         command += flags
+    if role == "D" and getattr(args, "decode_no_log_stats", False):
+        command += ["--disable-log-stats"]
     if role == "R" and (flags := getattr(args, "aggregate_server_flags", None)):
         command += flags
     launch_receipt = {"argv": command, "physical": env["CUDA_VISIBLE_DEVICES"]}
@@ -195,13 +198,19 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     prompt = row["prompt_token_ids"]
     routing = getattr(args, "replica_routing", "least-requests")
     weights = None
+    selection = {}
+    router = getattr(args, "service_router", None)
     if routing == "round-robin":
         d = candidates[index % len(candidates)]
     elif routing == "least-tokens":
         weights = args.replica_outstanding_tokens
         d = min(candidates, key=lambda port: (weights[port], outstanding[port]))
+    elif routing in {"spread", "paired-completion"}:
+        d = candidates[args.fixed_placement[index]]
+    elif router is not None:
+        d, selection = router.place(index, candidates, len(prompt), row["output_tokens"], start, row.get("yield_stratum"))
     result = {"id": row["request_id"], "arrival": deadline, "start": start, "input": len(prompt),
-              "P_port": p, "D_port": d, "expected_output": row["output_tokens"], "study_request_index":index}
+              "P_port": p, "D_port": d, "expected_output": row["output_tokens"], "study_request_index":index, **selection}
     tokens, stamp, event_sizes = [], [], []
     base = {"model": MODEL, "prompt": prompt, "temperature": 0.0,
             "max_tokens": row["output_tokens"], "ignore_eos": not args.natural, "stream": True,
@@ -296,9 +305,14 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
             weights[d] += routed_tokens
         try:
             if decode_client := getattr(args,"decode_client",None):
-                reply = await decode_client.stream(d,base,d_request_id)
+                if router is None:
+                    reply = await decode_client.stream(d,base,d_request_id)
+                else:
+                    reply = await decode_client.stream(d,base,d_request_id,progress=partial(router.progress,index))
                 result.update(d_submit=reply.d_submit,d_client_forwarded=reply.forwarded_at,
                               d_stream_finish=reply.stream_finish)
+                if reply.transport is not None:
+                    result["delivery_transport"] = reply.transport
                 tokens,stamp,event_sizes = reply.tokens,reply.stamps,reply.groups
                 if reply.error:
                     raise RuntimeError(reply.error)
@@ -319,6 +333,8 @@ async def generate(session, args, row, deadline, index, prefill, decode, outstan
     except (TimeoutError, aiohttp.ClientError, RuntimeError, KeyError, ValueError) as error:
         result.update(status="FAILED", error=str(error), slo_pass=False)
     finally:
+        if router is not None:
+            router.finish(index, len(tokens), stamp[-1] if stamp else time.monotonic())
         if draft_claimed:
             early.release(result.get("status") == "OK")
         if reserved:
@@ -355,6 +371,8 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
     profile_servers = [server for server in servers if server[0].startswith("P")
                        or not getattr(args, "profile_prefill_only", False)]
     counts = dict.fromkeys(prefill + decode, 0)
+    if router := getattr(args, "service_router", None):
+        router.reset()
     await snapshot(session, servers, out, "before")
     if profiled:
         await reset_profiler(session, profile_servers, "start_profile", out, args.activity_library)
@@ -364,8 +382,9 @@ async def cohort(session, args, servers, case, suffix="", profiled=False, shape_
     if not getattr(args,"latency_only",False):
         from .telemetry import poll_gpu
 
-        observers = [asyncio.create_task(sample_queues(session, servers, out / "queues.jsonl")),
-                     asyncio.create_task(poll_gpu(out / "gpu.jsonl"))]
+        if not getattr(args, "skip_http_queue_poll", False):
+            observers.append(asyncio.create_task(sample_queues(session, servers, out / "queues.jsonl")))
+        observers.append(asyncio.create_task(poll_gpu(out / "gpu.jsonl")))
     start = time.monotonic() + 0.2
     origin = time.time() - time.monotonic()
     dispatch = getattr(args, "cohort_dispatch", generate)

@@ -30,6 +30,18 @@ async def rpc(session, servers, method):
     return replies
 
 
+async def delivery_rpc(session, servers, start):
+    from ..sd_phase_straggler_discovery.delivery import START_PATH, STOP_PATH
+
+    async def call(role, port, _):
+        async with session.post(f"http://127.0.0.1:{port}{START_PATH if start else STOP_PATH}") as response:
+            response.raise_for_status()
+            return role, await response.json()
+
+    decoders = [server for server in servers if server[0].startswith(("R", "D"))]
+    return dict(await asyncio.gather(*(call(*server) for server in decoders)))
+
+
 async def independent_decode(args, session, servers, prefill, decode, case, layouts):
     """Stage real remote KV outside each measured Decode period."""
     name, source, originals, _ = case
@@ -111,7 +123,7 @@ async def run(args, servers, cases):
         timeout=aiohttp.ClientTimeout(total=420),
         connector=aiohttp.TCPConnector(limit=0, keepalive_timeout=120), trust_env=False,
     ) as session:
-        args.decode_client = await stack.enter_async_context(IsolatedDecodeClient(args.reader_cpus))
+        args.decode_client = await stack.enter_async_context(IsolatedDecodeClient(args.reader_cpus, args.delivery_clock))
         await asyncio.gather(*(native.ready(session, server) for server in servers))
         layouts = await rpc(session, servers, "composability_layout")
         native.write(args.out / "kv_layout.json", layouts)
@@ -139,12 +151,20 @@ async def run(args, servers, cases):
         for case in cases:
             name, _, rows, _ = case
             args.natural = name in args.natural_case
+            if args.service_costs is not None:
+                from ..sd_phase_straggler_discovery.routing import ServiceRouter
+
+                args.service_router = ServiceRouter(args.service_costs, args.natural, args.replica_routing)
+            if args.placement_table is not None:
+                args.fixed_placement = [i % len(decode) for i in range(args.warm)]
             warm = await asyncio.gather(*(dispatch(session, args, row, time.monotonic(), i,
                                                  prefill, decode, outstanding)
                                           for i, row in enumerate(rows[:args.warm])))
             native.write(args.out / f"{name}-warmup.json", warm)
             if not all(r["status"] == "OK" for r in warm):
                 raise RuntimeError(f"Serving warmup failed for {name}")
+            if args.placement_table is not None:
+                args.fixed_placement = args.placement_table["routes"][args.replica_routing]
             if args.decode_burst:
                 await independent_decode(args, session, servers, prefill[0], decode[0], case, layouts)
             elif args.temporal_counters or args.retirement_counters:
@@ -153,7 +173,7 @@ async def run(args, servers, cases):
                 await rpc(session, servers, f"composability_start_{suffix}")
                 await native.cohort(session, args, servers, case, "_observer")
                 native.write(args.out / f"{name}-observer.json", await rpc(session, servers, f"composability_stop_{suffix}"))
-            elif args.observe or args.observe_v2_draft or args.geometry_counters:
+            elif args.observe or args.observe_v2_draft or args.geometry_counters or args.phase_pressure:
                 suffix = ""
                 if args.observe_v2_draft:
                     suffix = "_v2_draft"
@@ -161,10 +181,18 @@ async def run(args, servers, cases):
                     suffix = "_light_engine"
                 elif args.geometry_counters:
                     suffix = "_geometry"
+                elif args.phase_pressure:
+                    suffix = "_phase_pressure"
                 await native.cohort(session, args, servers, case, "_clean_before")
                 await rpc(session, servers, "composability_start" + suffix)
+                if args.delivery_clock:
+                    await delivery_rpc(session, servers, start=True)
+                    args.decode_client.observe_transport = True
                 args.latency_only = not args.poll_gpu
                 await native.cohort(session, args, servers, case, "_observer")
+                if args.delivery_clock:
+                    args.decode_client.observe_transport = False
+                    native.write(args.out / f"{name}-delivery.json", await delivery_rpc(session, servers, start=False))
                 native.write(args.out / f"{name}-observer.json", await rpc(session, servers, "composability_stop" + suffix))
                 args.latency_only = True
                 await native.cohort(session, args, servers, case, "_clean_after")
@@ -194,6 +222,20 @@ def main():
     cli.add_argument("--observe-v2-draft", action="store_true")
     cli.add_argument("--engine-only", action="store_true")
     cli.add_argument("--geometry-counters", action="store_true")
+    cli.add_argument("--phase-pressure", action="store_true",
+                     help="Bracket a replay recording unscheduled prefill and exact retirements")
+    cli.add_argument("--delivery-clock", action="store_true",
+                     help="Join the scheduler replay to frontend, ASGI and reader clocks")
+    cli.add_argument("--phase-scope-stride", type=int,
+                     help="Also sample target, sampler and drafter CUDA scopes every N steps")
+    cli.add_argument("--phase-control", choices=("deadline", "bounded-drain"))
+    cli.add_argument("--phase-cost-table", type=Path)
+    cli.add_argument("--decode-no-log-stats", action="store_true",
+                     help="Use vLLM's statistics-disabled path only for packed PD decode workers")
+    cli.add_argument("--aggregate-no-log-stats", action="store_true",
+                     help="Use vLLM's statistics-disabled path for aggregate workers")
+    cli.add_argument("--delivery-loop-clock", action="store_true",
+                     help="Time the first event-loop callback after observed collector puts")
     cli.add_argument("--temporal-counters", action="store_true")
     cli.add_argument("--retirement-counters", action="store_true",
                      help="Replay with exact commits, phase rows, and sampled engine queues without CUDA events")
@@ -225,8 +267,12 @@ def main():
     cli.add_argument("--adaptive-width", action="store_true")
     cli.add_argument("--native-adaptive-verification", action="store_true")
     cli.add_argument("--scheduled-target-cap", type=int)
-    cli.add_argument("--replica-routing", choices=("least-requests", "round-robin", "least-tokens"),
+    cli.add_argument("--replica-routing", choices=("least-requests", "round-robin", "least-tokens",
+                                                   "static-service", "service-time", "service-slo",
+                                                   "spread", "paired-completion"),
                      default="least-requests")
+    cli.add_argument("--service-cost-table", type=Path)
+    cli.add_argument("--placement-table", type=Path)
     args = cli.parse_args()
     if min(args.prefill_workers, args.decode_workers, args.replicas) < 1:
         cli.error("Each participating role needs at least one worker")
@@ -238,6 +284,14 @@ def main():
         cli.error("Use the fixed compatible drafter for each speculative method")
     if args.prefill_context_only and (args.method != "dflash" or args.mode != "pd"):
         cli.error("Native context-only preparation is a DFlash Prefill role control")
+    if args.decode_no_log_stats and args.mode != "pd":
+        cli.error("The decode-only statistics control requires packed PD")
+    if args.aggregate_no_log_stats and args.mode != "dp":
+        cli.error("The aggregate statistics control requires independent replicas")
+    if args.delivery_loop_clock and not args.delivery_clock:
+        cli.error("Collector loop timing requires the bracketed delivery observer")
+    if args.delivery_loop_clock:
+        os.environ["PHASE_DELIVERY_LOOP_CLOCK"] = "1"
     if args.omit_p_dflash_query and (args.method != "dflash" or args.mode not in {"pd", "hybrid", "prefill"}
                                     or args.apc or args.prefill_context_only or args.decode_burst):
         cli.error("The producer-only diagnostic requires DFlash and fixed native handoff")
@@ -264,6 +318,28 @@ def main():
         os.environ["ELASTIC_SCOPE_STRIDE"] = str(args.sample_scope_stride)
     if args.geometry_counters and (latest or args.observe or args.observe_v2_draft or args.decode_burst):
         cli.error("Geometry counters use the independent bracketed V1 observer")
+    if args.phase_pressure and (latest or args.observe or args.observe_v2_draft or args.geometry_counters
+                                or args.temporal_counters or args.retirement_counters or args.decode_burst
+                                or args.mode not in {"dp", "pd"} or args.apc):
+        cli.error("Phase pressure uses one V1 observer and APC disabled for exact unscheduled rows")
+    if args.delivery_clock and not args.phase_pressure:
+        cli.error("The delivery clocks join the bracketed phase-pressure replay")
+    if args.phase_scope_stride is not None:
+        if not args.phase_pressure or args.delivery_clock or args.phase_scope_stride < 4:
+            cli.error("Sample CUDA scopes with one phase-pressure observer and a stride of at least four")
+        os.environ["ELASTIC_SCOPE_STRIDE"] = os.environ["PHASE_SCOPE_STRIDE"] = str(args.phase_scope_stride)
+    if args.phase_control:
+        if latest or args.mode != "dp" or not args.mixed_chunk_cap:
+            cli.error("Prefill controls use the phase-aware aggregated V1 baseline")
+        os.environ["PHASE_CONTROL"] = args.phase_control
+    if (args.phase_control == "deadline") != bool(args.phase_cost_table):
+        cli.error("Supply independent native calibration for the deadline control")
+    if args.phase_cost_table:
+        file = args.phase_cost_table.resolve(strict=True)
+        table = json.loads(file.read_text())
+        if table["method"] != args.method or not table["bands"]:
+            cli.error("The protected execution geometry must match the serving configuration")
+        os.environ["PHASE_COST_TABLE"] = str(file)
     if args.temporal_counters and args.retirement_counters:
         cli.error("Select one temporal observer")
     if (args.temporal_counters or args.retirement_counters) and (
@@ -274,6 +350,24 @@ def main():
         cli.error("The intervention tests the older native aggregated DFlash runner")
     if args.replica_routing != "least-requests" and args.mode != "dp":
         cli.error("Replica routing applies only to aggregated inference")
+    if (args.replica_routing in {"static-service", "service-time", "service-slo"}) != bool(args.service_cost_table):
+        cli.error("Service-time routing requires measured, independent calibration")
+    if (args.replica_routing in {"spread", "paired-completion"}) != bool(args.placement_table):
+        cli.error("The matched placement control requires frozen assignments")
+    if args.placement_table:
+        args.placement_table = json.loads(args.placement_table.resolve(strict=True).read_text())
+        ranks = args.placement_table["routes"][args.replica_routing]
+        if (args.placement_table["replicas"] != args.replicas or args.placement_table["n"] != args.limit
+                or len(ranks) != args.limit or any(not 0 <= rank < args.replicas for rank in ranks)
+                or args.natural_case):
+            cli.error("Match frozen fixed-output placement assignments to the complete offered cohort")
+    args.service_costs = None
+    if args.service_cost_table:
+        args.service_costs = json.loads(args.service_cost_table.resolve(strict=True).read_text())
+        if args.service_costs["method"] != args.method:
+            cli.error("Calibrate service time for the fixed decoder in this epoch")
+        if args.replica_routing == "service-slo" and not args.service_costs.get("decode_miss_rate"):
+            cli.error("Supply measured decode SLO risk for the SLO comparator")
     if args.mode == "hybrid":
         if not (args.hybrid_pd_pct is not None and 0 < args.hybrid_pd_pct < 100):
             cli.error("Static hybrid requires an explicit share of requests sent to PD")
@@ -314,7 +408,13 @@ def main():
         os.environ["COEXEC_MIXED_CAP"] = str(args.mixed_chunk_cap)
     if args.temporal_counters:
         os.environ["ELASTIC_SCOPE_STRIDE"] = "32"
-    if args.geometry_counters or args.temporal_counters or args.retirement_counters:
+    if args.phase_pressure or args.phase_control:
+        module = "poc_flashvep.sd_phase_straggler_discovery.observer"
+        args.worker_extension = f"{module}.PhaseWorker"
+        args.additional_server_flags += ["--scheduler-cls", f"{module}.PhaseScheduler"]
+        if args.delivery_clock:
+            args.additional_server_flags += ["--middleware", "poc_flashvep.sd_phase_straggler_discovery.delivery.Middleware"]
+    elif args.geometry_counters or args.temporal_counters or args.retirement_counters:
         module = "poc_flashvep.speculation_aware_elastic_serving.observer"
         args.worker_extension = f"{module}.CounterWorker"
         args.additional_server_flags += ["--scheduler-cls", f"{module}.CounterScheduler"]
@@ -322,7 +422,10 @@ def main():
         args.aggregate_server_flags = [
             "--scheduler-cls", "poc_flashvep.chunked_prefill_sd_coexecution.controls.AdaptiveChunkScheduler",
         ]
+    if args.aggregate_no_log_stats:
+        args.aggregate_server_flags = [*getattr(args, "aggregate_server_flags", []), "--disable-log-stats"]
     args.latency_only = True
+    args.skip_http_queue_poll = args.phase_pressure
     args.p_tp = 1
     args.p_cpus, args.d_cpus, args.reader_cpus = "1,3,5,7,9,11,13,15", "17,19,21,23,25,27,29,31", "41,43"
     if args.gpu_memory_utilization:
@@ -369,10 +472,16 @@ def main():
                  "method": args.method, "runtime": "vllm-0.34.0" if latest else "vllm",
                  "loaded_spec": getattr(args, "d_speculative_config", None),
                  "mixed_chunk_cap": args.mixed_chunk_cap, "replica_routing": args.replica_routing,
+                 "phase_control": args.phase_control,
                  "hybrid_pd_pct": args.hybrid_pd_pct,
                  "driver_checkout": str(Path(__file__).resolve().parents[2]),
-                 "observer": "retirements" if args.retirement_counters else "cuda_scopes" if args.temporal_counters else None})
+                 "observer": "phase_pressure" if args.phase_pressure else "retirements" if args.retirement_counters
+                 else "cuda_scopes" if args.temporal_counters else None})
     cases = load_cases(args)
+    if args.placement_table and any(
+            len(rows) != args.limit or sha256(path.read_bytes()).hexdigest() != args.placement_table["trace_sha256"]
+            for _, path, rows, _ in cases):
+        cli.error("The placement assignment trace differs from the frozen offered trace")
     if args.transition_count:
         from ..speculation_aware_elastic_serving.switch_probe import measure
 
