@@ -1,0 +1,45 @@
+{
+  "python": "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python",
+  "model": "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218",
+  "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_1024_matched.json",
+  "port": 30400,
+  "context": 24576,
+  "block": 16,
+  "kv_gib": 42,
+  "seqs": 128,
+  "apc": true,
+  "common": ["--n", "8", "--reason", "--fixed", "128", "--timeout", "540"],
+  "arms": [
+    {
+      "name": "agg_dp4",
+      "groups": "4,5,6,7",
+      "cases": [
+        {"name": "1k", "args": ["--fork"]},
+        {"name": "4k", "args": ["--fork"], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_4096_matched.json"},
+        {"name": "16k", "args": ["--fork"], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_16384_matched.json"}
+      ]
+    },
+    {
+      "name": "agg_tp2x2",
+      "groups": "4+5,6+7",
+      "cases": [
+        {"name": "1k", "args": []},
+        {"name": "4k", "args": [], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_4096_matched.json"},
+        {"name": "16k", "args": [], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_16384_matched.json"}
+      ]
+    },
+    {
+      "name": "pd_1p3d",
+      "groups": "4,5,6,7",
+      "prefill": 1,
+      "cases": [
+        {"name": "concentrated_1k", "args": []},
+        {"name": "spread3_1k", "args": ["--width", "3"]},
+        {"name": "concentrated_4k", "args": [], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_4096_matched.json"},
+        {"name": "spread3_4k", "args": ["--width", "3"], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_4096_matched.json"},
+        {"name": "concentrated_16k", "args": [], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_16384_matched.json"},
+        {"name": "spread3_16k", "args": ["--width", "3"], "manifest": "/home/esjung/external/pd-tts-salience-20261204/workloads/a_control_16384_matched.json"}
+      ]
+    }
+  ]
+}
