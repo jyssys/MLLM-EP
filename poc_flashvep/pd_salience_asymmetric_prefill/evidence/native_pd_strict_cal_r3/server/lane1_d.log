@@ -1,0 +1,332 @@
+/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/api_server.py:24: DeprecationWarning: `vllm.entrypoints.openai.api_server` is deprecated and will likely beunsupported in a future version. Use the corresponding function from `vllm.entrypoints.launchers` instead.
+  warnings.warn(
+/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/api_server.py:51: DeprecationWarning: The `python -m vllm.entrypoints.openai.api_server` command is deprecated and may be removed in a future release. Please use `vllm server` instead.
+  warnings.warn(
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:347] 
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:347]        █     █     █▄   ▄█
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.32.0
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:347]   █▄█▀ █     █     █     █  model   /home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:347] 
+(APIServer pid=2533382) INFO 12-04 14:25:02 [api_utils.py:286] non-default args: {'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'port': 32734, 'model': '/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', 'dtype': 'bfloat16', 'max_model_len': 40960, 'served_model_name': ['poc'], 'generation_config': 'vllm', 'block_size': 128, 'kv_cache_memory_bytes': 25769803776, 'enable_prefix_caching': False, 'max_num_batched_tokens': 8192, 'max_num_seqs': 64, 'kv_transfer_config': KVTransferConfig(kv_connector='NixlConnector', engine_id='e71a052d-07be-4eb6-be81-897f7a421c5c', kv_buffer_device='cuda', kv_role='kv_consumer', kv_port=14579, kv_connector_extra_config={}, kv_connector_module_path=None, enable_permute_local_kv=False, kv_load_failure_policy='fail'), 'attention_config': AttentionConfig(backend=<AttentionBackendEnum.FLASH_ATTN: 'vllm.v1.attention.backends.flash_attn.FlashAttentionBackend'>, minimax_m3_msa_decode_backend='triton', backend_per_kind={}, flash_attn_version=3, flash_attn_max_num_splits_for_cuda_graph=32, tokenspeed_mla_min_split_kv=1, tq_max_kv_splits_for_cuda_graph=32, use_trtllm_attention=None, disable_flashinfer_q_quantization=False, mla_prefill_backend=None, use_prefill_query_quantization=False, indexer_kv_dtype='auto', indexer_sparse_logits=False, hisparse_config=None, use_non_causal=False, sparse_mla_force_mqa=False, sparse_mla_prefill_workspace_factor=None, flex_attn_block_m=None, flex_attn_block_n=None, flex_attn_q_block_size=None, flex_attn_kv_block_size=None)}
+(APIServer pid=2533382) INFO 12-04 14:25:02 [model.py:733] Resolved architecture: Qwen3ForCausalLM
+(APIServer pid=2533382) INFO 12-04 14:25:02 [model.py:2152] Using max model len 40960
+(APIServer pid=2533382) INFO 12-04 14:25:02 [scheduler.py:307] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(APIServer pid=2533382) INFO 12-04 14:25:02 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=2533382) INFO 12-04 14:25:03 [nixl_utils.py:32] Setting UCX_RCACHE_MAX_UNRELEASED to '1024' to avoid a rare memory leak in UCX when using NIXL.
+(APIServer pid=2533382) INFO 12-04 14:25:03 [nixl_utils.py:72] NIXL is available
+(EngineCore pid=2533657) INFO 12-04 14:25:12 [core.py:133] Initializing a V1 LLM engine (v0.32.0) with config: model='/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', speculative_config=None, tokenizer='/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=40960, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=poc, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 128, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
+(EngineCore pid=2533657) INFO 12-04 14:25:14 [parallel_state.py:1906] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_b4773d4a8c7a4cb0b572bcacb5d2d2a3 backend=nccl
+(EngineCore pid=2533657) INFO 12-04 14:25:14 [parallel_state.py:2350] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=2533657) INFO 12-04 14:25:14 [gpu_worker.py:518] Using V2 Model Runner
+(EngineCore pid=2533657) WARNING 12-04 14:25:14 [flashinfer.py:143] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.0.post1 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
+(EngineCore pid=2533657) INFO 12-04 14:25:15 [model_runner.py:392] Loading model from scratch...
+(EngineCore pid=2533657) INFO 12-04 14:25:15 [cuda.py:446] Using AttentionBackendEnum.FLASH_ATTN backend.
+(EngineCore pid=2533657) INFO 12-04 14:25:15 [flash_attn.py:1117] Using FlashAttention version 3
+<frozen importlib._bootstrap_external>:1061: FutureWarning: The cuda.cudart module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.runtime module instead.
+<frozen importlib._bootstrap_external>:1061: FutureWarning: The cuda.nvrtc module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.nvrtc module instead.
+(EngineCore pid=2533657) INFO 12-04 14:25:16 [base_loader.py:82] Initializing model took 0.969471 seconds
+(EngineCore pid=2533657) INFO 12-04 14:25:16 [weight_utils.py:1108] Filesystem type for checkpoints: EXT4. Checkpoint size: 15.26 GiB. Available RAM: 1428.54 GiB.
+(EngineCore pid=2533657) INFO 12-04 14:25:16 [weight_utils.py:1131] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+Loading safetensors checkpoint shards:   0% Completed | 0/5 [00:00<?, ?it/s]
+Loading safetensors checkpoint shards:  20% Completed | 1/5 [00:00<00:02,  1.64it/s]
+Loading safetensors checkpoint shards:  40% Completed | 2/5 [00:01<00:01,  1.55it/s]
+Loading safetensors checkpoint shards:  60% Completed | 3/5 [00:01<00:01,  1.56it/s]
+Loading safetensors checkpoint shards:  80% Completed | 4/5 [00:02<00:00,  1.69it/s]
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:02<00:00,  2.20it/s]
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:02<00:00,  1.89it/s]
+
+(EngineCore pid=2533657) INFO 12-04 14:25:19 [default_loader.py:501] Loading weights took 2.66 seconds
+(EngineCore pid=2533657) INFO 12-04 14:25:20 [model_runner.py:424] Model loading took 15.27 GiB memory and 5.422213 seconds
+(EngineCore pid=2533657) INFO 12-04 14:25:20 [topk_topp_sampler.py:124] Using FlashInfer for top-p & top-k sampling.
+(EngineCore pid=2533657) WARNING 12-04 14:25:20 [torch_utils.py:283] OMP_NUM_THREADS=2 is set; leaving Torch threads at 2 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=2533657) INFO 12-04 14:25:20 [utils.py:347] Using LBHNC KV cache layout.
+(EngineCore pid=2533657) INFO 12-04 14:25:21 [monitor.py:40] [backbone] Starting torch.compile
+(EngineCore pid=2533657) INFO 12-04 14:25:29 [backends.py:1104] [backbone] Using cache directory: /home/esjung/.cache/vllm/torch_compile_cache/efdecf5073/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=2533657) INFO 12-04 14:25:29 [backends.py:1166] [backbone] Dynamo bytecode transform time: 7.66 s
+(EngineCore pid=2533657) INFO 12-04 14:25:52 [backends.py:398] [backbone] Compiling a graph for compile range (1, 8192) takes 22.74 s
+(EngineCore pid=2533657) INFO 12-04 14:25:56 [backends.py:927] collected artifacts: 37 entries, 3 artifacts, 5995686 bytes total
+(EngineCore pid=2533657) INFO 12-04 14:25:56 [decorators.py:743] [backbone] saved AOT compiled function to /home/esjung/.cache/vllm/torch_compile_cache/torch_aot_compile/d1452bb48477163e4f6a4e591f53598ec138577fa511deafa0b4f4ee0cc79908/rank_0_0/model
+(EngineCore pid=2533657) INFO 12-04 14:25:56 [monitor.py:62] [backbone] torch.compile took 34.95 s in total
+(EngineCore pid=2533657) INFO 12-04 14:25:56 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.18 s
+(EngineCore pid=2533657) INFO 12-04 14:25:57 [gpu_worker.py:669] Initial free memory 78.68 GiB, reserved 24.0 GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+(EngineCore pid=2533657) INFO 12-04 14:25:57 [kv_cache_utils.py:2327] GPU KV cache size: 174,720 tokens, Maximum concurrency for 40,960 tokens per request: 4.27x
+(EngineCore pid=2533657) INFO 12-04 14:25:57 [nixl_utils.py:72] NIXL is available
+(EngineCore pid=2533657) INFO 12-04 14:25:57 [factory.py:62] Creating v1 connector with name: NixlPullConnector and engine_id: e71a052d-07be-4eb6-be81-897f7a421c5c
+(EngineCore pid=2533657) WARNING 12-04 14:25:57 [base.py:214] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.
+(EngineCore pid=2533657) INFO 12-04 14:25:57 [base_worker.py:515] Initializing NIXL wrapper
+(EngineCore pid=2533657) INFO 12-04 14:25:57 [base_worker.py:516] Initializing NIXL worker e71a052d-07be-4eb6-be81-897f7a421c5c
+W1204 14:25:57.571056 2533657 telemetry.cpp:114] telemetry: no invariant CPU counter available; per-transfer timing falls back to steady_clock (higher overhead)
+2026-12-04 14:26:00 NIXL INFO    _api.py:407 Backend UCX was instantiated
+2026-12-04 14:26:00 NIXL INFO    _api.py:285 Initialized NIXL agent: 9c347376-bafe-45f8-84c6-c552a401457a
+(EngineCore pid=2533657) INFO 12-04 14:26:00 [base_worker.py:861] Detected attention backend(s) ['FLASH_ATTN']
+(EngineCore pid=2533657) INFO 12-04 14:26:00 [base_worker.py:865] Detected kv cache layout LBHNC
+(EngineCore pid=2533657) INFO 12-04 14:26:00 [base_worker.py:1416] Registering KV_Caches. use_mla: False, kv_buffer_device: cuda, use_host_buffer: False
+(EngineCore pid=2533657) INFO 12-04 14:26:00 [kernel_warmup.py:176] JIT kernel warmup starting.
+(EngineCore pid=2533657) INFO 12-04 14:26:00 [kernel_warmup.py:189] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=2533657) INFO 12-04 14:26:01 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(EngineCore pid=2533657) INFO 12-04 14:26:01 [kernel_warmup.py:460] Using FlashInfer autotune cache file: /home/esjung/.cache/vllm/flashinfer_autotune_cache/0.7.0.post1/90a/0a597342007b7fdaf910477e40eeed87ae8979336399476c1b66c6842fab5be7/autotune_configs_dp0_rank0.json
+2026-12-04 14:26:01,037 - INFO - autotuner.py:1046 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+(EngineCore pid=2533657) INFO 12-04 14:26:01 [kernel_warmup.py:367] Running FlashInfer autotune with 8192 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048, 2560, 3072, 3584, 4096, 8192).
+2026-12-04 14:26:01,062 - INFO - autotuner.py:1069 - flashinfer.jit: [Autotuner]: Autotuning process ends
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/19 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):  11%|█         | 2/19 [00:00<00:01, 15.88it/s]Capturing CUDA graphs (PIECEWISE):  21%|██        | 4/19 [00:00<00:00, 15.35it/s]Capturing CUDA graphs (PIECEWISE):  32%|███▏      | 6/19 [00:00<00:00, 15.31it/s]Capturing CUDA graphs (PIECEWISE):  42%|████▏     | 8/19 [00:00<00:00, 15.07it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 10/19 [00:00<00:00, 15.45it/s]Capturing CUDA graphs (PIECEWISE):  63%|██████▎   | 12/19 [00:00<00:00, 15.46it/s]Capturing CUDA graphs (PIECEWISE):  74%|███████▎  | 14/19 [00:00<00:00, 15.58it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 16/19 [00:01<00:00, 15.87it/s]Capturing CUDA graphs (PIECEWISE):  95%|█████████▍| 18/19 [00:01<00:00, 16.40it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 19/19 [00:01<00:00, 16.12it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/11 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):  36%|███▋      | 4/11 [00:00<00:00, 38.44it/s]Capturing CUDA graphs (FULL):  82%|████████▏ | 9/11 [00:00<00:00, 39.75it/s]Capturing CUDA graphs (FULL): 100%|██████████| 11/11 [00:00<00:00, 39.94it/s]
+(EngineCore pid=2533657) INFO 12-04 14:26:07 [model_runner.py:1127] Graph capturing finished in 3 secs, took 0.28 GiB
+(EngineCore pid=2533657) INFO 12-04 14:26:08 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=2533657) INFO 12-04 14:26:08 [core.py:395] init engine (profile, create kv cache, warmup model) took 47.71 s (compilation: 34.95 s)
+(EngineCore pid=2533657) INFO 12-04 14:26:08 [factory.py:62] Creating v1 connector with name: NixlPullConnector and engine_id: e71a052d-07be-4eb6-be81-897f7a421c5c
+(EngineCore pid=2533657) WARNING 12-04 14:26:08 [base.py:214] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.
+(EngineCore pid=2533657) INFO 12-04 14:26:08 [base_scheduler.py:109] Initializing NIXL Scheduler e71a052d-07be-4eb6-be81-897f7a421c5c
+(EngineCore pid=2533657) INFO 12-04 14:26:08 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=2533382) INFO 12-04 14:26:08 [entry.py:136] Supported tasks: ['generate']
+(APIServer pid=2533382) INFO 12-04 14:26:09 [factories.py:89] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+(APIServer pid=2533382) INFO 12-04 14:26:09 [hf.py:648] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=2533382) INFO 12-04 14:26:09 [entry.py:140] Starting vLLM server on http://127.0.0.1:32734
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:186] Available routes are:
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /docs, Methods: HEAD, GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /load, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /version, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /kv_event_sources, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /health, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /metrics, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /tokenize, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /detokenize, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/models, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/systemone, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /ping, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /ping, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /invocations, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/responses, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/completions, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/messages, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /generative_scoring, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/messages/render, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/completions/render, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/responses/render, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=2533382) INFO 12-04 14:26:09 [launcher.py:195] Route: /inference/v1/abort_requests, Methods: POST
+INFO:     Started server process [2533382]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:56342 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56354 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56354 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56370 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2533657) INFO 12-04 14:26:11 [base_worker.py:1093] NIXL compatibility check passed (hash: b1c361628eadfcf9b3c976a21a005197770c45482b5deb3ed3bd75279d31a9b8)
+(EngineCore pid=2533657) INFO 12-04 14:26:11 [base_worker.py:2255] Transfer plan: TransferTopology(tp_ratio=1, num_kv_heads=8, local_tp=1, remote_tp=1, remote_pp=0, local_dcp=1, remote_dcp=1, local_rank=0, remote_block_len=524288)
+INFO:     127.0.0.1:56384 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56390 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56402 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56414 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56418 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56434 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56446 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56446 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42766 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42776 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42790 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42804 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42814 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42824 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42868 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42882 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42894 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42904 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2533382) INFO 12-04 14:26:19 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 37.9 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2533382) INFO 12-04 14:26:19 [metrics.py:103] KV Transfer metrics: Num successful transfers=26, Avg xfer time (ms)=21.746, P90 xfer time (ms)=26.925, Avg post time (ms)=13.457, P90 post time (ms)=20.029, Avg MB per transfer=1390.846, Throughput (MB/s)=63959.278, Avg number of descriptors=1988.3, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:42914 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42930 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42934 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42944 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42946 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42950 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42964 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42966 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42986 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42994 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43010 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43016 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43026 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43032 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43044 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42320 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42340 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42342 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42380 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42382 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42394 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42402 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42418 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42428 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42434 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42450 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42456 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2533382) INFO 12-04 14:26:29 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 51.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2533382) INFO 12-04 14:26:29 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=20.859, P90 xfer time (ms)=34.512, Avg post time (ms)=11.576, P90 post time (ms)=15.407, Avg MB per transfer=1558.125, Throughput (MB/s)=74697.972, Avg number of descriptors=2481.8, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:42472 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42474 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42480 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42488 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42494 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42500 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42514 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42520 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42528 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42560 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42564 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54110 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54122 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54124 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54140 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54148 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54150 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54158 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54164 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54168 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54172 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54186 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54208 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54210 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54216 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=2533382) INFO 12-04 14:26:39 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 48.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2533382) INFO 12-04 14:26:39 [metrics.py:103] KV Transfer metrics: Num successful transfers=30, Avg xfer time (ms)=18.45, P90 xfer time (ms)=24.461, Avg post time (ms)=9.863, P90 post time (ms)=12.198, Avg MB per transfer=1547.4, Throughput (MB/s)=83869.919, Avg number of descriptors=2679.6, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:54220 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54246 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54262 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54246 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54246 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54278 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54284 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54304 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54306 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59516 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59516 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59516 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59530 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59546 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59560 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59574 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59574 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59586 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59596 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59596 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2533382) INFO 12-04 14:26:49 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 27.4 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2533382) INFO 12-04 14:26:49 [metrics.py:103] KV Transfer metrics: Num successful transfers=30, Avg xfer time (ms)=17.085, P90 xfer time (ms)=23.223, Avg post time (ms)=9.658, P90 post time (ms)=11.793, Avg MB per transfer=1462.8, Throughput (MB/s)=85621.136, Avg number of descriptors=2568.0, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:59596 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59598 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59608 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59616 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59616 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59618 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59618 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59618 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59626 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59618 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59626 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59638 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59654 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59670 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59670 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59670 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41450 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41468 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41476 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41480 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41476 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41484 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41484 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41486 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41508 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41508 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41518 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2533382) INFO 12-04 14:26:59 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 46.2 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2533382) INFO 12-04 14:26:59 [metrics.py:103] KV Transfer metrics: Num successful transfers=30, Avg xfer time (ms)=19.996, P90 xfer time (ms)=25.334, Avg post time (ms)=9.83, P90 post time (ms)=12.53, Avg MB per transfer=1618.2, Throughput (MB/s)=80925.915, Avg number of descriptors=2931.6, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:41532 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41546 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41552 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41558 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41568 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41568 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41572 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41586 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41592 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41594 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41596 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41594 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41606 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41610 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48876 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48900 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=2533382) INFO 12-04 14:27:05 [launcher.py:254] [shutdown] API server: shutdown triggered
+(APIServer pid=2533382) INFO 12-04 14:27:05 [launcher.py:270] [shutdown] API server: stopping engine client mode=abort timeout=0s
+(EngineCore pid=2533657) INFO 12-04 14:27:05 [core.py:1454] [shutdown] EngineCore: trigger received signal=SIGTERM
+(EngineCore pid=2533657) INFO 12-04 14:27:05 [core.py:1635] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=2533657) INFO 12-04 14:27:05 [core.py:1666] [shutdown] EngineCore: request processing complete; starting resource teardown
+(EngineCore pid=2533657) INFO 12-04 14:27:05 [core.py:1499] [shutdown] EngineCore: exiting busy loop
+(APIServer pid=2533382) INFO 12-04 14:27:05 [core_client.py:770] [shutdown] MPClient: start timeout=0s
+(APIServer pid=2533382) INFO 12-04 14:27:05 [core_client.py:772] [shutdown] MPClient: stopping engine manager
+(APIServer pid=2533382) INFO 12-04 14:27:05 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=2533382) WARNING 12-04 14:27:05 [utils.py:648] [shutdown] Process manager: force killing remaining processes count=1
+(APIServer pid=2533382) WARNING 12-04 14:27:05 [utils.py:653] [shutdown] Process manager: force killing remaining process EngineCore pid 2533657
+(APIServer pid=2533382) INFO 12-04 14:27:05 [core_client.py:774] [shutdown] MPClient: engine manager stopped
+(APIServer pid=2533382) INFO 12-04 14:27:05 [core_client.py:775] [shutdown] MPClient: cleaning up background resources
+(APIServer pid=2533382) INFO 12-04 14:27:05 [core_client.py:777] [shutdown] MPClient: complete
+(APIServer pid=2533382) INFO 12-04 14:27:05 [launcher.py:279] [shutdown] API server: engine client stopped
+(APIServer pid=2533382) INFO 12-04 14:27:05 [launcher.py:282] [shutdown] API server: signalling HTTP server shutdown
+(APIServer pid=2533382) INFO 12-04 14:27:05 [launcher.py:304] [shutdown] API server: shutting down FastAPI HTTP server
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+/home/esjung/anaconda3/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/mp-7o2fggmd'}
+  warnings.warn(
