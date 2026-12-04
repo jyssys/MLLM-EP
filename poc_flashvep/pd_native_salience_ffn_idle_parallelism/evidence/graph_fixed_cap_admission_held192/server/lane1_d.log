@@ -1,0 +1,1675 @@
+/home/esjung/external/pd-native-salience-20261204/graph_lifetime_overlay/vllm/entrypoints/openai/api_server.py:24: DeprecationWarning: `vllm.entrypoints.openai.api_server` is deprecated and will likely beunsupported in a future version. Use the corresponding function from `vllm.entrypoints.launchers` instead.
+  warnings.warn(
+/home/esjung/external/pd-native-salience-20261204/graph_lifetime_overlay/vllm/entrypoints/openai/api_server.py:51: DeprecationWarning: The `python -m vllm.entrypoints.openai.api_server` command is deprecated and may be removed in a future release. Please use `vllm server` instead.
+  warnings.warn(
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:347] 
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:347]        █     █     █▄   ▄█
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.32.0
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:347]   █▄█▀ █     █     █     █  model   /home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:347] 
+(APIServer pid=2674799) INFO 12-04 16:43:20 [api_utils.py:286] non-default args: {'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'port': 33151, 'model': '/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', 'dtype': 'bfloat16', 'max_model_len': 32768, 'served_model_name': ['poc'], 'generation_config': 'vllm', 'block_size': 128, 'kv_cache_memory_bytes': 25769803776, 'enable_prefix_caching': True, 'max_num_batched_tokens': 8192, 'max_num_seqs': 64, 'kv_transfer_config': KVTransferConfig(kv_connector='NixlConnector', engine_id='a62b3c9e-6822-4510-b26e-9c9023e06780', kv_buffer_device='cuda', kv_role='kv_both', kv_port=14579, kv_connector_extra_config={}, kv_connector_module_path=None, enable_permute_local_kv=False, kv_load_failure_policy='fail'), 'attention_config': AttentionConfig(backend=<AttentionBackendEnum.FLASH_ATTN: 'vllm.v1.attention.backends.flash_attn.FlashAttentionBackend'>, minimax_m3_msa_decode_backend='triton', backend_per_kind={}, flash_attn_version=3, flash_attn_max_num_splits_for_cuda_graph=32, tokenspeed_mla_min_split_kv=1, tq_max_kv_splits_for_cuda_graph=32, use_trtllm_attention=None, disable_flashinfer_q_quantization=False, mla_prefill_backend=None, use_prefill_query_quantization=False, indexer_kv_dtype='auto', indexer_sparse_logits=False, hisparse_config=None, use_non_causal=False, sparse_mla_force_mqa=False, sparse_mla_prefill_workspace_factor=None, flex_attn_block_m=None, flex_attn_block_n=None, flex_attn_q_block_size=None, flex_attn_kv_block_size=None)}
+(APIServer pid=2674799) INFO 12-04 16:43:20 [model.py:733] Resolved architecture: Qwen3ForCausalLM
+(APIServer pid=2674799) INFO 12-04 16:43:20 [model.py:2152] Using max model len 32768
+(APIServer pid=2674799) INFO 12-04 16:43:20 [scheduler.py:307] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(APIServer pid=2674799) INFO 12-04 16:43:20 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=2674799) INFO 12-04 16:43:20 [nixl_utils.py:32] Setting UCX_RCACHE_MAX_UNRELEASED to '1024' to avoid a rare memory leak in UCX when using NIXL.
+(APIServer pid=2674799) INFO 12-04 16:43:20 [nixl_utils.py:72] NIXL is available
+(EngineCore pid=2674881) INFO 12-04 16:43:30 [core.py:133] Initializing a V1 LLM engine (v0.32.0) with config: model='/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', speculative_config=None, tokenizer='/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=32768, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=poc, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update', 'vllm::nsfi_prompt_mlp_out'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 128, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
+(EngineCore pid=2674881) INFO 12-04 16:43:32 [parallel_state.py:1906] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_02f25eacd2ac42ffab0c9fcf3cbfd202 backend=nccl
+(EngineCore pid=2674881) INFO 12-04 16:43:32 [parallel_state.py:2350] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=2674881) INFO 12-04 16:43:32 [gpu_worker.py:518] Using V2 Model Runner
+(EngineCore pid=2674881) WARNING 12-04 16:43:32 [flashinfer.py:143] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.0.post1 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
+(EngineCore pid=2674881) INFO 12-04 16:43:33 [model_runner.py:394] Loading model from scratch...
+(EngineCore pid=2674881) INFO 12-04 16:43:33 [cuda.py:446] Using AttentionBackendEnum.FLASH_ATTN backend.
+(EngineCore pid=2674881) INFO 12-04 16:43:33 [flash_attn.py:1117] Using FlashAttention version 3
+<frozen importlib._bootstrap_external>:1061: FutureWarning: The cuda.cudart module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.runtime module instead.
+<frozen importlib._bootstrap_external>:1061: FutureWarning: The cuda.nvrtc module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.nvrtc module instead.
+(EngineCore pid=2674881) INFO 12-04 16:43:34 [base_loader.py:82] Initializing model took 0.996543 seconds
+(EngineCore pid=2674881) INFO 12-04 16:43:34 [weight_utils.py:1108] Filesystem type for checkpoints: EXT4. Checkpoint size: 15.26 GiB. Available RAM: 1422.46 GiB.
+(EngineCore pid=2674881) INFO 12-04 16:43:34 [weight_utils.py:1131] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+Loading safetensors checkpoint shards:   0% Completed | 0/5 [00:00<?, ?it/s]
+Loading safetensors checkpoint shards:  20% Completed | 1/5 [00:00<00:02,  1.34it/s]
+Loading safetensors checkpoint shards:  40% Completed | 2/5 [00:01<00:02,  1.26it/s]
+Loading safetensors checkpoint shards:  60% Completed | 3/5 [00:02<00:01,  1.25it/s]
+Loading safetensors checkpoint shards:  80% Completed | 4/5 [00:03<00:00,  1.37it/s]
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:03<00:00,  1.78it/s]
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:03<00:00,  1.53it/s]
+
+(EngineCore pid=2674881) INFO 12-04 16:43:37 [default_loader.py:501] Loading weights took 3.28 seconds
+(EngineCore pid=2674881) INFO 12-04 16:43:39 [model_runner.py:426] Model loading took 15.27 GiB memory and 5.982582 seconds
+(EngineCore pid=2674881) INFO 12-04 16:43:39 [topk_topp_sampler.py:124] Using FlashInfer for top-p & top-k sampling.
+(EngineCore pid=2674881) WARNING 12-04 16:43:39 [torch_utils.py:283] OMP_NUM_THREADS=2 is set; leaving Torch threads at 2 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=2674881) INFO 12-04 16:43:39 [utils.py:347] Using LBHNC KV cache layout.
+(EngineCore pid=2674881) INFO 12-04 16:43:40 [caching.py:342] reconstructed serializable fn from standalone compile artifacts. num_artifacts=5 num_submods=46
+(EngineCore pid=2674881) INFO 12-04 16:43:40 [decorators.py:319] [backbone] Directly load AOT compilation from path /home/esjung/.cache/vllm/torch_compile_cache/torch_aot_compile/7403c6cffeea802faea3b35bda22fb8a22e744f1ec85325284e147f957ddad9f/rank_0_0/model
+(EngineCore pid=2674881) INFO 12-04 16:43:40 [monitor.py:62] [backbone] torch.compile took 1.07 s in total
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.47 s
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [gpu_worker.py:669] Initial free memory 78.68 GiB, reserved 24.0 GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [kv_cache_utils.py:2327] GPU KV cache size: 174,720 tokens, Maximum concurrency for 32,768 tokens per request: 5.33x
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [nixl_utils.py:72] NIXL is available
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [factory.py:62] Creating v1 connector with name: NixlPullConnector and engine_id: a62b3c9e-6822-4510-b26e-9c9023e06780
+(EngineCore pid=2674881) WARNING 12-04 16:43:41 [base.py:214] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.
+(EngineCore pid=2674881) WARNING 12-04 16:43:41 [connector.py:98] Using kv_role='kv_both' with NixlConnector is deprecated and will be removed in a future release. Please set kv_role='kv_producer' for prefill instances and kv_role='kv_consumer' for decode instances. 
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [base_worker.py:515] Initializing NIXL wrapper
+(EngineCore pid=2674881) INFO 12-04 16:43:41 [base_worker.py:516] Initializing NIXL worker a62b3c9e-6822-4510-b26e-9c9023e06780
+W1204 16:43:41.820192 2674881 telemetry.cpp:114] telemetry: no invariant CPU counter available; per-transfer timing falls back to steady_clock (higher overhead)
+2026-12-04 16:43:45 NIXL INFO    _api.py:407 Backend UCX was instantiated
+2026-12-04 16:43:45 NIXL INFO    _api.py:285 Initialized NIXL agent: b59c008e-f800-417e-92a0-bf52d324a1e8
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [base_worker.py:861] Detected attention backend(s) ['FLASH_ATTN']
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [base_worker.py:865] Detected kv cache layout LBHNC
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [base_worker.py:1416] Registering KV_Caches. use_mla: False, kv_buffer_device: cuda, use_host_buffer: False
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [kernel_warmup.py:176] JIT kernel warmup starting.
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [kernel_warmup.py:189] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [kernel_warmup.py:460] Using FlashInfer autotune cache file: /home/esjung/.cache/vllm/flashinfer_autotune_cache/0.7.0.post1/90a/c05d0e82c986ec11c2069e774842eb97f256221d9ad5b5c288e946c1de40083e/autotune_configs_dp0_rank0.json
+2026-12-04 16:43:45,543 - INFO - autotuner.py:1046 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+(EngineCore pid=2674881) INFO 12-04 16:43:45 [kernel_warmup.py:367] Running FlashInfer autotune with 8192 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048, 2560, 3072, 3584, 4096, 8192).
+2026-12-04 16:43:45,571 - INFO - autotuner.py:1069 - flashinfer.jit: [Autotuner]: Autotuning process ends
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/19 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):  11%|█         | 2/19 [00:00<00:01, 13.86it/s]Capturing CUDA graphs (PIECEWISE):  21%|██        | 4/19 [00:00<00:01, 12.65it/s]Capturing CUDA graphs (PIECEWISE):  32%|███▏      | 6/19 [00:00<00:01, 12.04it/s]Capturing CUDA graphs (PIECEWISE):  42%|████▏     | 8/19 [00:00<00:00, 12.41it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 10/19 [00:00<00:00, 12.66it/s]Capturing CUDA graphs (PIECEWISE):  63%|██████▎   | 12/19 [00:00<00:00, 12.61it/s]Capturing CUDA graphs (PIECEWISE):  74%|███████▎  | 14/19 [00:01<00:00, 12.47it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 16/19 [00:01<00:00, 12.61it/s]Capturing CUDA graphs (PIECEWISE):  95%|█████████▍| 18/19 [00:01<00:00, 13.23it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 19/19 [00:01<00:00, 13.07it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/11 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):  36%|███▋      | 4/11 [00:00<00:00, 33.87it/s]Capturing CUDA graphs (FULL):  73%|███████▎  | 8/11 [00:00<00:00, 34.42it/s]Capturing CUDA graphs (FULL): 100%|██████████| 11/11 [00:00<00:00, 34.63it/s]
+(EngineCore pid=2674881) INFO 12-04 16:43:48 [model_runner.py:1129] Graph capturing finished in 3 secs, took 0.30 GiB
+(EngineCore pid=2674881) INFO 12-04 16:43:49 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=2674881) INFO 12-04 16:43:49 [core.py:395] init engine (profile, create kv cache, warmup model) took 10.45 s (compilation: 1.07 s)
+(EngineCore pid=2674881) INFO 12-04 16:43:50 [factory.py:62] Creating v1 connector with name: NixlPullConnector and engine_id: a62b3c9e-6822-4510-b26e-9c9023e06780
+(EngineCore pid=2674881) WARNING 12-04 16:43:50 [base.py:214] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.
+(EngineCore pid=2674881) INFO 12-04 16:43:50 [base_scheduler.py:109] Initializing NIXL Scheduler a62b3c9e-6822-4510-b26e-9c9023e06780
+(EngineCore pid=2674881) INFO 12-04 16:43:50 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=2674799) INFO 12-04 16:43:50 [entry.py:136] Supported tasks: ['generate']
+(APIServer pid=2674799) INFO 12-04 16:43:50 [factories.py:89] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+(APIServer pid=2674799) INFO 12-04 16:43:50 [hf.py:648] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=2674799) INFO 12-04 16:43:50 [entry.py:140] Starting vLLM server on http://127.0.0.1:33151
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:186] Available routes are:
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /docs, Methods: HEAD, GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /load, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /version, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /kv_event_sources, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /health, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /metrics, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /tokenize, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /detokenize, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/models, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/systemone, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /ping, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /ping, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /invocations, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/responses, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/completions, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/messages, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /generative_scoring, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/messages/render, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/completions/render, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/responses/render, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=2674799) INFO 12-04 16:43:50 [launcher.py:195] Route: /inference/v1/abort_requests, Methods: POST
+INFO:     Started server process [2674799]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:34374 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40356 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40356 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40366 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) INFO 12-04 16:43:57 [base_worker.py:1093] NIXL compatibility check passed (hash: b1c361628eadfcf9b3c976a21a005197770c45482b5deb3ed3bd75279d31a9b8)
+(EngineCore pid=2674881) INFO 12-04 16:43:57 [base_worker.py:2255] Transfer plan: TransferTopology(tp_ratio=1, num_kv_heads=8, local_tp=1, remote_tp=1, remote_pp=0, local_dcp=1, remote_dcp=1, local_rank=0, remote_block_len=524288)
+INFO:     127.0.0.1:40378 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40390 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40396 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40400 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40418 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40432 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:44:01 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 11.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:44:01 [metrics.py:103] KV Transfer metrics: Num successful transfers=8, Avg xfer time (ms)=21.132, P90 xfer time (ms)=34.199, Avg post time (ms)=10.498, P90 post time (ms)=27.786, Avg MB per transfer=1417.5, Throughput (MB/s)=67079.555, Avg number of descriptors=841.5, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:40442 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40442 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36730 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36744 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36730 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36744 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36758 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36758 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36758 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36758 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36758 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36758 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36760 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36770 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36770 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36792 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:44:11 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 13.4 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.2%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:44:11 [metrics.py:103] KV Transfer metrics: Num successful transfers=18, Avg xfer time (ms)=21.897, P90 xfer time (ms)=35.941, Avg post time (ms)=11.37, P90 post time (ms)=18.224, Avg MB per transfer=1571.0, Throughput (MB/s)=71744.26, Avg number of descriptors=2434.0, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:36786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36806 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36820 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36826 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36826 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36838 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47824 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47826 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47826 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47826 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47866 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47880 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47894 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47896 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47906 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47896 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:44:21 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 32.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:44:21 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=20.929, P90 xfer time (ms)=29.553, Avg post time (ms)=11.267, P90 post time (ms)=15.934, Avg MB per transfer=1422.0, Throughput (MB/s)=67944.103, Avg number of descriptors=2121.8, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:47906 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47912 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47924 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47928 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47924 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47928 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47938 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47950 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47954 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47950 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47954 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47950 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39082 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47950 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47950 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39088 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39088 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39092 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39092 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39096 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39098 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39110 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39098 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39122 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:44:31 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 26.2 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:44:31 [metrics.py:103] KV Transfer metrics: Num successful transfers=33, Avg xfer time (ms)=27.486, P90 xfer time (ms)=41.309, Avg post time (ms)=13.298, P90 post time (ms)=19.953, Avg MB per transfer=1488.545, Throughput (MB/s)=54157.153, Avg number of descriptors=2442.5, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:39122 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39132 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39132 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39132 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39142 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39146 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39152 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39164 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39172 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39182 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39182 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39186 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39182 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39196 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45184 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45200 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45200 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45200 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45202 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45216 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45236 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45260 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45264 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45274 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45260 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45284 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45300 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45284 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45300 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:44:41 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 32.0 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 4.0%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:44:41 [metrics.py:103] KV Transfer metrics: Num successful transfers=37, Avg xfer time (ms)=27.648, P90 xfer time (ms)=39.906, Avg post time (ms)=13.571, P90 post time (ms)=20.909, Avg MB per transfer=1374.811, Throughput (MB/s)=49725.75, Avg number of descriptors=2327.4, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:45300 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45300 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45300 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45316 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45330 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45344 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45316 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45344 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45350 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45352 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45360 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45352 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45360 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45352 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45360 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48676 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45352 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45360 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48676 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45352 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48676 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45352 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48690 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48706 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48720 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48706 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48706 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48706 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48728 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:44:51 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 34.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:44:51 [metrics.py:103] KV Transfer metrics: Num successful transfers=33, Avg xfer time (ms)=27.071, P90 xfer time (ms)=45.846, Avg post time (ms)=13.865, P90 post time (ms)=20.86, Avg MB per transfer=1506.545, Throughput (MB/s)=55651.699, Avg number of descriptors=2551.6, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:48728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48730 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48730 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48734 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48740 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48752 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48764 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48752 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48752 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48792 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48812 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48792 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48792 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48792 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35914 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35914 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35934 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35934 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35940 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35954 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35964 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35976 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35992 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35992 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35996 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36000 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36014 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36018 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35996 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:45:01 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 42.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2674799) INFO 12-04 16:45:01 [metrics.py:103] KV Transfer metrics: Num successful transfers=39, Avg xfer time (ms)=23.44, P90 xfer time (ms)=29.741, Avg post time (ms)=12.063, P90 post time (ms)=16.263, Avg MB per transfer=1332.0, Throughput (MB/s)=56826.933, Avg number of descriptors=2321.5, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:36014 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54600 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54600 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54600 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54600 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54612 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54624 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54624 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54624 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54638 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54638 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54638 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:45:11 [loggers.py:335] Engine 000: Avg prompt throughput: 627.0 tokens/s, Avg generation throughput: 5.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.1%, Prefix cache hit rate: 0.1%, External prefix cache hit rate: 99.7%
+(APIServer pid=2674799) INFO 12-04 16:45:11 [metrics.py:103] KV Transfer metrics: Num successful transfers=11, Avg xfer time (ms)=20.387, P90 xfer time (ms)=26.57, Avg post time (ms)=12.133, P90 post time (ms)=15.287, Avg MB per transfer=1616.727, Throughput (MB/s)=79303.287, Avg number of descriptors=2974.9, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54656 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54674 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54690 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54674 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54692 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54660 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54700 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54700 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54724 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54724 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39904 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39910 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39924 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39924 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39936 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39924 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39936 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39974 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:45:21 [loggers.py:335] Engine 000: Avg prompt throughput: 1036.4 tokens/s, Avg generation throughput: 32.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 11.4%, Prefix cache hit rate: 0.7%, External prefix cache hit rate: 99.3%
+(APIServer pid=2674799) INFO 12-04 16:45:21 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=19.58, P90 xfer time (ms)=25.13, Avg post time (ms)=11.121, P90 post time (ms)=14.312, Avg MB per transfer=1441.688, Throughput (MB/s)=73630.148, Avg number of descriptors=2607.8, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:39968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39990 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40004 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40018 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40032 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40052 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50512 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50512 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50518 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50520 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50530 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50550 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50566 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50568 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50584 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50598 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50584 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50598 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:45:31 [loggers.py:335] Engine 000: Avg prompt throughput: 869.9 tokens/s, Avg generation throughput: 31.9 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 1.8%, Prefix cache hit rate: 1.0%, External prefix cache hit rate: 99.0%
+(APIServer pid=2674799) INFO 12-04 16:45:31 [metrics.py:103] KV Transfer metrics: Num successful transfers=34, Avg xfer time (ms)=23.894, P90 xfer time (ms)=36.067, Avg post time (ms)=13.651, P90 post time (ms)=18.325, Avg MB per transfer=1317.706, Throughput (MB/s)=55148.661, Avg number of descriptors=2427.9, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:50598 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50598 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50598 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50640 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50648 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50662 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51280 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51286 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51306 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51322 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51298 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:38 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-8-qasper_079-bg128-0-85255e3d which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:39 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-12-qasper_172-bg128-0-96f2f1dc which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:40 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-13-musique_104-bg128-0-8f26493e which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:40 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-15-hotpotqa_037-bg128-0-8b709291 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:40 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-16-2wikimqa_106-bg128-0-b5743f2b which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51338 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:41 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-17-qasper_060-bg128-0-bc1dbe9a which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:41 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-18-2wikimqa_104-bg128-0-a2208581 which were retrieved by 0 remote worker(s) before lease expired.
+(APIServer pid=2674799) INFO 12-04 16:45:41 [loggers.py:335] Engine 000: Avg prompt throughput: 2188.4 tokens/s, Avg generation throughput: 30.5 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 6.5%, Prefix cache hit rate: 1.4%, External prefix cache hit rate: 98.3%
+(APIServer pid=2674799) INFO 12-04 16:45:41 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=22.399, P90 xfer time (ms)=31.988, Avg post time (ms)=12.167, P90 post time (ms)=16.668, Avg MB per transfer=1534.5, Throughput (MB/s)=68508.383, Avg number of descriptors=2832.8, Num failed transfers=0, Num KV expired reqs=7, Num notifs after expiry=0
+INFO:     127.0.0.1:51368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51380 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51386 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51358 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:41 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-19-hotpotqa_019-bg128-0-b11c122a which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:45:41 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-20-musique_118-bg128-0-8a60d73b which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:45:41 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-21-2wikimqa_089-bg128-0-96af3bfe which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51396 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51396 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51396 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:41 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-22-hotpotqa_136-bg128-0-a4bfd27d which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51408 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51428 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51408 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-23-qasper_138-bg128-0-b1a59574 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51408 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51408 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-24-2wikimqa_061-bg128-0-a9554740 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51408 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-25-2wikimqa_082-bg128-0-83891299 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51408 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51440 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51452 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51424 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51478 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51478 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51478 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51478 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51500 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44706 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44718 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44744 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44760 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44760 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44760 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44790 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44774 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:49 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-44-2wikimqa_198-bg128-0-ab72e081 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:50 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-46-hotpotqa_106-bg128-0-8f418dbc which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:45:51 [loggers.py:335] Engine 000: Avg prompt throughput: 4222.8 tokens/s, Avg generation throughput: 52.2 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 10.3%, Prefix cache hit rate: 2.5%, External prefix cache hit rate: 97.3%
+(APIServer pid=2674799) INFO 12-04 16:45:51 [metrics.py:103] KV Transfer metrics: Num successful transfers=40, Avg xfer time (ms)=19.369, P90 xfer time (ms)=25.968, Avg post time (ms)=10.713, P90 post time (ms)=13.358, Avg MB per transfer=1232.55, Throughput (MB/s)=63636.422, Avg number of descriptors=2302.2, Num failed transfers=0, Num KV expired reqs=9, Num notifs after expiry=0
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44796 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44802 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44818 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44820 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44820 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44830 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:53 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-54-hotpotqa_161-bg128-0-8d976915 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:53 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-55-hotpotqa_073-bg128-0-b4749940 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44808 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:54 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-58-hotpotqa_107-bg128-0-ac126d77 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:54 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-59-musique_038-bg128-0-a65c8168 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60944 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60954 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:55 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-63-qasper_092-bg128-0-a9d774fe which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-64-hotpotqa_120-bg128-0-af305684 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-65-2wikimqa_130-bg128-0-a652c1ea which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-66-2wikimqa_038-bg128-0-b8a014a3 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44834 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60972 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60972 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60972 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:45:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-68-musique_013-bg128-0-bc67057c which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60972 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60972 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60994 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32772 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32772 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32804 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32814 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32824 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32838 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32838 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:46:01 [loggers.py:335] Engine 000: Avg prompt throughput: 3071.0 tokens/s, Avg generation throughput: 52.3 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 6.7%, Prefix cache hit rate: 3.4%, External prefix cache hit rate: 96.8%
+(APIServer pid=2674799) INFO 12-04 16:46:01 [metrics.py:103] KV Transfer metrics: Num successful transfers=43, Avg xfer time (ms)=18.357, P90 xfer time (ms)=24.11, Avg post time (ms)=11.2, P90 post time (ms)=16.722, Avg MB per transfer=1188.0, Throughput (MB/s)=64716.539, Avg number of descriptors=2263.8, Num failed transfers=0, Num KV expired reqs=9, Num notifs after expiry=0
+INFO:     127.0.0.1:32854 - "GET /metrics HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:02 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-85-qasper_179-bg128-0-9ec5d0d8 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:03 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-88-qasper_104-bg128-0-afa33a11 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:03 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-89-hotpotqa_123-bg128-0-99d864dc which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:03 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-91-qasper_169-bg128-0-ae60d2c0 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:04 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-93-2wikimqa_010-bg128-0-9ff265c5 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:06 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-97-qasper_163-bg128-0-a8eeca8d which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:06 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-98-musique_046-bg128-0-941fc09c which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43714 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43714 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:08 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-105-hotpotqa_152-bg128-0-bccb7cca which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:08 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-106-hotpotqa_153-bg128-0-84f9ba37 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43714 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43714 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:08 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-107-2wikimqa_012-bg128-0-bd3b6805 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43714 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-108-2wikimqa_159-bg128-0-9c5739c2 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-109-hotpotqa_097-bg128-0-97b71e7e which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-110-qasper_130-bg128-0-9c2fbb0c which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-111-qasper_052-bg128-0-a0d7a159 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-112-2wikimqa_112-bg128-0-ae8097dd which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43714 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43722 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-113-musique_141-bg128-0-bac3c1fd which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43734 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:09 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-114-qasper_095-bg128-0-8d90e735 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43748 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43760 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:10 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-115-2wikimqa_118-bg128-0-bad1efd3 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:10 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-116-qasper_173-bg128-0-aa750d2c which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:10 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-117-musique_040-bg128-0-8b5add16 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:10 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-118-qasper_156-bg128-0-9fcb7bbe which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43766 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:46:11 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 3.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.8%, Prefix cache hit rate: 3.3%, External prefix cache hit rate: 96.9%
+(APIServer pid=2674799) INFO 12-04 16:46:11 [metrics.py:103] KV Transfer metrics: Num successful transfers=10, Avg xfer time (ms)=21.26, P90 xfer time (ms)=29.293, Avg post time (ms)=14.616, P90 post time (ms)=18.957, Avg MB per transfer=1614.6, Throughput (MB/s)=75946.152, Avg number of descriptors=3142.8, Num failed transfers=0, Num KV expired reqs=21, Num notifs after expiry=0
+INFO:     127.0.0.1:43766 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:11 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-119-qasper_166-bg128-0-964bddc2 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43772 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43780 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:12 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-121-2wikimqa_041-bg128-0-b87d52d3 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:12 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-122-2wikimqa_137-bg128-0-88df36ec which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:12 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-123-2wikimqa_101-bg128-0-aff24819 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43784 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:12 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-124-2wikimqa_095-bg128-0-be229143 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43794 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43794 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:13 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-126-musique_154-bg128-0-a89297e5 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43804 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43812 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:13 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-127-hotpotqa_016-bg128-0-a51c2393 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:13 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-128-2wikimqa_121-bg128-0-bfa153dd which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:13 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-129-musique_176-bg128-0-ba6c1ed1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43828 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:13 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-130-hotpotqa_024-bg128-0-b68c79f1 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:13 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-131-2wikimqa_196-bg128-0-b9c2a3e9 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-132-hotpotqa_168-bg128-0-9ba5a978 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-133-qasper_042-bg128-0-be8ff091 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43812 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-134-2wikimqa_154-bg128-0-acc3e859 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-135-2wikimqa_157-bg128-0-80b396df which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43812 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-136-2wikimqa_062-bg128-0-a4dafa49 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43840 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-137-qasper_059-bg128-0-8407b361 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43812 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43856 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:14 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-138-2wikimqa_033-bg128-0-8c565398 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48914 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:15 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-139-hotpotqa_145-bg128-0-b7a7b1ae which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43856 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:15 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-140-qasper_082-bg128-0-b6c88e44 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:15 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-141-musique_179-bg128-0-81e4c975 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:15 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-142-qasper_131-bg128-0-977c0360 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48926 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48928 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48928 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:15 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-143-musique_150-bg128-0-8cbeb9fb which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:15 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-144-hotpotqa_142-bg128-0-92c6e1e9 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48932 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:16 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-145-musique_044-bg128-0-8ae67dc7 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:16 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-146-musique_195-bg128-0-92f021ab which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48934 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:16 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-147-qasper_050-bg128-0-b581b064 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:16 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-148-musique_089-bg128-0-892285c0 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:17 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-149-musique_080-bg128-0-a3bdfd1b which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48940 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:17 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-150-qasper_162-bg128-0-a8197a60 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:17 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-151-qasper_116-bg128-0-be2adb89 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48940 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48940 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:18 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-152-hotpotqa_045-bg128-0-bb7848d7 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48952 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:18 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-153-musique_056-bg128-0-8066a86f which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:19 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-154-hotpotqa_075-bg128-0-93eceb1d which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:19 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-155-2wikimqa_156-bg128-0-8a676d87 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48952 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48952 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:19 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-156-qasper_152-bg128-0-927607b1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48956 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:19 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-157-qasper_008-bg128-0-a58e3518 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:19 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-158-hotpotqa_049-bg128-0-adad63dd which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48968 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:19 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-159-qasper_068-bg128-0-b217997b which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:20 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-160-musique_033-bg128-0-a2fc59d1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48978 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48978 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:20 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-161-2wikimqa_070-bg128-0-9ef3a74d which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48978 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:21 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-162-qasper_164-bg128-0-aa8e46cc which were retrieved by 0 remote worker(s) before lease expired.
+(APIServer pid=2674799) INFO 12-04 16:46:21 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 31.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 11.0%, Prefix cache hit rate: 3.0%, External prefix cache hit rate: 97.1%
+(APIServer pid=2674799) INFO 12-04 16:46:21 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=21.603, P90 xfer time (ms)=31.532, Avg post time (ms)=15.115, P90 post time (ms)=19.52, Avg MB per transfer=1483.875, Throughput (MB/s)=68688.973, Avg number of descriptors=2858.6, Num failed transfers=0, Num KV expired reqs=41, Num notifs after expiry=0
+(EngineCore pid=2674881) WARNING 12-04 16:46:21 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-163-musique_096-bg128-0-b8101258 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:48990 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48980 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:21 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-164-musique_093-bg128-0-bb90eba9 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:49002 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49006 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:21 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-165-musique_172-bg128-0-a056f06f which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:22 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-166-2wikimqa_100-bg128-0-baa1b403 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:22 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-167-qasper_099-bg128-0-a1b7a5d2 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:49012 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49014 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49026 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49012 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:23 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-168-qasper_185-bg128-0-9ce16205 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:23 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-169-qasper_064-bg128-0-8fc4962f which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:23 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-170-musique_050-bg128-0-97b41305 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:49014 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49012 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:24 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-171-hotpotqa_094-bg128-0-a14ab4c7 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:49014 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:24 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-172-2wikimqa_179-bg128-0-9bc0f808 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:49012 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:24 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-173-qasper_146-bg128-0-8882bd36 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:24 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-174-hotpotqa_077-bg128-0-8be74f29 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:49036 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:24 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-175-musique_020-bg128-0-be2a57b6 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:25 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-176-musique_010-bg128-0-b8b946a2 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46748 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46760 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:25 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-177-2wikimqa_122-bg128-0-bf100034 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46748 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:25 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-178-qasper_069-bg128-0-aa9dd526 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46762 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:26 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-179-hotpotqa_079-bg128-0-9e1eb90e which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:26 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-180-2wikimqa_030-bg128-0-8d734164 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:26 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-181-qasper_048-bg128-0-8458cd2e which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:26 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-182-2wikimqa_079-bg128-0-99e6ce3b which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:26 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-183-hotpotqa_051-bg128-0-b9a58c2d which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46762 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:26 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-184-musique_057-bg128-0-af3acca1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46764 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46776 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:27 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-185-musique_090-bg128-0-964ba630 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46764 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46776 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:27 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-186-musique_126-bg128-0-852584b7 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46788 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:28 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-187-hotpotqa_058-bg128-0-8ec8f103 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:28 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-188-2wikimqa_016-bg128-0-a6d6d333 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46798 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:28 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-189-2wikimqa_066-bg128-0-92fdad6e which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46816 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:46:29 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-190-qasper_065-bg128-0-a71bcc34 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:46:29 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-0f9a99723f21-191-2wikimqa_187-bg128-0-aefb84ce which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:46798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46824 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46838 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:46:31 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 27.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 2.8%, External prefix cache hit rate: 97.3%
+(APIServer pid=2674799) INFO 12-04 16:46:31 [metrics.py:103] KV Transfer metrics: Num successful transfers=33, Avg xfer time (ms)=26.656, P90 xfer time (ms)=42.834, Avg post time (ms)=16.994, P90 post time (ms)=25.798, Avg MB per transfer=1390.364, Throughput (MB/s)=52158.551, Avg number of descriptors=2695.6, Num failed transfers=0, Num KV expired reqs=30, Num notifs after expiry=0
+INFO:     127.0.0.1:46844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46868 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46876 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46876 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46894 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46900 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46900 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46900 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46902 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54142 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54156 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54166 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54168 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54168 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54172 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54182 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54190 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54190 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54198 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54204 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54216 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54216 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54244 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:46:41 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 27.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 2.6%, External prefix cache hit rate: 97.5%
+(APIServer pid=2674799) INFO 12-04 16:46:41 [metrics.py:103] KV Transfer metrics: Num successful transfers=30, Avg xfer time (ms)=27.268, P90 xfer time (ms)=40.176, Avg post time (ms)=17.089, P90 post time (ms)=20.792, Avg MB per transfer=1594.8, Throughput (MB/s)=58485.995, Avg number of descriptors=3115.2, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:54244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54254 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54270 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54286 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54302 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54310 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54318 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54320 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54318 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54330 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54356 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54330 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54364 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54330 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54366 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54330 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44504 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44504 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44520 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44528 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44562 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44564 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44578 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44592 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44608 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44626 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44634 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44620 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:46:51 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 41.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 2.5%, External prefix cache hit rate: 97.7%
+(APIServer pid=2674799) INFO 12-04 16:46:51 [metrics.py:103] KV Transfer metrics: Num successful transfers=39, Avg xfer time (ms)=25.463, P90 xfer time (ms)=42.294, Avg post time (ms)=16.573, P90 post time (ms)=25.141, Avg MB per transfer=1297.846, Throughput (MB/s)=50970.243, Avg number of descriptors=2535.7, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:44634 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44634 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44642 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44634 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44642 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44634 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44642 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44654 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44654 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44654 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44666 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44682 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44696 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44696 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44760 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44764 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44764 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44780 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44804 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44812 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44814 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44824 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:47:01 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 44.4 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 6.3%, Prefix cache hit rate: 2.3%, External prefix cache hit rate: 97.8%
+(APIServer pid=2674799) INFO 12-04 16:47:01 [metrics.py:103] KV Transfer metrics: Num successful transfers=38, Avg xfer time (ms)=20.576, P90 xfer time (ms)=27.509, Avg post time (ms)=13.938, P90 post time (ms)=18.797, Avg MB per transfer=1386.0, Throughput (MB/s)=67360.548, Avg number of descriptors=2717.1, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:44830 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44842 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44846 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44862 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44878 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44862 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44896 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58126 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58138 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58138 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58138 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58138 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:47:11 [loggers.py:335] Engine 000: Avg prompt throughput: 102.4 tokens/s, Avg generation throughput: 6.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.6%, Prefix cache hit rate: 2.3%, External prefix cache hit rate: 97.9%
+(APIServer pid=2674799) INFO 12-04 16:47:11 [metrics.py:103] KV Transfer metrics: Num successful transfers=11, Avg xfer time (ms)=22.081, P90 xfer time (ms)=32.205, Avg post time (ms)=12.391, P90 post time (ms)=14.465, Avg MB per transfer=1567.636, Throughput (MB/s)=70995.978, Avg number of descriptors=3069.8, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:58138 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58138 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58138 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58154 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58180 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54402 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54418 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54440 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54454 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54468 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54476 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54490 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54490 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54476 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54496 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54496 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54538 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54524 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:47:21 [loggers.py:335] Engine 000: Avg prompt throughput: 2354.1 tokens/s, Avg generation throughput: 26.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.3%, Prefix cache hit rate: 2.5%, External prefix cache hit rate: 97.6%
+(APIServer pid=2674799) INFO 12-04 16:47:21 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=18.426, P90 xfer time (ms)=24.335, Avg post time (ms)=11.495, P90 post time (ms)=14.33, Avg MB per transfer=1301.062, Throughput (MB/s)=70609.784, Avg number of descriptors=2570.6, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:54548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54564 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54564 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54564 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54564 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54578 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54600 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54588 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54608 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48012 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48024 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48024 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48024 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48024 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48024 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48042 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48042 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48050 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48056 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48078 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48074 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48094 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48104 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48094 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48094 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:47:31 [loggers.py:335] Engine 000: Avg prompt throughput: 2789.3 tokens/s, Avg generation throughput: 36.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 4.3%, Prefix cache hit rate: 2.9%, External prefix cache hit rate: 97.2%
+(APIServer pid=2674799) INFO 12-04 16:47:31 [metrics.py:103] KV Transfer metrics: Num successful transfers=34, Avg xfer time (ms)=18.07, P90 xfer time (ms)=23.639, Avg post time (ms)=10.957, P90 post time (ms)=14.124, Avg MB per transfer=1378.059, Throughput (MB/s)=76263.862, Avg number of descriptors=2726.5, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:48114 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48114 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48114 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48126 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48114 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48126 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48146 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48148 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48148 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48164 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48164 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48164 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35212 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35234 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35264 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35264 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35264 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35264 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35264 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35276 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35290 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35326 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35310 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35310 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35344 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35348 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35348 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35364 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:40 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-2-hotpotqa_118-bg128-0-b6050ec1 which were retrieved by 0 remote worker(s) before lease expired.
+(APIServer pid=2674799) INFO 12-04 16:47:41 [loggers.py:335] Engine 000: Avg prompt throughput: 2060.0 tokens/s, Avg generation throughput: 37.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 5.1%, Prefix cache hit rate: 3.5%, External prefix cache hit rate: 96.7%
+(APIServer pid=2674799) INFO 12-04 16:47:41 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=23.042, P90 xfer time (ms)=31.193, Avg post time (ms)=13.137, P90 post time (ms)=17.709, Avg MB per transfer=1379.25, Throughput (MB/s)=59857.273, Avg number of descriptors=2731.5, Num failed transfers=0, Num KV expired reqs=1, Num notifs after expiry=0
+INFO:     127.0.0.1:35368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35376 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35392 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-6-qasper_012-bg128-0-96b0f818 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-7-hotpotqa_082-bg128-0-bc71cc9f which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35422 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-8-qasper_079-bg128-0-8d576766 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35432 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:42 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-9-musique_105-bg128-0-bdd53cff which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:43 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-10-2wikimqa_076-bg128-0-9cdcd2cc which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35406 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:43 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-11-hotpotqa_088-bg128-0-8bd70dc6 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:43 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-12-qasper_172-bg128-0-8f44788e which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:43 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-13-musique_104-bg128-0-b1b199c9 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35438 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35454 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:44 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-14-hotpotqa_026-bg128-0-92c113cb which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35438 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:44 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-15-hotpotqa_037-bg128-0-be877315 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35438 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35438 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:44 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-16-2wikimqa_106-bg128-0-886b06c6 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:44 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-17-qasper_060-bg128-0-b2e95f96 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35468 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35474 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35436 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:44 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-18-2wikimqa_104-bg128-0-beb2a0b2 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:35486 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:44 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-19-hotpotqa_019-bg128-0-bd164934 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:45 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-20-musique_118-bg128-0-8257b142 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:45 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-21-2wikimqa_089-bg128-0-a36ad14f which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:45 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-22-hotpotqa_136-bg128-0-a13ee79b which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51762 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51772 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51772 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:45 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-23-qasper_138-bg128-0-86ac90e7 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:45 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-24-2wikimqa_061-bg128-0-8d07238f which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51792 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51806 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51816 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:46 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-25-2wikimqa_082-bg128-0-90821d0e which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51866 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51858 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51882 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51892 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51904 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51906 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:50 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-33-musique_023-bg128-0-a6135aad which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:50 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-34-hotpotqa_093-bg128-0-9ab35de1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:50 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-35-musique_112-bg128-0-b663d4ad which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51918 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51926 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51926 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51920 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51926 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51920 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:47:51 [loggers.py:335] Engine 000: Avg prompt throughput: 5028.8 tokens/s, Avg generation throughput: 44.3 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 12.7%, Prefix cache hit rate: 4.8%, External prefix cache hit rate: 95.2%
+(APIServer pid=2674799) INFO 12-04 16:47:51 [metrics.py:103] KV Transfer metrics: Num successful transfers=40, Avg xfer time (ms)=18.658, P90 xfer time (ms)=24.407, Avg post time (ms)=11.19, P90 post time (ms)=14.557, Avg MB per transfer=1227.6, Throughput (MB/s)=65794.745, Avg number of descriptors=2439.9, Num failed transfers=0, Num KV expired reqs=23, Num notifs after expiry=0
+INFO:     127.0.0.1:51926 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51920 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:51 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-36-hotpotqa_191-bg128-0-b4aad736 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:51 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-37-qasper_187-bg128-0-a63df981 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51942 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51956 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:51 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-38-hotpotqa_187-bg128-0-b93041dd which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51942 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51956 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51942 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51956 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51942 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:53 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-42-musique_047-bg128-0-af72c789 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:53 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-43-qasper_198-bg128-0-ac34777b which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51956 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:53 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-44-2wikimqa_198-bg128-0-ab3e3f3b which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51958 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51972 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:54 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-45-2wikimqa_035-bg128-0-a7409c46 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:54 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-46-hotpotqa_106-bg128-0-a81f83df which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51958 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:54 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-48-2wikimqa_186-bg128-0-9bdb283e which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:51986 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52016 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52032 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52038 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52038 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52038 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52038 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52038 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52038 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52046 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-52-hotpotqa_028-bg128-0-abd6306a which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52050 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52062 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-53-hotpotqa_078-bg128-0-9f321327 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-54-hotpotqa_161-bg128-0-b5a9803a which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52068 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:56 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-55-hotpotqa_073-bg128-0-a5aadc32 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52062 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52072 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:57 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-56-qasper_114-bg128-0-b1232bf2 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52072 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:57 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-57-2wikimqa_153-bg128-0-b5013a50 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52072 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52080 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52072 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:57 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-58-hotpotqa_107-bg128-0-b53e7108 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:57 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-59-musique_038-bg128-0-9ddfcb0b which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52080 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52080 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52080 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:58 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-60-musique_142-bg128-0-87f4f852 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52080 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:58 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-61-hotpotqa_165-bg128-0-a0b0b5ca which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52082 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:58 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-62-qasper_076-bg128-0-9dec9760 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52082 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:59 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-63-qasper_092-bg128-0-a8767ee1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52082 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52082 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52102 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52118 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:59 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-64-hotpotqa_120-bg128-0-99529a68 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52120 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:47:59 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-65-2wikimqa_130-bg128-0-b81a5780 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:47:59 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-66-2wikimqa_038-bg128-0-82393453 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52130 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:00 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-67-musique_119-bg128-0-a837e9f3 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:48:00 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-68-musique_013-bg128-0-a862e7a1 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52130 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52146 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:00 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-69-qasper_075-bg128-0-adf5ed83 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52146 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52146 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2674799) INFO 12-04 16:48:01 [loggers.py:335] Engine 000: Avg prompt throughput: 294.3 tokens/s, Avg generation throughput: 51.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.5%, Prefix cache hit rate: 4.8%, External prefix cache hit rate: 95.4%
+(APIServer pid=2674799) INFO 12-04 16:48:01 [metrics.py:103] KV Transfer metrics: Num successful transfers=36, Avg xfer time (ms)=21.415, P90 xfer time (ms)=26.926, Avg post time (ms)=14.19, P90 post time (ms)=19.138, Avg MB per transfer=1379.0, Throughput (MB/s)=64394.952, Avg number of descriptors=2744.0, Num failed transfers=0, Num KV expired reqs=27, Num notifs after expiry=0
+(EngineCore pid=2674881) WARNING 12-04 16:48:01 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-70-2wikimqa_097-bg128-0-a90fa269 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52156 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52156 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52156 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52156 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52156 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52166 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52176 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52176 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52196 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52196 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52196 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52198 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:03 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-75-musique_136-bg128-0-833cdb59 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:48:03 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-76-qasper_159-bg128-0-95c1b837 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52198 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52202 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:03 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-77-musique_091-bg128-0-a3a28719 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52202 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52210 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52210 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52210 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:04 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-79-2wikimqa_145-bg128-0-a857c5bd which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:52210 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43838 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43838 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43846 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43856 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43870 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:05 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-83-hotpotqa_163-bg128-0-98485e05 which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43856 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:05 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-84-qasper_103-bg128-0-a39420aa which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:48:05 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-85-qasper_179-bg128-0-b2d59ed0 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:48:06 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-86-hotpotqa_193-bg128-0-8ecd1e92 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:48:06 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-87-musique_070-bg128-0-a25e4413 which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) WARNING 12-04 16:48:06 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-88-qasper_104-bg128-0-a621b1bc which were retrieved by 0 remote worker(s) before lease expired.
+INFO:     127.0.0.1:43876 - "GET /metrics HTTP/1.1" 200 OK
+(EngineCore pid=2674881) WARNING 12-04 16:48:06 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-89-hotpotqa_123-bg128-0-9f4a21dd which were retrieved by 0 remote worker(s) before lease expired.
+(EngineCore pid=2674881) INFO 12-04 16:48:07 [core.py:1454] [shutdown] EngineCore: trigger received signal=SIGTERM
+(EngineCore pid=2674881) INFO 12-04 16:48:07 [core.py:1635] [shutdown] EngineCore: start mode=abort timeout=0s
+(APIServer pid=2674799) INFO 12-04 16:48:07 [launcher.py:254] [shutdown] API server: shutdown triggered
+(APIServer pid=2674799) INFO 12-04 16:48:07 [launcher.py:270] [shutdown] API server: stopping engine client mode=abort timeout=0s
+(APIServer pid=2674799) INFO 12-04 16:48:07 [core_client.py:770] [shutdown] MPClient: start timeout=0s
+(APIServer pid=2674799) INFO 12-04 16:48:07 [core_client.py:772] [shutdown] MPClient: stopping engine manager
+(APIServer pid=2674799) INFO 12-04 16:48:07 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=2674799) WARNING 12-04 16:48:07 [utils.py:648] [shutdown] Process manager: force killing remaining processes count=1
+(EngineCore pid=2674881) INFO 12-04 16:48:07 [core.py:1454] [shutdown] EngineCore: trigger received signal=SIGTERM
+(APIServer pid=2674799) WARNING 12-04 16:48:07 [utils.py:653] [shutdown] Process manager: force killing remaining process EngineCore pid 2674881
+(EngineCore pid=2674881) INFO 12-04 16:48:07 [core.py:1635] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=2674881) WARNING 12-04 16:48:07 [base_worker.py:3032] Releasing expired KV blocks for request cmpl-e9f12d8be04f-90-musique_151-bg128-0-918e7c2e which were retrieved by 0 remote worker(s) before lease expired.
+(APIServer pid=2674799) INFO 12-04 16:48:07 [core_client.py:774] [shutdown] MPClient: engine manager stopped
+(APIServer pid=2674799) INFO 12-04 16:48:07 [core_client.py:775] [shutdown] MPClient: cleaning up background resources
+(APIServer pid=2674799) INFO 12-04 16:48:07 [core_client.py:777] [shutdown] MPClient: complete
+(APIServer pid=2674799) INFO 12-04 16:48:07 [launcher.py:279] [shutdown] API server: engine client stopped
+(APIServer pid=2674799) INFO 12-04 16:48:07 [launcher.py:282] [shutdown] API server: signalling HTTP server shutdown
+(APIServer pid=2674799) INFO 12-04 16:48:07 [launcher.py:304] [shutdown] API server: shutting down FastAPI HTTP server
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+/home/esjung/anaconda3/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/mp-c5cnkqcr'}
+  warnings.warn(

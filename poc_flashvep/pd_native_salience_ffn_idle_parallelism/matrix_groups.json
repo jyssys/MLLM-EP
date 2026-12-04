@@ -1,0 +1,99 @@
+[
+  {"title":"Diagnostic: original FFN patch, Fixed16 4.009 req/s","baseline":"Stock PD","starts":3,"arms":{
+    "Stock PD":"dense_http_stock_s{start}/native_out16_scale1.json.gz",
+    "Patch OFF":"dense_clean_ffn_off_s{start}/native_out16_scale1.json.gz",
+    "Late-9 ON":"dense_clean_ffn_on_s{start}/native_out16_scale1.json.gz"}},
+  {"title":"Diagnostic: original FFN patch, Fixed16 8.019 req/s","baseline":"Stock PD","starts":3,"arms":{
+    "Stock PD":"dense_http_stock_s{start}/native_out16_scale0.5.json.gz",
+    "Patch OFF":"dense_clean_ffn_off_s{start}/native_out16_scale0.5.json.gz",
+    "Late-9 ON":"dense_clean_ffn_on_s{start}/native_out16_scale0.5.json.gz"}},
+  {"title":"Diagnostic: original patch, Held192 2.549 req/s","baseline":"Full prompt FFN","starts":3,"arms":{
+    "Full prompt FFN":"selector_natural192_s{start}/full_out0_scale1.json.gz",
+    "BM25 inline":"selector_natural192_s{start}/inline_out0_scale1.json.gz",
+    "BM25 threaded":"selector_natural192_s{start}/thread_out0_scale1.json.gz"}},
+  {"title":"Diagnostic: original patch, synchronous D, Fixed16","baseline":"Matched PD","starts":3,"arms":{
+    "Matched PD":"combined128_clean_s{start}/matched_out16_scale1.json.gz",
+    "Exact D prefix":"combined128_clean_s{start}/prefix_out16_scale1.json.gz",
+    "Late-9 only":"combined128_clean_s{start}/ml_out16_scale1.json.gz",
+    "Late-9 and D prefix":"combined128_clean_s{start}/both_out16_scale1.json.gz"}},
+  {"title":"Diagnostic: 128-row proxy screen, Fixed16 4.657 req/s","baseline":"Matched PD","starts":1,"arms":{
+    "Matched PD":"bidi_quantum128/native_q46_cap4_match.json.gz",
+    "Exact D prefix 1024":"bidi_quantum128/ahead_q46_resident1024.json.gz",
+    "KAIROS-style proxy":"bidi_quantum128/kairos_proxy_q46_live.json.gz",
+    "FluidToken-style proxy":"bidi_quantum128/fluidtoken_proxy_q46_live.json.gz"}},
+  {"title":"Diagnostic: 64-row proxy screen, Fixed16 4.657 req/s","baseline":"Matched PD","starts":1,"arms":{
+    "Matched PD":"proxy_quantum64/native_scale1_cap4.json.gz",
+    "KAIROS-style proxy":"proxy_quantum64/kairos_proxy_scale1_cap4.json.gz",
+    "Fenced FluidToken proxy":"proxy_quantum64/fluidtoken_proxy_scale1_cap4.json.gz"}},
+  {"title":"Diagnostic: original patch, asynchronous D, Fixed16","baseline":"Stock PD","starts":3,"arms":{
+    "Stock PD":"async_pair_stock_s{start}/native_out16_scale1.json.gz",
+    "Matched PD":"async_pair_methods_s{start}/common_out16_scale1.json.gz",
+    "Exact D prefix":"async_pair_methods_s{start}/prefix_out16_scale1.json.gz",
+    "Late-9 only":"async_pair_methods_s{start}/ml_out16_scale1.json.gz",
+    "Late-9 and D prefix":"async_pair_methods_s{start}/both_out16_scale1.json.gz"}},
+  {"title":"Diagnostic: original patch, Held192 3.642 req/s","baseline":"Common PD","starts":1,"arms":{
+    "Common PD":"async_natural192/common_out0_scale0.7.json.gz",
+    "Late-9 threaded":"async_natural192/ml_out0_scale0.7.json.gz",
+    "Combined threaded":"async_natural192/both_out0_scale0.7.json.gz",
+    "Combined isolated CPU":"async_natural192/process_out0_scale0.7.json.gz"}},
+  {"title":"Fixed16 4.657 req/s, pure-MLP async proxy","baseline":"Matched PD","starts":1,"arms":{
+    "Matched PD":"proxy_clean_async/native_scale1_cap4.json.gz",
+    "KAIROS-style proxy":"proxy_clean_async/kairos_proxy_scale1_cap4.json.gz",
+    "Fenced FluidToken proxy":"proxy_clean_async/fluidtoken_proxy_scale1_cap4.json.gz"}},
+  {"title":"Corrected patch, Fixed16 4.009 req/s, GPU 6–7","baseline":"Stock PD","relative_to":["Common OFF","Late-9 only"],"starts":3,"arms":{
+    "Stock PD":"graph_fix_stock_s{start}/native_out16_scale1.json.gz",
+    "Common OFF":"graph_fixed_methods_s{start}/common_out16_scale1.json.gz",
+    "Exact D prefix":"graph_fixed_methods_s{start}/prefix_out16_scale1.json.gz",
+    "Late-9 only":"graph_fixed_methods_s{start}/ml_out16_scale1.json.gz",
+    "Late-9 and D prefix":"graph_fixed_methods_s{start}/both_out16_scale1.json.gz"}},
+  {"title":"Corrected patch, Natural Held192 3.642 req/s, GPU 0–1","baseline":"Common OFF","relative_to":["Late-9 only"],"starts":3,"arms":{
+    "Common OFF":["graph_fixed_natural192/full_out0_scale0.7.json.gz","graph_fixed_natural192_s2/full_out0_scale0.7.json.gz","graph_fixed_natural192_s3/full_out0_scale0.7.json.gz"],
+    "Late-9 only":["graph_fixed_natural192/ml_out0_scale0.7.json.gz","graph_fixed_natural192_s2/ml_out0_scale0.7.json.gz","graph_fixed_natural192_s3/ml_out0_scale0.7.json.gz"],
+    "Late-9 and D prefix":["graph_fixed_natural192/combined_out0_scale0.7.json.gz","graph_fixed_natural192_s2/combined_out0_scale0.7.json.gz","graph_fixed_natural192_s3/combined_out0_scale0.7.json.gz"]}},
+  {"title":"Strong Agg DP2 screen, Fixed16 4.009 req/s, GPU 4–5","baseline":"Agg DP2 B512","starts":1,"arms":{
+    "Agg DP2 B512":"agg_native128_b512/native_out16_scale1.json.gz",
+    "Agg DP2 B128":"agg_native128_b128/native_out16_scale1.json.gz",
+    "Agg DP2 B512 Late-9":"agg_graphfixed128_b512/native_out16_scale1.json.gz"}},
+  {"title":"Strong Agg DP2, Natural Held192 3.642 req/s, GPU 2–3","baseline":"Agg DP2 B512","starts":1,"arms":{
+    "Agg DP2 B512":"agg_graphfixed_held192_b512/full_out0_scale0.7.json.gz",
+    "Agg DP2 B512 Late-9":"agg_graphfixed_held192_b512/ml_out0_scale0.7.json.gz"}},
+  {"title":"Corrected native proxy and FFN screen, Fixed16 4.009 req/s","baseline":"Common OFF","starts":1,"arms":{
+    "Common OFF":"graph_fixed_proxy64_online/full_out16_scale1.json.gz",
+    "KAIROS-style proxy":"graph_fixed_proxy64_online/kairos_out16_scale1.json.gz",
+    "Fenced FluidToken proxy":"graph_fixed_proxy64_online/fluid_out16_scale1.json.gz",
+    "Late-9 only":"graph_fixed_proxy64_online/ml_out16_scale1.json.gz",
+    "KAIROS-style + Late-9":"graph_fixed_proxy64_online/kairos_ml_out16_scale1.json.gz",
+    "Fenced FluidToken + Late-9":"graph_fixed_proxy64_online/fluid_ml_out16_scale1.json.gz"}},
+  {"title":"Corrected patch, 16K/16 near-knee 2.005 req/s, GPU 6–7","baseline":"Common OFF","starts":1,"arms":{
+    "Common OFF":"graph_fixed_methods_knee_screen/common_out16_scale2.json.gz",
+    "Exact D prefix":"graph_fixed_methods_knee_screen/prefix_out16_scale2.json.gz",
+    "Late-9 only":"graph_fixed_methods_knee_screen/ml_out16_scale2.json.gz",
+    "Late-9 and D prefix":"graph_fixed_methods_knee_screen/both_out16_scale2.json.gz"}},
+  {"title":"Original and patch-only OFF, Natural Held192 3.642 req/s","baseline":"Stock PD","starts":1,"arms":{
+    "Stock PD":"graph_fixed_natural192_stock/native_out0_scale0.7.json.gz",
+    "Stock PD + P cap 4":"graph_fixed_natural192_stock_cap4/native_out0_scale0.7.json.gz",
+    "Pure Patch OFF":"graph_fixed_natural192_pure_off/native_out0_scale0.7.json.gz"}},
+  {"title":"Corrected Pure OFF natural check, paired within GPU group","baseline":"Stock PD","starts":3,"arms":{
+    "Stock PD":["graph_fixed_natural192_stock/native_out0_scale0.7.json.gz","graph_fixed_natural192_stock_s2/native_out0_scale0.7.json.gz","graph_fixed_natural192_stock_s3/native_out0_scale0.7.json.gz"],
+    "Pure Patch OFF":["graph_fixed_natural192_pure_off/native_out0_scale0.7.json.gz","graph_fixed_natural192_pure_off_s2/native_out0_scale0.7.json.gz","graph_fixed_natural192_pure_off_s3/native_out0_scale0.7.json.gz"]}},
+  {"title":"Corrected patch, Held192 equal output work, 3.642 req/s","baseline":"Common OFF","starts":1,"arms":{
+    "Common OFF":"graph_fixed_natural192_equalwork/full_out0_scale0.7.json.gz",
+    "Late-9 only":"graph_fixed_natural192_equalwork/ml_out0_scale0.7.json.gz",
+    "Late-9 and D prefix":"graph_fixed_natural192_equalwork/combined_out0_scale0.7.json.gz"}},
+  {"title":"Natural Held192 matched cap 4 vs cap 2, GPU 4–5","baseline":"Late-9 P cap 4","relative_to":["Late-9 P cap 2"],"starts":1,"arms":{
+    "Late-9 P cap 4":"graph_fixed_cap_admission_held192/ml4_out0_scale0.7.json.gz",
+    "Late-9 and D prefix, cap 4":"graph_fixed_cap_admission_held192/both4_out0_scale0.7.json.gz",
+    "Late-9 P cap 2":"graph_fixed_cap_admission_held192/ml2_out0_scale0.7.json.gz",
+    "Late-9 and D prefix, cap 2":"graph_fixed_cap_admission_held192/both2_out0_scale0.7.json.gz"}},
+  {"title":"Fixed16 N256 early checkpoint versus one Native publication","baseline":"Publish checkpoint 128","starts":1,"arms":{
+    "Publish checkpoint 128":"graph_fixed_sustain256_publish128/combined_out16_scale1.json.gz",
+    "Publish only 1024":"graph_fixed_sustain256_publish1024/combined_out16_scale1.json.gz"}},
+  {"title":"Natural Held192 early vs final-only checkpoint, GPU 6–7","baseline":"Late-9 only","relative_to":["Publish checkpoint 128"],"starts":1,"arms":{
+    "Late-9 only":"graph_fixed_publish_natural192/ml_out0_scale0.7.json.gz",
+    "Publish checkpoint 128":"graph_fixed_publish_natural192/both_early_out0_scale0.7.json.gz",
+    "Publish only 1024":"graph_fixed_publish_natural192/both_final_out0_scale0.7.json.gz"}},
+  {"title":"Natural Held192 final-only publication, 3 paired GPU groups","baseline":"Common OFF","relative_to":["Late-9 only"],"starts":3,"arms":{
+    "Common OFF":"graph_fixed_final_publish_natural_s{start}/full_out0_scale0.7.json.gz",
+    "Late-9 only":"graph_fixed_final_publish_natural_s{start}/ml_out0_scale0.7.json.gz",
+    "Late-9 and final-only prefix":"graph_fixed_final_publish_natural_s{start}/both_out0_scale0.7.json.gz"}}
+]

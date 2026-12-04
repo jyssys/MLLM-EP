@@ -1,0 +1,487 @@
+diff --git a/vllm/config/compilation.py b/vllm/config/compilation.py
+--- a/vllm/config/compilation.py
++++ b/vllm/config/compilation.py
+@@ -819,6 +819,11 @@
+ 
+         factors["pass_config"] = self.pass_config.compute_hash()
+         factors["dynamic_shapes_config"] = self.dynamic_shapes_config.compute_hash()
++        from os import getenv
++
++        nsfi_layers = int(getenv("NSFI_FFN_LAYERS", "0"))
++        if nsfi_layers:
++            factors["nsfi_ffn_layers"] = nsfi_layers
+         return hash_factors(factors)
+ 
+     def __repr__(self) -> str:
+@@ -1232,6 +1237,14 @@
+                     self.cudagraph_mode = CUDAGraphMode.FULL
+                 self.splitting_ops = []
+ 
++        import os
++
++        if int(os.environ.get("NSFI_FFN_LAYERS", "0")):
++            assert self.splitting_ops is not None
++            op = "vllm::nsfi_prompt_mlp_out"
++            if op not in self.splitting_ops:
++                self.splitting_ops.append(op)
++
+         # Disable CUDA graphs for DeepEP high-throughput since its not CG compatible
+         if (
+             all2all_backend == "deepep_high_throughput"
+diff --git a/vllm/distributed/kv_transfer/kv_connector/v1/nixl/pull_scheduler.py b/vllm/distributed/kv_transfer/kv_connector/v1/nixl/pull_scheduler.py
+--- a/vllm/distributed/kv_transfer/kv_connector/v1/nixl/pull_scheduler.py
++++ b/vllm/distributed/kv_transfer/kv_connector/v1/nixl/pull_scheduler.py
+@@ -60,6 +60,18 @@
+             # Remote prefill: get all prompt blocks from remote.
+             token_ids = request.prompt_token_ids or []
+             actual = self._get_remote_prefill_token_count(len(token_ids))
++            explicit_prefix = params.get("nsfi_prefix_tokens")
++            if explicit_prefix is not None:
++                # Accept only aligned KV prepared by the producer for this causal
++                # prefix. Never mark the downstream suffix as already computed.
++                if (
++                    type(explicit_prefix) is not int
++                    or not 0 < explicit_prefix < len(token_ids)
++                    or explicit_prefix % self.block_size
++                    or explicit_prefix != params.get("remote_num_tokens")
++                ):
++                    raise ValueError("Invalid native partial-prefill descriptor")
++                actual = min(actual, explicit_prefix)
+             count = actual - num_computed_tokens
+             if count > 0:
+                 return count, True
+diff --git a/vllm/model_executor/models/qwen3.py b/vllm/model_executor/models/qwen3.py
+--- a/vllm/model_executor/models/qwen3.py
++++ b/vllm/model_executor/models/qwen3.py
+@@ -34,6 +34,7 @@
+ from vllm.config import CacheConfig, VllmConfig
+ from vllm.distributed import get_pp_group, get_tensor_model_parallel_world_size
+ from vllm.logger import init_logger
++from vllm.nsfi_ffn import register as register_nsfi_ffn
+ from vllm.model_executor.layers.attention.encoder_only_attention import (
+     Attention,
+     EncoderOnlyAttention,
+@@ -223,6 +224,9 @@
+             quant_config=quant_config,
+             prefix=f"{prefix}.mlp",
+         )
++        self.nsfi_layer = register_nsfi_ffn(
++            prefix, self.mlp, extract_layer_index(prefix), config.num_hidden_layers
++        )
+         self.input_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+         self.post_attention_layernorm = RMSNorm(
+             config.hidden_size, eps=config.rms_norm_eps
+@@ -247,7 +251,12 @@
+ 
+         # Fully Connected
+         hidden_states, residual = self.post_attention_layernorm(hidden_states, residual)
+-        hidden_states = self.mlp(hidden_states)
++        if self.nsfi_layer is None:
++            hidden_states = self.mlp(hidden_states)
++        else:
++            mlp_output = torch.empty_like(hidden_states)
++            torch.ops.vllm.nsfi_prompt_mlp_out(hidden_states, mlp_output, self.nsfi_layer)
++            hidden_states = mlp_output
+         return hidden_states, residual
+ 
+ 
+diff --git a/vllm/nsfi_ffn.py b/vllm/nsfi_ffn.py
+new file mode 100644
+--- /dev/null
++++ b/vllm/nsfi_ffn.py
+@@ -0,0 +1,142 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Request-scoped optional prompt-row pruning for native FFNs."""
++
++from collections import deque
++from contextlib import contextmanager
++from contextvars import ContextVar
++from functools import lru_cache
++import json
++import os
++from time import monotonic_ns
++from weakref import WeakValueDictionary
++
++import numpy as np
++import torch
++
++from vllm.compilation.breakable_cudagraph import eager_break_during_capture
++from vllm.utils.torch_utils import direct_register_custom_op
++
++LAYERS = int(os.environ.get("NSFI_FFN_LAYERS", "0"))
++TRACE = os.environ.get("NSFI_BATCH_TRACE")
++CUDA_TRACE = os.environ.get("NSFI_CUDA_STEP_TRACE")
++_MLPS = WeakValueDictionary()
++_KEEP = ContextVar("nsfi_row_index", default=None)
++_EVENTS = deque()
++
++
++def register(prefix, mlp, index, depth):
++    if not LAYERS or index < max(0, depth-LAYERS):
++        return None
++    _MLPS[prefix] = mlp
++    return prefix
++
++
++@lru_cache(maxsize=8192)
++def parse(value, n, prefix_export=False):
++    if not isinstance(value, str) or not value or len(value)>65536:
++        return ()
++    try:
++        ranges=tuple(tuple(map(int,x.split(":"))) for x in value.split(","))
++        end=n if prefix_export else n-1
++        if any(not 0<=l<h<=end for l,h in ranges):
++            return ()
++        if ranges!=tuple(sorted(ranges)) or any(a[1]>b[0] for a,b in zip(ranges,ranges[1:])):
++            return ()
++    except (TypeError,ValueError):
++        return ()
++    return ranges
++
++
++def pack(ids, offsets, lengths, scheduled, mask, permit):
++    skipped=[]
++    counts=[]
++    offset=0
++    for rid,start,n,num in zip(ids,offsets,lengths,scheduled,strict=True):
++        start,n=int(start),int(n)
++        count=int(num)
++        prompt_rows=max(0,min(count,n-start))
++        removed=0
++        if permit and prompt_rows:
++            for l,h in mask.get(rid,()):
++                left=max(l,start)
++                right=min(h,start+prompt_rows)
++                if right>left:
++                    skipped.append((offset+left-start,offset+right-start))
++                    removed+=right-left
++        counts.append(dict(id=rid,start=start,rows=count,prompt_rows=prompt_rows,
++                           skipped_rows=removed))
++        offset+=count
++    return offset,skipped,counts
++
++
++def plan_v2(batch, states, mask, permit=True):
++    return pack(
++        batch.req_ids, batch.num_computed_prefill_tokens_np,
++        states.prompt_len.np[batch.idx_mapping_np], batch.num_scheduled_tokens,
++        mask, permit,
++    )
++
++
++@contextmanager
++def with_plan(info, device, padded, runtime_mode):
++    if info is None:
++        yield
++        return
++    total,skipped,counts=info
++    begin=monotonic_ns()
++    keep=None
++    if skipped:
++        good=np.ones(total,dtype=np.bool_)
++        for l,h in skipped:
++            good[l:h]=False
++        keep=torch.from_numpy(np.flatnonzero(good)).to(device,non_blocking=True)
++    token=_KEEP.set(keep)
++    body=monotonic_ns()
++    start_event = end_event = None
++    if CUDA_TRACE is not None:
++        start_event = torch.cuda.Event(enable_timing=True)
++        end_event = torch.cuda.Event(enable_timing=True)
++        start_event.record()
++    try:
++        yield
++    finally:
++        _KEEP.reset(token)
++        if TRACE is not None or CUDA_TRACE is not None:
++            done=monotonic_ns()
++            row=dict(event="native_forward",before_ns=begin,submit_ns=body,after_ns=done,
++                     mode=str(runtime_mode),tokens=total,padded=padded,
++                     skipped=sum(h-l for l,h in skipped),rows=counts)
++        if TRACE is not None:
++            with open(TRACE,"a",encoding="utf8") as f:
++                f.write(json.dumps(row,separators=(",",":"))+"\n")
++        if CUDA_TRACE is not None:
++            end_event.record()
++            _EVENTS.append((row, start_event, end_event))
++            if _EVENTS[0][2].query():
++                with open(CUDA_TRACE, "a", encoding="utf8") as f:
++                    while _EVENTS and _EVENTS[0][2].query():
++                        prior, start, end = _EVENTS.popleft()
++                        prior["stream_enclosure_ms"] = start.elapsed_time(end)
++                        f.write(json.dumps(prior, separators=(",", ":"))+"\n")
++
++
++@eager_break_during_capture
++def _row_mlp(x: torch.Tensor, output: torch.Tensor, key: str) -> None:
++    layer=_MLPS[key]
++    keep=_KEEP.get()
++    if keep is None:
++        output.copy_(layer(x))
++        return
++    if torch.cuda.is_current_stream_capturing():
++        raise RuntimeError("A dynamic FFN row op entered CUDA Graph capture.")
++    output.zero_()
++    if keep.numel():
++        output.index_copy_(0,keep,layer(x.index_select(0,keep)))
++
++
++def _row_fake(x: torch.Tensor, output: torch.Tensor, key: str) -> None:
++    return None
++
++
++if LAYERS:
++    direct_register_custom_op("nsfi_prompt_mlp_out",_row_mlp,mutates_args=["output"],fake_impl=_row_fake)
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ import itertools
++import os
+ import time
+ from collections import defaultdict, deque
+ from collections.abc import Iterable
+@@ -229,6 +230,12 @@
+         # scan or enqueued in a blocked status.
+         self.deferred_waiting: set[Request] = set()
+         self.running: list[Request] = []
++        # Optional D work on the isolated research worker. OFF takes the
++        # unmodified admission and scheduling path.
++        self.nsfi_quantum = int(os.getenv("NSFI_D_QUANTUM", "0"))
++        self.nsfi_gate_trace = os.getenv("NSFI_D_GATE_TRACE")
++        self.nsfi_async_fence = os.getenv("NSFI_D_ASYNC_FENCE") == "1"
++        self.nsfi_optional_inflight: set[str] = set()
+ 
+         # The request IDs that are finished in between the previous and the
+         # current steps. This is used to notify the workers about the finished
+@@ -588,8 +595,55 @@
+             num_new_tokens -= self.num_prefill_lookahead - remaining
+         return max(num_new_tokens, 0)
+ 
++    @staticmethod
++    def _nsfi_kind(request: Request) -> str | None:
++        sampling = request.sampling_params
++        return (sampling.extra_args or {}).get("nsfi_work_kind") if sampling else None
++
++    @classmethod
++    def _nsfi_is_optional(cls, request: Request) -> bool:
++        kind = cls._nsfi_kind(request)
++        return kind == "background" or (
++            kind == "whole_suffix"
++            and request.num_computed_tokens < request.num_prompt_tokens
++        )
++
++    def _nsfi_blocked(
++        self, request: Request, foreground: bool, scheduled: dict[str, int]
++    ) -> bool:
++        if not self.nsfi_quantum or not self._nsfi_is_optional(request):
++            return False
++        in_flight = self.nsfi_async_fence and bool(self.nsfi_optional_inflight)
++        selected = self.nsfi_async_fence and any(
++            self._nsfi_is_optional(self.requests[rid]) for rid in scheduled
++        )
++        if not foreground and not in_flight and not selected:
++            return False
++        if self.nsfi_gate_trace:
++            import json
++            with open(self.nsfi_gate_trace, "a", encoding="utf8") as out:
++                out.write(json.dumps({
++                    "t_ns": time.monotonic_ns(), "step": self.current_step,
++                    "id": request.request_id, "reason": (
++                        "foreground-present" if foreground else
++                        "optional-step-inflight" if in_flight else "optional-already-selected"
++                    ),
++                    "progress": request.num_computed_tokens,
++                }, separators=(",", ":")) + "\n")
++        return True
++
++    def _nsfi_limit(self, request: Request, pos: int, rows: int) -> int:
++        if (self.nsfi_quantum and pos < request.num_prompt_tokens
++            and self._nsfi_kind(request) in ("background", "deflection", "bounded_suffix", "donor")):
++            return min(rows, self.nsfi_quantum)
++        return rows
++
+     def schedule(self, throttle_prefills: bool = False) -> SchedulerOutput:
+         self.current_step += 1
++        nsfi_fg = self.nsfi_quantum > 0 and any(
++            not self._nsfi_is_optional(r)
++            for r in itertools.chain(self.running, self.waiting, self.kv_holding_waiting)
++        )
+         # NOTE(woosuk) on the scheduling algorithm:
+         # There's no "decoding phase" nor "prefill phase" in the scheduler.
+         # Each request just has the num_computed_tokens and
+@@ -658,6 +712,9 @@
+         req_index = 0
+         while req_index < len(self.running) and token_budget > 0:
+             request = self.running[req_index]
++            if self.nsfi_quantum and self._nsfi_blocked(request, nsfi_fg, num_scheduled_tokens):
++                req_index += 1
++                continue
+             if input_budget <= draft_slots:
+                 break
+ 
+@@ -707,6 +764,10 @@
+             )
+             if 0 < long_prefill_token_threshold < num_new_tokens:
+                 num_new_tokens = long_prefill_token_threshold
++            if self.nsfi_quantum:
++                num_new_tokens = self._nsfi_limit(
++                    request, request.num_computed_tokens, num_new_tokens
++                )
+             num_new_tokens = min(
+                 num_new_tokens, token_budget, input_budget - draft_slots
+             )
+@@ -925,6 +986,9 @@
+ 
+                 request = request_queue.peek_request()
+                 request_id = request.request_id
++                if self.nsfi_quantum and self._nsfi_blocked(request, nsfi_fg, num_scheduled_tokens):
++                    skip_request(request_queue)
++                    continue
+ 
+                 ready_to_schedule = self._handle_blocked_waiting_request(request)
+                 if not ready_to_schedule:
+@@ -1154,6 +1218,10 @@
+ 
+                     if 0 < long_prefill_token_threshold < num_new_tokens:
+                         num_new_tokens = long_prefill_token_threshold
++                    if self.nsfi_quantum:
++                        num_new_tokens = self._nsfi_limit(
++                            request, num_computed_tokens, num_new_tokens
++                        )
+ 
+                     # chunked prefill has to be enabled explicitly to allow
+                     # pooling requests to be chunked
+@@ -1550,6 +1618,16 @@
+         # write KV and have their output processed later in update_from_output).
+         if self.defer_block_free and total_num_scheduled_tokens > 0:
+             self.sched_step_seq += 1
++        if self.nsfi_async_fence:
++            optional = {
++                rid for rid in num_scheduled_tokens
++                if self._nsfi_is_optional(self.requests[rid])
++            }
++            # The scheduler stages one optional native step at a time, even
++            # if more than one optional HTTP request is already present.
++            if optional:
++                assert not self.nsfi_optional_inflight and len(optional) == 1
++                self.nsfi_optional_inflight.update(optional)
+ 
+         with record_function_or_nullcontext("schedule: update_after_schedule"):
+             self._update_after_schedule(scheduler_output)
+@@ -2043,6 +2121,8 @@
+ 
+         # Every GPU write enqueued by this and earlier steps has completed, so it is
+         # safe to return deferred-free blocks to the pool.
++        if self.nsfi_async_fence:
++            self.nsfi_optional_inflight.difference_update(num_scheduled_tokens)
+         if self.defer_block_free and scheduler_output.total_num_scheduled_tokens > 0:
+             self.processed_step_seq += 1
+             self._drain_deferred_frees()
+diff --git a/vllm/v1/worker/gpu/model_runner.py b/vllm/v1/worker/gpu/model_runner.py
+--- a/vllm/v1/worker/gpu/model_runner.py
++++ b/vllm/v1/worker/gpu/model_runner.py
+@@ -30,6 +30,7 @@
+ import torch.nn as nn
+ 
+ import vllm.envs as envs
++from vllm import nsfi_ffn
+ from vllm.compilation.counter import compilation_counter
+ from vllm.compilation.cuda_graph import CUDAGraphStat
+ from vllm.compilation.wrapper import compile_model_with_stock_torch
+@@ -287,6 +288,7 @@
+             num_prefill_lookahead=num_prefill_lookahead,
+             use_dense_all_token_ids=use_dense_all_token_ids,
+         )
++        self.nsfi_ranges: dict[str, tuple[tuple[int, int], ...]] = {}
+ 
+         # Speculative decoding.
+         self.speculator = None
+@@ -1132,6 +1134,8 @@
+         return cuda_graph_size
+ 
+     def _remove_request(self, req_id: str) -> bool:
++        if nsfi_ffn.LAYERS:
++            self.nsfi_ranges.pop(req_id, None)
+         # Call model_state.remove_request *before* req_states.remove_request
+         # so the model_state can still look up the slot index.
+         self.model_state.remove_request(req_id)
+@@ -1190,6 +1194,14 @@
+ 
+             prompt_len = new_req_data.prompt_len
+             sampling_params = new_req_data.sampling_params
++            if nsfi_ffn.LAYERS and sampling_params is not None:
++                extra = sampling_params.extra_args or {}
++                spans = nsfi_ffn.parse(
++                    extra.get("nsfi_ranges"), prompt_len,
++                    extra.get("nsfi_prefix_export") == 1,
++                )
++                if spans:
++                    self.nsfi_ranges[req_id] = spans
+             self.req_states.add_request(
+                 req_id=req_id,
+                 prompt_len=prompt_len,
+@@ -1754,6 +1766,15 @@
+         batch_req_state, uniform_tok_count = self.gather_batch_req_state(
+             scheduler_output, dummy_run
+         )
++        nsfi_plan = None
++        if batch_req_state is not None and (
++            self.nsfi_ranges or nsfi_ffn.TRACE or nsfi_ffn.CUDA_TRACE
++        ):
++            nsfi_plan = nsfi_ffn.plan_v2(
++                batch_req_state, self.req_states, self.nsfi_ranges,
++                permit=self.pcp_manager is None and self.ubatch_runner is None
++                and self.speculative_config is None and self.dp_size == 1,
++            )
+         if batch_req_state is not None:
+             num_toks = batch_req_state.num_tokens
+             if batch_req_state.has_prefill:
+@@ -1765,6 +1786,11 @@
+                     batch_req_state.num_scheduled_tokens,
+                     batch_req_state.is_prefilling_np,
+                 )
++        if nsfi_plan and nsfi_plan[1]:
++            # A mask cannot reuse a captured full graph. Let the ordinary
++            # prefill dispatcher select a graph mode with live split ops.
++            uniform_tok_count = None
++            max_query_len = None
+ 
+         num_active_loras = 0
+         if self.lora_config:
+@@ -1796,6 +1822,10 @@
+             ),
+             uniform_decode=uniform_tok_count == self.decode_query_len,
+         )
++        if nsfi_plan and nsfi_plan[1] and batch_desc.cg_mode == CUDAGraphMode.FULL:
++            batch_desc = BatchExecutionDescriptor(
++                cg_mode=CUDAGraphMode.NONE, num_tokens=num_toks, num_reqs=num_reqs
++            )
+ 
+         if batch_desc.num_tokens == 0:
+             # All DP ranks have zero tokens to run.
+@@ -2003,7 +2033,10 @@
+             self.kv_connector.pre_forward(
+                 scheduler_output, input_batch, attn_metadata=attn_metadata
+             )
+-            model_output = self.cudagraph_manager.run_fullgraph(batch_desc)
++            with nsfi_ffn.with_plan(
++                nsfi_plan, self.device, batch_desc.num_tokens, batch_desc.cg_mode
++            ):
++                model_output = self.cudagraph_manager.run_fullgraph(batch_desc)
+         else:
+             # For piecewise and eager mode, just call model().
+             batch_descriptor = BatchDescriptor(
+@@ -2012,7 +2045,9 @@
+                 num_active_loras=batch_desc.num_active_loras,
+             )
+ 
+-            with set_forward_context(
++            with nsfi_ffn.with_plan(
++                nsfi_plan, self.device, batch_desc.num_tokens, batch_desc.cg_mode
++            ), set_forward_context(
+                 attn_metadata,
+                 self.vllm_config,
+                 num_tokens=input_batch.num_tokens_after_padding,
