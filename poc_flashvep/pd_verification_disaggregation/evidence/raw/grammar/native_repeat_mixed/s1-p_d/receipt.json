@@ -1,0 +1,78 @@
+{
+  "layout": "p,d",
+  "gpus": "0,1",
+  "worker": [
+    "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python",
+    "-B",
+    "-m",
+    "poc_flashvep.pd_verification_disaggregation.launch",
+    "--gpus",
+    "0,1",
+    "--port",
+    "34210",
+    "--model",
+    "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218",
+    "--layout",
+    "p,d",
+    "--out",
+    "/home/esjung/external/pdv-grammar-20261204/grammar/native_repeat_mixed/s1-p_d/server",
+    "--no-gen-apc",
+    "--gen-kv",
+    "22",
+    "--gen-batch",
+    "8192",
+    "--context",
+    "24576"
+  ],
+  "jobs": [
+    {
+      "stage": "structured",
+      "command": [
+        "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python",
+        "-B",
+        "-m",
+        "poc_flashvep.pd_grammar_aware_serving.run",
+        "--model",
+        "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218",
+        "--ready",
+        "/home/esjung/external/pdv-grammar-20261204/grammar/native_repeat_mixed/s1-p_d/server/ready.json",
+        "--manifest",
+        "/home/esjung/external/pdv-grammar-20261204/grammar/mixed128.json",
+        "--qps",
+        "12.0",
+        "--count",
+        "128",
+        "--mode",
+        "structured",
+        "--out",
+        "/home/esjung/external/pdv-grammar-20261204/grammar/native_repeat_mixed/s1-p_d/structured.json.gz"
+      ],
+      "status": 0
+    },
+    {
+      "stage": "plain",
+      "command": [
+        "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python",
+        "-B",
+        "-m",
+        "poc_flashvep.pd_grammar_aware_serving.run",
+        "--model",
+        "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218",
+        "--ready",
+        "/home/esjung/external/pdv-grammar-20261204/grammar/native_repeat_mixed/s1-p_d/server/ready.json",
+        "--manifest",
+        "/home/esjung/external/pdv-grammar-20261204/grammar/mixed128.json",
+        "--qps",
+        "12.0",
+        "--count",
+        "128",
+        "--mode",
+        "plain",
+        "--out",
+        "/home/esjung/external/pdv-grammar-20261204/grammar/native_repeat_mixed/s1-p_d/plain.json.gz"
+      ],
+      "status": 0
+    }
+  ],
+  "manifest_sha256": "eb5eff62c1daa4a54c06b7a2aec6690164c8edc9cfbf36215edef9af00221113"
+}

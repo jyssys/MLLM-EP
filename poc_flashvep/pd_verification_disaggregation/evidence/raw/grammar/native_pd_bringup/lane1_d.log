@@ -1,0 +1,1669 @@
+/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/api_server.py:24: DeprecationWarning: `vllm.entrypoints.openai.api_server` is deprecated and will likely beunsupported in a future version. Use the corresponding function from `vllm.entrypoints.launchers` instead.
+  warnings.warn(
+/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/api_server.py:51: DeprecationWarning: The `python -m vllm.entrypoints.openai.api_server` command is deprecated and may be removed in a future release. Please use `vllm server` instead.
+  warnings.warn(
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:347] 
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:347]        █     █     █▄   ▄█
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:347]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.32.0
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:347]   █▄█▀ █     █     █     █  model   /home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:347]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:347] 
+(APIServer pid=2769434) INFO 12-04 19:34:24 [api_utils.py:286] non-default args: {'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'port': 34251, 'model': '/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', 'dtype': 'bfloat16', 'max_model_len': 24576, 'served_model_name': ['poc'], 'generation_config': 'vllm', 'block_size': 128, 'kv_cache_memory_bytes': 25769803776, 'enable_prefix_caching': False, 'max_num_batched_tokens': 2048, 'max_num_seqs': 64, 'kv_transfer_config': KVTransferConfig(kv_connector='NixlConnector', engine_id='f7a5941a-2039-446e-8f86-bb1b82ec9792', kv_buffer_device='cuda', kv_role='kv_consumer', kv_port=14579, kv_connector_extra_config={}, kv_connector_module_path=None, enable_permute_local_kv=False, kv_load_failure_policy='fail'), 'attention_config': AttentionConfig(backend=<AttentionBackendEnum.FLASH_ATTN: 'vllm.v1.attention.backends.flash_attn.FlashAttentionBackend'>, minimax_m3_msa_decode_backend='triton', backend_per_kind={}, flash_attn_version=3, flash_attn_max_num_splits_for_cuda_graph=32, tokenspeed_mla_min_split_kv=1, tq_max_kv_splits_for_cuda_graph=32, use_trtllm_attention=None, disable_flashinfer_q_quantization=False, mla_prefill_backend=None, use_prefill_query_quantization=False, indexer_kv_dtype='auto', indexer_sparse_logits=False, hisparse_config=None, use_non_causal=False, sparse_mla_force_mqa=False, sparse_mla_prefill_workspace_factor=None, flex_attn_block_m=None, flex_attn_block_n=None, flex_attn_q_block_size=None, flex_attn_kv_block_size=None)}
+(APIServer pid=2769434) INFO 12-04 19:34:24 [model.py:733] Resolved architecture: Qwen3ForCausalLM
+(APIServer pid=2769434) INFO 12-04 19:34:24 [model.py:2152] Using max model len 24576
+(APIServer pid=2769434) INFO 12-04 19:34:24 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=2769434) INFO 12-04 19:34:24 [nixl_utils.py:32] Setting UCX_RCACHE_MAX_UNRELEASED to '1024' to avoid a rare memory leak in UCX when using NIXL.
+(APIServer pid=2769434) INFO 12-04 19:34:24 [nixl_utils.py:72] NIXL is available
+(EngineCore pid=2769521) INFO 12-04 19:34:34 [core.py:133] Initializing a V1 LLM engine (v0.32.0) with config: model='/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', speculative_config=None, tokenizer='/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=24576, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, quantization_config=None, enforce_eager=False, aux_output_config=AuxOutputConfig(enable_return_routed_experts=False, max_bytes=None), kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, per_request_spec_decode_metrics='none', kv_cache_metrics=False, kv_cache_metrics_sample=0.01, custom_histogram_buckets=None, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=poc, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen4_exp_ple_short_conv', 'vllm::qwen4_exp_qsa_with_output', 'vllm::qwen4_exp_qsa_prepare_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'cudagraph_decoder_replay': True, 'decoder_replay_cudagraph_capture_sizes': [], 'decoder_replay_trim_threshold': 768, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 128, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native']), enable_flashinfer_autotune=True, enable_rocm_segmented_attn_autotune=False, enable_cutedsl_warmup=True, enable_jit_warmup=True, moe_backend='auto', sparse_indexer_topk_backend='auto', linear_backend='auto', linear_backend_per_quant=None)
+(EngineCore pid=2769521) INFO 12-04 19:34:36 [parallel_state.py:1906] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_bfa4210c7e5a47cd86048a92223ec6b0 backend=nccl
+(EngineCore pid=2769521) INFO 12-04 19:34:36 [parallel_state.py:2350] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, ETP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=2769521) INFO 12-04 19:34:36 [gpu_worker.py:518] Using V2 Model Runner
+(EngineCore pid=2769521) WARNING 12-04 19:34:36 [flashinfer.py:143] FlashInfer's precompiled kernels are missing or do not match flashinfer-python 0.7.0.post1 (flashinfer-cubin not installed, flashinfer-jit-cache not installed). FlashInfer then downloads and compiles kernels at startup, which can take several minutes, or fails to import mismatched ones. Run `vllm download-kernels` in this Python environment to install them.
+(EngineCore pid=2769521) INFO 12-04 19:34:37 [model_runner.py:392] Loading model from scratch...
+(EngineCore pid=2769521) INFO 12-04 19:34:37 [cuda.py:446] Using AttentionBackendEnum.FLASH_ATTN backend.
+(EngineCore pid=2769521) INFO 12-04 19:34:37 [flash_attn.py:1117] Using FlashAttention version 3
+<frozen importlib._bootstrap_external>:1061: FutureWarning: The cuda.cudart module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.runtime module instead.
+<frozen importlib._bootstrap_external>:1061: FutureWarning: The cuda.nvrtc module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.nvrtc module instead.
+(EngineCore pid=2769521) INFO 12-04 19:34:38 [base_loader.py:82] Initializing model took 1.004547 seconds
+(EngineCore pid=2769521) INFO 12-04 19:34:38 [weight_utils.py:1108] Filesystem type for checkpoints: EXT4. Checkpoint size: 15.26 GiB. Available RAM: 1422.67 GiB.
+(EngineCore pid=2769521) INFO 12-04 19:34:38 [weight_utils.py:1131] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+Loading safetensors checkpoint shards:   0% Completed | 0/5 [00:00<?, ?it/s]
+Loading safetensors checkpoint shards:  20% Completed | 1/5 [00:00<00:03,  1.30it/s]
+Loading safetensors checkpoint shards:  40% Completed | 2/5 [00:01<00:02,  1.22it/s]
+Loading safetensors checkpoint shards:  60% Completed | 3/5 [00:02<00:01,  1.22it/s]
+Loading safetensors checkpoint shards:  80% Completed | 4/5 [00:03<00:00,  1.33it/s]
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:03<00:00,  1.74it/s]
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:03<00:00,  1.49it/s]
+
+(EngineCore pid=2769521) INFO 12-04 19:34:42 [default_loader.py:501] Loading weights took 3.37 seconds
+(EngineCore pid=2769521) INFO 12-04 19:34:43 [model_runner.py:424] Model loading took 15.27 GiB memory and 6.162760 seconds
+(EngineCore pid=2769521) INFO 12-04 19:34:43 [topk_topp_sampler.py:124] Using FlashInfer for top-p & top-k sampling.
+(EngineCore pid=2769521) WARNING 12-04 19:34:43 [torch_utils.py:283] OMP_NUM_THREADS=2 is set; leaving Torch threads at 2 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=2769521) INFO 12-04 19:34:43 [utils.py:347] Using LBHNC KV cache layout.
+(EngineCore pid=2769521) INFO 12-04 19:34:44 [monitor.py:40] [backbone] Starting torch.compile
+(EngineCore pid=2769521) INFO 12-04 19:34:52 [backends.py:1104] [backbone] Using cache directory: /home/esjung/.cache/vllm/torch_compile_cache/2ff367e517/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=2769521) INFO 12-04 19:34:52 [backends.py:1166] [backbone] Dynamo bytecode transform time: 8.01 s
+(EngineCore pid=2769521) INFO 12-04 19:35:15 [backends.py:398] [backbone] Compiling a graph for compile range (1, 2048) takes 22.93 s
+(EngineCore pid=2769521) INFO 12-04 19:35:19 [backends.py:927] collected artifacts: 37 entries, 3 artifacts, 6058547 bytes total
+(EngineCore pid=2769521) INFO 12-04 19:35:19 [decorators.py:743] [backbone] saved AOT compiled function to /home/esjung/.cache/vllm/torch_compile_cache/torch_aot_compile/5e8b00642465ba2d8d080dffe4348b03564f864688b0a5f28dbfbdb9a26717c5/rank_0_0/model
+(EngineCore pid=2769521) INFO 12-04 19:35:19 [monitor.py:62] [backbone] torch.compile took 35.80 s in total
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [monitor.py:91] [backbone] Initial profiling/warmup run took 0.16 s
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [gpu_worker.py:669] Initial free memory 78.68 GiB, reserved 24.0 GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [kv_cache_utils.py:2327] GPU KV cache size: 174,720 tokens, Maximum concurrency for 24,576 tokens per request: 7.11x
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [nixl_utils.py:72] NIXL is available
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [factory.py:62] Creating v1 connector with name: NixlPullConnector and engine_id: f7a5941a-2039-446e-8f86-bb1b82ec9792
+(EngineCore pid=2769521) WARNING 12-04 19:35:20 [base.py:214] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [base_worker.py:515] Initializing NIXL wrapper
+(EngineCore pid=2769521) INFO 12-04 19:35:20 [base_worker.py:516] Initializing NIXL worker f7a5941a-2039-446e-8f86-bb1b82ec9792
+W1204 19:35:20.993599 2769521 telemetry.cpp:114] telemetry: no invariant CPU counter available; per-transfer timing falls back to steady_clock (higher overhead)
+2026-12-04 19:35:24 NIXL INFO    _api.py:407 Backend UCX was instantiated
+2026-12-04 19:35:24 NIXL INFO    _api.py:285 Initialized NIXL agent: 7faf91b6-ae23-4af0-a89c-ceeeb214c4ce
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [base_worker.py:861] Detected attention backend(s) ['FLASH_ATTN']
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [base_worker.py:865] Detected kv cache layout LBHNC
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [base_worker.py:1416] Registering KV_Caches. use_mla: False, kv_buffer_device: cuda, use_host_buffer: False
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [kernel_warmup.py:176] JIT kernel warmup starting.
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [kernel_warmup.py:189] JIT kernel warmup finished in 0.00s.
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [kernel_warmup.py:460] Using FlashInfer autotune cache file: /home/esjung/.cache/vllm/flashinfer_autotune_cache/0.7.0.post1/90a/fbbd421ad1f696722ade45c54cfa8767cd10fc713b2d89be3f41ce88d237b455/autotune_configs_dp0_rank0.json
+2026-12-04 19:35:24,524 - INFO - autotuner.py:1046 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+(EngineCore pid=2769521) INFO 12-04 19:35:24 [kernel_warmup.py:367] Running FlashInfer autotune with 2048 tokens and token buckets (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 768, 1024, 1280, 1536, 1792, 2048).
+2026-12-04 19:35:24,548 - INFO - autotuner.py:1069 - flashinfer.jit: [Autotuner]: Autotuning process ends
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/19 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):  11%|█         | 2/19 [00:00<00:01, 16.15it/s]Capturing CUDA graphs (PIECEWISE):  21%|██        | 4/19 [00:00<00:01, 14.55it/s]Capturing CUDA graphs (PIECEWISE):  32%|███▏      | 6/19 [00:00<00:00, 14.68it/s]Capturing CUDA graphs (PIECEWISE):  42%|████▏     | 8/19 [00:00<00:00, 14.81it/s]Capturing CUDA graphs (PIECEWISE):  53%|█████▎    | 10/19 [00:00<00:00, 15.38it/s]Capturing CUDA graphs (PIECEWISE):  63%|██████▎   | 12/19 [00:00<00:00, 14.49it/s]Capturing CUDA graphs (PIECEWISE):  74%|███████▎  | 14/19 [00:00<00:00, 14.92it/s]Capturing CUDA graphs (PIECEWISE):  84%|████████▍ | 16/19 [00:01<00:00, 15.39it/s]Capturing CUDA graphs (PIECEWISE):  95%|█████████▍| 18/19 [00:01<00:00, 16.03it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 19/19 [00:01<00:00, 15.64it/s]
+Capturing CUDA graphs (FULL):   0%|          | 0/11 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):  36%|███▋      | 4/11 [00:00<00:00, 38.68it/s]Capturing CUDA graphs (FULL):  73%|███████▎  | 8/11 [00:00<00:00, 39.19it/s]Capturing CUDA graphs (FULL): 100%|██████████| 11/11 [00:00<00:00, 39.23it/s]
+(EngineCore pid=2769521) INFO 12-04 19:35:31 [model_runner.py:1127] Graph capturing finished in 3 secs, took 0.28 GiB
+(EngineCore pid=2769521) INFO 12-04 19:35:31 [jit_monitor.py:84] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=2769521) INFO 12-04 19:35:32 [core.py:395] init engine (profile, create kv cache, warmup model) took 48.54 s (compilation: 35.80 s)
+(EngineCore pid=2769521) INFO 12-04 19:35:32 [factory.py:62] Creating v1 connector with name: NixlPullConnector and engine_id: f7a5941a-2039-446e-8f86-bb1b82ec9792
+(EngineCore pid=2769521) WARNING 12-04 19:35:32 [base.py:214] Initializing KVConnectorBase_V1. This API is experimental and subject to change in the future as we iterate the design.
+(EngineCore pid=2769521) INFO 12-04 19:35:32 [base_scheduler.py:109] Initializing NIXL Scheduler f7a5941a-2039-446e-8f86-bb1b82ec9792
+(EngineCore pid=2769521) INFO 12-04 19:35:32 [kernel.py:467] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=2769434) INFO 12-04 19:35:32 [entry.py:136] Supported tasks: ['generate']
+(APIServer pid=2769434) INFO 12-04 19:35:32 [factories.py:89] Scale-out endpoints are disabled. Restart vllm serve with --enable-scale-out to enable them.
+(APIServer pid=2769434) INFO 12-04 19:35:33 [hf.py:648] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=2769434) INFO 12-04 19:35:33 [entry.py:140] Starting vLLM server on http://127.0.0.1:34251
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:186] Available routes are:
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /docs, Methods: HEAD, GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /load, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /version, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /kv_event_sources, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /health, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /metrics, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /tokenize, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /detokenize, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/models, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/systemone, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /ping, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /ping, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /invocations, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/responses, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/completions, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/messages, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /generative_scoring, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/messages/render, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/completions/render, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/responses/render, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=2769434) INFO 12-04 19:35:33 [launcher.py:195] Route: /inference/v1/abort_requests, Methods: POST
+INFO:     Started server process [2769434]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:44694 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46228 - "POST /v1/completions HTTP/1.1" 200 OK
+(EngineCore pid=2769521) INFO 12-04 19:36:07 [base_worker.py:1093] NIXL compatibility check passed (hash: b1c361628eadfcf9b3c976a21a005197770c45482b5deb3ed3bd75279d31a9b8)
+(EngineCore pid=2769521) INFO 12-04 19:36:07 [base_worker.py:2255] Transfer plan: TransferTopology(tp_ratio=1, num_kv_heads=8, local_tp=1, remote_tp=1, remote_pp=0, local_dcp=1, remote_dcp=1, local_rank=0, remote_block_len=524288)
+INFO:     127.0.0.1:46228 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46228 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46228 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46230 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46230 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46248 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46254 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46262 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46230 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46248 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46276 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46248 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:36:13 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 100.8 tokens/s, Running: 4 reqs, Waiting: 0 reqs, GPU KV cache usage: 1.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:36:13 [metrics.py:103] KV Transfer metrics: Num successful transfers=13, Avg xfer time (ms)=6.788, P90 xfer time (ms)=7.244, Avg post time (ms)=1.556, P90 post time (ms)=2.177, Avg MB per transfer=47.077, Throughput (MB/s)=6935.473, Avg number of descriptors=80.3, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:46254 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46282 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46276 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48088 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48104 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48114 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48126 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48132 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48148 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48148 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48174 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:17] /project/cpp/json_schema_converter.cc:1161: Warning: pattern combined with minLength/maxLength is not supported; ignoring minLength/maxLength
+[19:36:17] /project/cpp/json_schema_converter.cc:1161: Warning: format combined with minLength/maxLength is not supported; ignoring minLength/maxLength
+INFO:     127.0.0.1:48148 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48178 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48196 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48212 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:19] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:19] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:19] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:19] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:19] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:19] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:48218 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48224 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48256 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48232 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:20] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:48244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48268 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48284 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46276 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48212 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48284 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48300 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48306 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48312 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48212 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:36:23 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 394.0 tokens/s, Running: 4 reqs, Waiting: 0 reqs, GPU KV cache usage: 1.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:36:23 [metrics.py:103] KV Transfer metrics: Num successful transfers=39, Avg xfer time (ms)=8.329, P90 xfer time (ms)=14.216, Avg post time (ms)=1.671, P90 post time (ms)=2.526, Avg MB per transfer=73.385, Throughput (MB/s)=8810.329, Avg number of descriptors=118.2, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:48312 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48306 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:24 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unimplemented keys: ["uniqueItems"]
+INFO:     127.0.0.1:48212 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48314 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48326 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59152 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48314 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59164 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59170 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59174 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:25 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unknown format: ISO8601
+INFO:     127.0.0.1:48314 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59184 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59152 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59210 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59152 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59234 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:28] /project/cpp/json_schema_converter.cc:1161: Warning: pattern combined with minLength/maxLength is not supported; ignoring minLength/maxLength
+[19:36:28] /project/cpp/json_schema_converter.cc:1161: Warning: pattern combined with minLength/maxLength is not supported; ignoring minLength/maxLength
+INFO:     127.0.0.1:59192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59252 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59252 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59258 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59274 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59290 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59300 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59274 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59192 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59290 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59258 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59316 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59334 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59340 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59356 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59366 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59366 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59378 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59392 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59396 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:32] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:32] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:32] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:32] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:59316 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:33 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unimplemented keys: ["else"]
+(APIServer pid=2769434) INFO 12-04 19:36:33 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 408.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.9%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:36:33 [metrics.py:103] KV Transfer metrics: Num successful transfers=43, Avg xfer time (ms)=7.22, P90 xfer time (ms)=11.164, Avg post time (ms)=1.202, P90 post time (ms)=1.617, Avg MB per transfer=53.581, Throughput (MB/s)=7421.174, Avg number of descriptors=104.7, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:59412 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59420 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59430 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59378 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59412 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59378 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:35] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:35] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:59412 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45198 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:35 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unknown format: topic
+INFO:     127.0.0.1:45208 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45228 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45240 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_outlines.py", line 219, in validate_structured_output_request_outlines
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     pattern = json_schema.build_regex_from_schema(schema)
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] ValueError: Unsupported JSON Schema structure false 
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] Make sure it is valid to the JSON Schema specification and check if it's supported by Outlines.
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] If it should be supported, please open an issue.
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] The above exception was the direct cause of the following exception:
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1421, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     validate_structured_output_request_outlines(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_outlines.py", line 221, in validate_structured_output_request_outlines
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]         f"Failed to transform json schema into a regex: {e}"
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500]     ) from e
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] vllm.exceptions.VLLMValidationError: Failed to transform json schema into a regex: Unsupported JSON Schema structure false 
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] Make sure it is valid to the JSON Schema specification and check if it's supported by Outlines.
+(APIServer pid=2769434) ERROR 12-04 19:36:36 [serving.py:500] If it should be supported, please open an issue.
+INFO:     127.0.0.1:45240 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59378 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45208 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45252 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45268 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:37] /project/cpp/json_schema_converter.cc:1161: Warning: pattern combined with minLength/maxLength is not supported; ignoring minLength/maxLength
+[19:36:37] /project/cpp/json_schema_converter.cc:1161: Warning: pattern combined with minLength/maxLength is not supported; ignoring minLength/maxLength
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45252 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45274 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45278 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45280 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45220 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45280 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45280 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45292 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45312 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45318 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45320 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45320 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:36:43 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 329.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:36:43 [metrics.py:103] KV Transfer metrics: Num successful transfers=32, Avg xfer time (ms)=7.601, P90 xfer time (ms)=12.915, Avg post time (ms)=1.316, P90 post time (ms)=2.981, Avg MB per transfer=49.5, Throughput (MB/s)=6511.953, Avg number of descriptors=96.8, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:36828 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36828 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36828 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36854 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36868 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36878 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36894 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36868 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36854 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36900 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36904 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36914 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36878 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36922 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36928 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36922 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36914 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36914 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36944 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36960 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36960 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36944 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36970 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36972 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36960 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36982 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36990 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:36998 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37006 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37008 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:36:53 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 277.7 tokens/s, Running: 6 reqs, Waiting: 1 reqs, Deferred: 1 reqs, KV fetch: 0 waiting to start, 1 in progress, 0 completed waiting, GPU KV cache usage: 5.6%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:36:53 [metrics.py:103] KV Transfer metrics: Num successful transfers=36, Avg xfer time (ms)=8.002, P90 xfer time (ms)=10.696, Avg post time (ms)=1.93, P90 post time (ms)=2.405, Avg MB per transfer=69.0, Throughput (MB/s)=8622.754, Avg number of descriptors=130.0, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:37018 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37020 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37032 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:53] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:37034 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36998 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37008 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37006 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37018 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37040 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37044 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36990 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37056 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36944 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53440 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37018 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unimplemented keys: ["uniqueItems"]
+INFO:     127.0.0.1:37044 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37058 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36998 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53450 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53472 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53480 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53490 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:55 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unknown format: ISO8601
+INFO:     127.0.0.1:37040 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53500 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53464 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53472 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53502 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53518 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53532 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53542 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53450 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53566 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53576 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53592 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53596 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53610 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53626 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53450 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53510 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53450 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53610 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53552 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53536 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53628 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53640 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53654 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53664 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53666 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53548 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53628 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53674 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53678 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:36:58] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:36:58] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:53690 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:36:59 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unimplemented keys: ["else"]
+INFO:     127.0.0.1:53692 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53702 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53628 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53706 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53718 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:37:00] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:53720 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53726 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unknown format: topic
+INFO:     127.0.0.1:53738 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53742 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53746 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53756 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53762 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_outlines.py", line 219, in validate_structured_output_request_outlines
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     pattern = json_schema.build_regex_from_schema(schema)
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] ValueError: Unsupported JSON Schema structure false 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Make sure it is valid to the JSON Schema specification and check if it's supported by Outlines.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] If it should be supported, please open an issue.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] The above exception was the direct cause of the following exception:
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1421, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     validate_structured_output_request_outlines(self)
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_outlines.py", line 221, in validate_structured_output_request_outlines
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]         f"Failed to transform json schema into a regex: {e}"
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500]     ) from e
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] vllm.exceptions.VLLMValidationError: Failed to transform json schema into a regex: Unsupported JSON Schema structure false 
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] Make sure it is valid to the JSON Schema specification and check if it's supported by Outlines.
+(APIServer pid=2769434) ERROR 12-04 19:37:00 [serving.py:500] If it should be supported, please open an issue.
+INFO:     127.0.0.1:53766 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53678 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53718 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53776 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53790 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53798 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53756 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53816 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53822 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53824 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53766 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53678 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53838 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53864 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53876 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53832 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53720 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:37:03 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 946.3 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.4%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:37:03 [metrics.py:103] KV Transfer metrics: Num successful transfers=91, Avg xfer time (ms)=9.03, P90 xfer time (ms)=14.106, Avg post time (ms)=1.331, P90 post time (ms)=2.158, Avg MB per transfer=53.604, Throughput (MB/s)=5936.444, Avg number of descriptors=106.0, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:53864 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:37:13 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 3.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:37:23 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+INFO:     127.0.0.1:36044 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45476 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45476 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45492 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45498 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45498 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45500 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45506 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45514 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45520 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45530 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45546 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45562 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45572 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45592 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45582 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45604 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45624 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45630 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:43:23 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 296.6 tokens/s, Running: 9 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.1%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:43:23 [metrics.py:103] KV Transfer metrics: Num successful transfers=21, Avg xfer time (ms)=6.557, P90 xfer time (ms)=12.041, Avg post time (ms)=1.199, P90 post time (ms)=1.858, Avg MB per transfer=45.429, Throughput (MB/s)=6928.759, Avg number of descriptors=90.9, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:45636 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45650 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45658 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45672 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45674 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45682 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45658 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:43:24 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unknown format: topic
+INFO:     127.0.0.1:45698 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45514 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45724 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45620 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45674 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45734 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45742 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42676 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42678 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42686 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42678 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45742 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45520 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_outlines.py", line 219, in validate_structured_output_request_outlines
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     pattern = json_schema.build_regex_from_schema(schema)
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] ValueError: Unsupported JSON Schema structure false 
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] Make sure it is valid to the JSON Schema specification and check if it's supported by Outlines.
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] If it should be supported, please open an issue.
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] The above exception was the direct cause of the following exception:
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1421, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     validate_structured_output_request_outlines(self)
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_outlines.py", line 221, in validate_structured_output_request_outlines
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]         f"Failed to transform json schema into a regex: {e}"
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500]     ) from e
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] vllm.exceptions.VLLMValidationError: Failed to transform json schema into a regex: Unsupported JSON Schema structure false 
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] Make sure it is valid to the JSON Schema specification and check if it's supported by Outlines.
+(APIServer pid=2769434) ERROR 12-04 19:43:25 [serving.py:500] If it should be supported, please open an issue.
+INFO:     127.0.0.1:45562 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45636 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42698 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45636 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42716 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42722 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45650 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45630 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42728 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42744 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42750 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42756 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:43:27 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unimplemented keys: ["else"]
+INFO:     127.0.0.1:42762 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42770 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42788 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45682 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42800 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42806 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42820 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42826 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42716 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42698 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42850 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42860 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42722 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42866 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42876 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42886 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42716 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42860 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42900 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42716 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42914 - "POST /v1/completions HTTP/1.1" 200 OK
+[19:43:29] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+[19:43:29] /project/cpp/json_schema_converter.cc:832: Warning: oneOf with overlapping or non-provably-disjoint branches cannot be represented exactly; falling back to anyOf semantics
+INFO:     127.0.0.1:42844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42916 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45682 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45650 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42860 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45704 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42784 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42750 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42850 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42948 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42962 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42698 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45710 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42786 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42966 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42980 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42992 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42998 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42848 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42844 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43012 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43024 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43036 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43046 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43048 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42876 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43052 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43056 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42916 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] Error in completion stream generator.
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1395, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     validate_xgrammar_grammar(self)
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_xgrammar.py", line 460, in validate_xgrammar_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     raise VLLMValidationError(
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] vllm.exceptions.VLLMValidationError: The provided JSON schema contains features not supported by xgrammar.
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] During handling of the above exception, another exception occurred:
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] 
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] Traceback (most recent call last):
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/entrypoints/openai/completion/serving.py", line 306, in completion_stream_generator
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     async for prompt_idx, res in result_generator:
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ...<136 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]             yield f"data: {response_json}\n\n"
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/utils/async_utils.py", line 104, in merge_async_iterators
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     async for item in iterator:  # type: ignore[union-attr]
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         yield 0, item
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 745, in generate
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     q = await self.add_request(
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ...<13 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/async_llm.py", line 474, in add_request
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     request = self.input_processor.process_inputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         request_id,
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ...<10 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         kv_hints=kv_hints,
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 389, in process_inputs
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     watermarking = self._validate_params(params, supported_tasks)
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/engine/input_processor.py", line 157, in _validate_params
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     params.verify(
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         self.model_config,
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ...<2 lines>...
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         self.tokenizer,
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         ^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 915, in verify
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     self._validate_structured_outputs(
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         model_config, structured_outputs_config, tokenizer
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/sampling_params.py", line 1432, in _validate_structured_outputs
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     validate_guidance_grammar(
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ~~~~~~~~~~~~~~~~~~~~~~~~~^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         self,
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         ^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         tokenizer=_get_llg_tokenizer(tokenizer),
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     )
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     ^
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]   File "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/lib/python3.14/site-packages/vllm/v1/structured_output/backend_guidance.py", line 386, in validate_guidance_grammar
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500]     raise VLLMValidationError(f"Grammar error: {err}")
+(APIServer pid=2769434) ERROR 12-04 19:43:33 [serving.py:500] vllm.exceptions.VLLMValidationError: Grammar error: Unimplemented keys: ["uniqueItems"]
+INFO:     127.0.0.1:42836 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43068 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:43:33 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 2275.2 tokens/s, Running: 15 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.4%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:43:33 [metrics.py:103] KV Transfer metrics: Num successful transfers=107, Avg xfer time (ms)=7.044, P90 xfer time (ms)=7.812, Avg post time (ms)=0.653, P90 post time (ms)=1.143, Avg MB per transfer=33.14, Throughput (MB/s)=4704.765, Avg number of descriptors=66.3, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:42850 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33066 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33066 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:43:43 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 258.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:43:43 [metrics.py:103] KV Transfer metrics: Num successful transfers=2, Avg xfer time (ms)=3.131, P90 xfer time (ms)=3.489, Avg post time (ms)=0.906, P90 post time (ms)=1.09, Avg MB per transfer=27.0, Throughput (MB/s)=8624.82, Avg number of descriptors=54.0, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:33072 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40850 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40850 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40850 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40860 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40890 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40904 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40916 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40924 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40928 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40928 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40940 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40940 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40956 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40958 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40960 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40968 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40978 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40984 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40998 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41002 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41004 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40870 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40852 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41014 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41018 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41044 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41048 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40958 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41056 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41068 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41072 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41084 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41068 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41048 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41084 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40884 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40960 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41090 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41102 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41106 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41120 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41124 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41030 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41128 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41142 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41152 - "POST /v1/completions HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:43:53 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 934.0 tokens/s, Running: 14 reqs, Waiting: 2 reqs, Deferred: 2 reqs, KV fetch: 0 waiting to start, 1 in progress, 1 completed waiting, GPU KV cache usage: 4.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:43:53 [metrics.py:103] KV Transfer metrics: Num successful transfers=54, Avg xfer time (ms)=6.911, P90 xfer time (ms)=9.664, Avg post time (ms)=1.056, P90 post time (ms)=1.707, Avg MB per transfer=41.667, Throughput (MB/s)=6029.052, Avg number of descriptors=83.3, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+INFO:     127.0.0.1:41166 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41182 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41196 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41198 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41206 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41212 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41194 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41228 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41234 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41238 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40960 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41234 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41240 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41018 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42098 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42104 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42112 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42126 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42144 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42182 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42198 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42136 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42212 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42198 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42218 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42244 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42258 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42270 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42274 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42144 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42218 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42250 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42290 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42296 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41206 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42290 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42304 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40932 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42218 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42270 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42310 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42316 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42332 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42258 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42232 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42346 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42356 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42258 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42362 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42368 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42382 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42390 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42392 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42408 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42104 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42416 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42418 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42422 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42430 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41206 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42438 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42442 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42160 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42174 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42382 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42274 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42446 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42460 - "POST /v1/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42460 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=2769434) INFO 12-04 19:44:03 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 1899.1 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:44:03 [metrics.py:103] KV Transfer metrics: Num successful transfers=76, Avg xfer time (ms)=7.297, P90 xfer time (ms)=9.562, Avg post time (ms)=1.131, P90 post time (ms)=1.515, Avg MB per transfer=45.711, Throughput (MB/s)=6264.46, Avg number of descriptors=91.4, Num failed transfers=0, Num KV expired reqs=0, Num notifs after expiry=0
+(APIServer pid=2769434) INFO 12-04 19:44:13 [loggers.py:335] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, External prefix cache hit rate: 100.0%
+(APIServer pid=2769434) INFO 12-04 19:44:45 [launcher.py:254] [shutdown] API server: shutdown triggered
+(EngineCore pid=2769521) INFO 12-04 19:44:45 [core.py:1454] [shutdown] EngineCore: trigger received signal=SIGTERM
+(APIServer pid=2769434) INFO 12-04 19:44:45 [launcher.py:270] [shutdown] API server: stopping engine client mode=abort timeout=0s
+(EngineCore pid=2769521) INFO 12-04 19:44:45 [core.py:1635] [shutdown] EngineCore: start mode=abort timeout=0s
+(EngineCore pid=2769521) INFO 12-04 19:44:45 [core.py:1666] [shutdown] EngineCore: request processing complete; starting resource teardown
+(EngineCore pid=2769521) INFO 12-04 19:44:45 [core.py:1499] [shutdown] EngineCore: exiting busy loop
+(APIServer pid=2769434) INFO 12-04 19:44:45 [core_client.py:770] [shutdown] MPClient: start timeout=0s
+(APIServer pid=2769434) INFO 12-04 19:44:45 [core_client.py:772] [shutdown] MPClient: stopping engine manager
+(APIServer pid=2769434) INFO 12-04 19:44:45 [utils.py:628] [shutdown] Process manager: send sigterm to process EngineCore
+(APIServer pid=2769434) WARNING 12-04 19:44:45 [utils.py:648] [shutdown] Process manager: force killing remaining processes count=1
+(APIServer pid=2769434) WARNING 12-04 19:44:45 [utils.py:653] [shutdown] Process manager: force killing remaining process EngineCore pid 2769521
+(APIServer pid=2769434) INFO 12-04 19:44:45 [core_client.py:774] [shutdown] MPClient: engine manager stopped
+(APIServer pid=2769434) INFO 12-04 19:44:45 [core_client.py:775] [shutdown] MPClient: cleaning up background resources
+(APIServer pid=2769434) INFO 12-04 19:44:45 [core_client.py:777] [shutdown] MPClient: complete
+(APIServer pid=2769434) INFO 12-04 19:44:45 [launcher.py:279] [shutdown] API server: engine client stopped
+(APIServer pid=2769434) INFO 12-04 19:44:45 [launcher.py:282] [shutdown] API server: signalling HTTP server shutdown
+(APIServer pid=2769434) INFO 12-04 19:44:45 [launcher.py:304] [shutdown] API server: shutting down FastAPI HTTP server
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+/home/esjung/anaconda3/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown: {'/mp-z6zntha7'}
+  warnings.warn(

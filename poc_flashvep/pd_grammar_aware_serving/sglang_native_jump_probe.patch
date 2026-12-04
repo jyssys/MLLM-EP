@@ -1,0 +1,26 @@
+diff --git a/python/sglang/srt/managers/schedule_batch.py b/python/sglang/srt/managers/schedule_batch.py
+index 16cad1c..33ee981 100644
+--- a/python/sglang/srt/managers/schedule_batch.py
++++ b/python/sglang/srt/managers/schedule_batch.py
+@@ -34,0 +35 @@ import logging
++import os
+@@ -1106,0 +1108 @@ class ScheduleBatch:
++                    old_output_len = len(cur_output_ids)
+@@ -1139,0 +1142,5 @@ class ScheduleBatch:
++                    if os.getenv("PDV_LOG_NATIVE_JUMP") == "1":
++                        logger.info(
++                            "PDV_JUMP rid=%s prior=%d new=%d",
++                            req.rid, old_output_len, len(req.output_ids),
++                        )
+diff --git a/python/sglang/srt/managers/scheduler.py b/python/sglang/srt/managers/scheduler.py
+index f1fe284..8f1ee29 100644
+--- a/python/sglang/srt/managers/scheduler.py
++++ b/python/sglang/srt/managers/scheduler.py
+@@ -1190,0 +1191,7 @@ class Scheduler:
++        if os.getenv("PDV_LOG_NATIVE_JUMP") == "1":
++            logger.info(
++                "PDV_FORWARD clock=%.9f mode=%s requests=%s lengths=%s",
++                time.monotonic(), batch.forward_mode.name,
++                [req.rid for req in batch.reqs],
++                batch.extend_lens if batch.forward_mode.is_extend() else [1] * len(batch.reqs),
++            )

@@ -1,0 +1,11 @@
+diff --git a/python/sglang/srt/constrained/xgrammar_backend.py b/python/sglang/srt/constrained/xgrammar_backend.py
+index b7f9a15..e7e692a 100644
+--- a/python/sglang/srt/constrained/xgrammar_backend.py
++++ b/python/sglang/srt/constrained/xgrammar_backend.py
+@@ -17,0 +18 @@ import logging
++import os
+@@ -39,0 +41 @@ MAX_ROLLBACK_TOKENS = 200
++PDV_MIN_JUMP_BYTES = int(os.environ.get("PDV_MIN_JUMP_BYTES", "0"))
+@@ -62 +64 @@ class XGrammarGrammar(BaseGrammarObject):
+-        if s:
++        if s and (not PDV_MIN_JUMP_BYTES or len(s.encode("utf-8")) >= PDV_MIN_JUMP_BYTES):

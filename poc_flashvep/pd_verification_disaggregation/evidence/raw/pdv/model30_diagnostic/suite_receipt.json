@@ -1,0 +1,68 @@
+{
+  "gpus": "0,1",
+  "suite_sha256": "abaa5b1792338bde8e0aeb5a6c3fbf7d891f014d72559fdc4971bc20bf856480",
+  "manifest_sha256": "14b73c1d5315535896f873d6e3167175d3e830a4b7997362c6216ce82ad0eef2",
+  "cases": [
+    {
+      "name": "pd_v_30b",
+      "layout": "pd,v",
+      "command": [
+        "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python",
+        "-B",
+        "-m",
+        "poc_flashvep.pd_verification_disaggregation.launch",
+        "--gpus",
+        "0,1",
+        "--layout",
+        "pd,v",
+        "--port",
+        "34210",
+        "--model",
+        "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B/snapshots/ad44e777bcd18fa416d9da3bd8f70d33ebb85d39",
+        "--prm",
+        "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen2.5-Math-PRM-7B/snapshots/0610740060112df12585d00a1c5f4624d2f59051",
+        "--out",
+        "/home/esjung/external/pdv-grammar-20261204/pdv/model30_diagnostic/pd_v_30b/server",
+        "--gen-kv",
+        "8",
+        "--gen-batch",
+        "2048"
+      ],
+      "began": 1796382753.400455,
+      "arms": [
+        {
+          "command": [
+            "/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python",
+            "-B",
+            "-m",
+            "poc_flashvep.pd_verification_disaggregation.run",
+            "--ready",
+            "/home/esjung/external/pdv-grammar-20261204/pdv/model30_diagnostic/pd_v_30b/server/ready.json",
+            "--manifest",
+            "/home/esjung/external/pdv-grammar-20261204/pdv/hard48.json",
+            "--model",
+            "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B/snapshots/ad44e777bcd18fa416d9da3bd8f70d33ebb85d39",
+            "--prm",
+            "/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen2.5-Math-PRM-7B/snapshots/0610740060112df12585d00a1c5f4624d2f59051",
+            "--out",
+            "/home/esjung/external/pdv-grammar-20261204/pdv/model30_diagnostic/pd_v_30b/thinking_bon2.json.gz",
+            "--count",
+            "32",
+            "--qps",
+            "0.55",
+            "--n",
+            "2",
+            "--max-tokens",
+            "2048",
+            "--thinking"
+          ],
+          "exit_code": 0,
+          "name": "thinking_bon2"
+        }
+      ],
+      "status": "COLLECTED",
+      "ended": 1796382995.6521149,
+      "server_exit": 0
+    }
+  ]
+}
