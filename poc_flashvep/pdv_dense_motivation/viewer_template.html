@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDV motivation — matched online traces</title>
+<style>
+  :root{color-scheme:light;--ink:#122433;--muted:#496173;--line:#cdd8df;--paper:#f4f8fa;--link:#15576a}
+  *{box-sizing:border-box} body{margin:0;color:var(--ink);font:15px/1.52 system-ui,sans-serif;background:var(--paper)}
+  [hidden]{display:none!important}
+  header,main{max-width:1420px;margin:auto;padding:18px clamp(15px,3vw,42px)}
+  header{padding-top:26px} h1{margin:0;line-height:1.16;font-size:clamp(27px,3.7vw,46px);letter-spacing:-.025em}
+  h2{font-size:19px;margin:0} p{margin:.4em 0}
+  nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  button,select{font:inherit;border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:#fff;color:var(--ink)}
+  button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #009199;outline-offset:2px}
+  .control{background:#fff;padding:12px 14px;border:1px solid var(--line);border-radius:9px}
+  .pick{display:flex;gap:10px 18px;align-items:end;flex-wrap:wrap}
+  label{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:13px}
+  #scrub{width:100%;accent-color:#167990;margin:7px 0 0} #position{font-variant-numeric:tabular-nums}
+  .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
+  article{min-width:0;background:#fff;border:1px solid var(--line);padding:12px;border-radius:8px}
+  canvas{display:block;width:100%;cursor:crosshair} canvas:focus-visible{outline:2px solid #009199}
+  .muted{color:var(--muted)} .mono{overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:.6em 0}
+  .chip{font-size:12px;font-weight:650;border-radius:6px;background:#e4eef3;padding:2px 6px}
+  #details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+  .list{max-height:320px;overflow:auto;white-space:pre-wrap}
+  .blank{padding:21px;border:1px dashed #9fb2c0;border-radius:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+</style>
+<header>
+  <h1>Which GPU placement helps verified reasoning?</h1>
+  <p>Native vLLM runs with the same model, search policy, and open-loop trace.</p>
+  <p class="muted">Bars are measured host RPC intervals. An empty lane does not establish GPU idle.</p>
+  <nav aria-label="Viewer mode">
+    <button type="button" data-mode="two" aria-pressed="true">A · Two-GPU explorer</button>
+    <button type="button" data-mode="asis" aria-pressed="false">B · Two-GPU AS-IS / TO-BE</button>
+    <button type="button" data-mode="three" aria-pressed="false">C · Three-GPU comparison</button>
+  </nav>
+</header>
+<main>
+  <section class="control" aria-label="Trace controls">
+    <div class="pick">
+      <label><span id="traceLabel">Matched trace</span><select id="trace"></select></label>
+      <label id="layoutLabel">Architecture<select id="layout"></select></label>
+      <label>Request<select id="request"></select></label>
+      <label>Reasoning deadline<select id="deadline">
+        <option value="30">30 seconds</option><option value="60">60 seconds</option>
+        <option value="120">120 seconds</option></select></label>
+      <label>Time window<select id="width"><option value="0">Full trace</option>
+        <option value="2">2 seconds</option><option value="5">5 seconds</option>
+        <option value="10">10 seconds</option><option value="20">20 seconds</option>
+        <option value="60">60 seconds</option></select></label>
+    </div>
+    <label><output id="position"></output><input id="scrub" type="range" min="0" max="0" step=".05" value="0"></label>
+  </section>
+  <section id="views" class="panels" aria-live="polite"></section>
+  <div class="legend">
+    <span><i class="dot" style="background:#277cab"></i>Prefill RPC (P)</span>
+    <span><i class="dot" style="background:#2d8160"></i>Decode RPC (D)</span>
+    <span><i class="dot" style="background:#316e70"></i>Unsplit generator RPC (PD)</span>
+    <span><i class="dot" style="background:#ad4d26"></i>Verifier RPC (V)</span>
+    <span>Dark border: a blocking verification call.</span>
+  </div>
+  <p id="note" class="muted"></p>
+  <section id="details" aria-label="Selected request dependencies"></section>
+</main>
+<script id="trace-data" type="application/json">%%DATA%%</script>
+<script>
+"use strict";
+const data=JSON.parse(document.querySelector("#trace-data").textContent);
+const byId=id=>document.getElementById(id), opts=byId("trace"), arch=byId("layout");
+const selection=byId("request"), width=byId("width"), scrub=byId("scrub");
+const deadline=byId("deadline");
+const colors={P:"#277cab", D:"#2d8160", PD:"#316e70", V:"#ad4d26"};
+const labels={"pdv/pdv":"Agg DP2","pd/v":"PD/V","p/dv":"P/DV","pv/d":"PV/D",
+  "pdv/pdv/pdv":"Agg DP3","p/d/v":"Full PDV"};
+let mode="two", charts=[], previousGroup=null;
+const n=(x,d=2)=>typeof x==="number"?x.toFixed(d):"—";
+function element(tag, text, css) {
+  const x=document.createElement(tag); if(text!==undefined) x.textContent=text;
+  if(css) x.className=css; return x;
+}
+function addOption(target,value,title) {
+  const item=element("option",title); item.value=value; target.append(item);
+}
+function options() {
+  opts.replaceChildren(); previousGroup=null;
+  if(mode==="asis") {
+    for(const key of ["pd/v","p/dv","pv/d"])
+      addOption(opts,key,labels[key]+(data.favorable[key]?" · measured example":" · no qualified example"));
+  } else {
+    const want=mode==="two"?2:3;
+    for(const g of data.groups.filter(g=>g.budget===want&&
+      (mode!=="three"||(g.arms["pdv/pdv/pdv"]&&g.arms["p/d/v"]))))
+      addOption(opts,g.key,g.model+" · "+g.verifier+" · "+g.label+(g.suite?" · "+g.suite:""));
+  }
+  byId("traceLabel").textContent=mode==="asis"?"TO-BE architecture":"Matched trace";
+  byId("layoutLabel").hidden=mode!=="two";
+  update();
+}
+function current() {
+  const key=mode==="asis"?data.favorable[opts.value]:opts.value;
+  return data.groups.find(g=>g.key===key);
+}
+function dependencySet(request) {
+  if(!request) return new Set();
+  const events=new Map(request.events.map(x=>[x.id,x])), path=new Set();
+  function follow(id) {
+    if(path.has(id)||!events.has(id)) return;
+    path.add(id); for(const p of events.get(id).parents) follow(p);
+  }
+  follow(events.has("answer")?"answer":request.events.at(-1)?.id);
+  return path;
+}
+function panel(arm,title) {
+  const box=element("article"), chart=element("canvas");
+  box.append(element("h2",title));
+  const chips=element("div",undefined,"chips");
+  for(const tag of ["MEASURED_ONLINE","MEASURED_HOST_TRACE",arm.warm?"WARM RECEIPT":"SCREEN / LIMITED WARM RECEIPT"])
+    chips.append(element("span",tag,"chip"));
+  if(arm.jit_during_measurement) chips.append(element("span","JIT WARNING IN MEASUREMENT","chip"));
+  box.append(chips);
+  box.append(element("p",arm.layout.map((s,i)=>"GPU "+arm.gpus[i]+": "+s.toUpperCase()).join("  ·  ")));
+  const d=arm.deadlines.find(x=>x.deadline_s===Number(deadline.value));
+  box.append(element("p","Completed "+arm.completed+"/"+arm.offered+" · Final p95 "+
+    n(arm.time_to_final.p95==null?null:arm.time_to_final.p95/1000)+
+    " s · "+n(arm.throughput)+" answers/s"));
+  box.append(element("p",d.valid_verified+"/"+arm.offered+" verified ≤"+d.deadline_s+
+    " s · "+n(d.verified_completion_goodput)+" verified/s · "+
+    n(d.correct_verified_goodput)+" correct verified/s · "+n(100*arm.accuracy,1)+"% accurate","muted"));
+  box.append(element("p","Request rate: "+n(arm.offered_qps)+" offered · "+n(arm.realized_qps)+" realized req/s","muted"));
+  box.append(element("p","Legacy Decode SLO: "+arm.legacy_decode_pass+"/"+arm.offered,"muted"));
+  const queues=Object.entries(arm.mean_engine_queue_ms).filter(([_,v])=>v!=null);
+  if(queues.length) box.append(element("p","Mean native queue per sequence: "+
+    queues.map(([role,v])=>(role==="agg"?"PD":role.toUpperCase())+" "+n(v)+" ms").join(" · "),"muted"));
+  chart.setAttribute("aria-label","Host request timeline for "+arm.title); chart.tabIndex=0;
+  box.append(chart);
+  const meta=element("details"); meta.append(element("summary","Trace provenance"));
+  meta.append(element("p",arm.path+" · SHA-256 "+arm.sha256,"mono")); box.append(meta);
+  byId("views").append(box);
+  const item={arm,chart,hits:[]}; charts.push(item);
+  chart.addEventListener("click",e=>{
+    const r=chart.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+    const hit=item.hits.findLast(h=>x>=h[0]-2&&x<=h[1]+2&&Math.abs(y-h[2])<=7);
+    if(hit) {selection.value=hit[3]; redraw();}
+  });
+}
+function update() {
+  const g=current(), values=byId("views");
+  values.replaceChildren(); charts=[];
+  if(!g) {
+    values.append(element("p",mode==="asis"?
+      "No matched, qualified online evidence supports this favorable example.":
+      "This comparison does not yet have matched online traces.","blank"));
+    arch.replaceChildren(); selection.replaceChildren(); byId("details").replaceChildren();
+    scrub.disabled=true; byId("position").textContent="No timeline available"; return;
+  }
+  if(g!==previousGroup) {
+    const selectedLayout=arch.value;
+    arch.replaceChildren(); selection.replaceChildren(); scrub.value=0;
+    if(mode==="two") for(const key of ["pdv/pdv","pd/v","p/dv","pv/d"])
+      addOption(arch,key,labels[key]+(g.arms[key]?"":" · not measured"));
+    if(g.arms[selectedLayout]) arch.value=selectedLayout;
+    addOption(selection,"","All requests");
+    Object.entries(Object.values(g.arms)[0].requests).forEach(([i,x])=>addOption(selection,i,x.id));
+    previousGroup=g;
+  }
+  if(mode==="two") {
+    if(g.arms[arch.value]) panel(g.arms[arch.value],labels[arch.value]);
+    else values.append(element("p","This architecture was not measured on the selected trace.","blank"));
+  } else if(mode==="asis") {
+    panel(g.arms["pdv/pdv"],"AS-IS · Agg DP2");
+    panel(g.arms[opts.value],"TO-BE · "+labels[opts.value]);
+  } else {
+    panel(g.arms["pdv/pdv/pdv"],"AS-IS · Agg DP3");
+    panel(g.arms["p/d/v"],"TO-BE · Full PDV");
+    if(g.arms["pd/pd/v"])
+      values.append(element("p","Strong same-budget control: Hybrid (PD)(PD)(V), final p95 "+
+        n(g.arms["pd/pd/v"].time_to_final.p95/1000)+" s.","muted"));
+  }
+  byId("note").textContent=data.policy_note;
+  redraw();
+}
+function draw(item, start, end) {
+  const {chart,arm}=item, dpr=window.devicePixelRatio||1, W=Math.max(200,chart.clientWidth);
+  const H=47+61*arm.gpus.length, left=55, right=13, px=t=>left+(t-start)*(W-left-right)/(end-start);
+  chart.width=Math.round(W*dpr); chart.height=Math.round(H*dpr); chart.style.height=H+"px";
+  const ctx=chart.getContext("2d"); ctx.scale(dpr,dpr); ctx.font="12px system-ui";
+  ctx.fillStyle="#f5f8fa"; ctx.fillRect(0,0,W,H);
+  for(let k=0; k<=5; k++) {
+    const tick=start+(end-start)*k/5, x=px(tick);
+    ctx.strokeStyle="#dbe5eb"; ctx.beginPath(); ctx.moveTo(x,20);ctx.lineTo(x,H-20);ctx.stroke();
+    ctx.fillStyle="#425765"; ctx.textAlign=k===0?"left":k===5?"right":"center";
+    ctx.fillText(n(tick,(end-start)<10?2:1)+" s",x,H-5);
+  }
+  const request=selection.value, req=arm.requests[request], deps=dependencySet(req);
+  const chosen=[];
+  item.hits=[];
+  arm.gpus.forEach((g,i)=>{
+    const y=20+i*61; ctx.fillStyle="#2d4254";ctx.textAlign="left";ctx.fillText("GPU "+g,5,y+21);
+    ctx.strokeStyle="#adbfca";ctx.beginPath();ctx.moveTo(left,y+52);ctx.lineTo(W-right,y+52);ctx.stroke();
+  });
+  function bar(event, highlighted) {
+    const [lo,hi,idx,g,role,id,round,branch,gate]=event;
+    const gi=arm.gpus.indexOf(g), y=27+gi*61+(idx%5)*8, x0=px(Math.max(start,lo)), x1=px(Math.min(end,hi));
+    if(gi<0) return;
+    ctx.globalAlpha=!req?0.77:highlighted?1:0.12; ctx.fillStyle=colors[role];ctx.fillRect(x0,y,Math.max(1,x1-x0),7);
+    if(gate) {ctx.strokeStyle="#23130c";ctx.lineWidth=1;ctx.strokeRect(x0+.5,y+.5,Math.max(1,x1-x0)-1,6);}
+    item.hits.push([x0,x1,y+3,String(idx),id,round,branch]);
+  }
+  for(const e of arm.spans) {
+    if(e[0]>end) break;
+    if(e[1]<start) continue;
+    if(req&&String(e[2])===request&&deps.has(e[5])) chosen.push(e); else bar(e,false);
+  }
+  for(const e of chosen) bar(e,true);
+  ctx.globalAlpha=1;
+  if(req) for(const [t, color] of [[req.at,"#15718a"],[req.done,"#832c71"]]) if(start<=t&&t<=end){
+    ctx.strokeStyle=color;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(px(t),3);ctx.lineTo(px(t),H-22);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+function redraw() {
+  if(charts.length===0) {byId("details").replaceChildren(); return;}
+  const duration=Math.max(.001,...charts.map(x=>x.arm.duration));
+  const span=Math.min(duration,Number(width.value)||duration);
+  scrub.max=Math.max(0,duration-span); scrub.disabled=span>=duration;
+  const at=Number(scrub.value), stop=at+span;
+  byId("position").textContent="Shared window: "+n(at)+"–"+n(stop)+" s · arrival = 0";
+  const detail=byId("details"); detail.replaceChildren();
+  for(const item of charts) {
+    draw(item,at,stop);
+    const req=item.arm.requests[selection.value];
+    if(!req) continue;
+    const box=element("article");box.append(element("h2",item.arm.title+" · "+req.id));
+    box.append(element("p",req.status+" · "+n(req.done-req.at)+" s · "+
+      (req.verified?"verification complete":"no complete verification")));
+    box.append(element("p","Arrival dispatch lag: "+n((req.sent-req.at)*1000)+" ms · Observed feedback wait: "+
+      n(req.feedback_wait_ms)+" ms", "muted"));
+    const path=dependencySet(req);
+    box.append(element("div",req.events.filter(x=>path.has(x.id)).map(x=>{
+      const refs=x.branches||x.selected, text=Array.isArray(refs)?refs.join(", "):refs;
+      return n(x.started,3)+" s  r"+x.round+"  "+x.id+" ← "+x.parents.join(", ")+(text?" · "+text:"");
+    }).join("\n"),"mono list"));
+    detail.append(box);
+  }
+}
+document.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{
+  mode=button.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x===button)));
+  options();
+}));
+opts.addEventListener("change",update);arch.addEventListener("change",update);
+deadline.addEventListener("change",update);
+selection.addEventListener("change",()=>{
+  const req=charts[0]?.arm.requests[selection.value];
+  if(req&&Number(width.value)) scrub.value=Math.max(0,req.at-.1);
+  redraw();
+});
+width.addEventListener("change",redraw);scrub.addEventListener("input",redraw);
+window.addEventListener("resize",redraw);options();
+</script>
+</html>
