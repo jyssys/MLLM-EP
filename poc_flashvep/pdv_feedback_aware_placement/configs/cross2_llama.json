@@ -1,0 +1,54 @@
+[
+  {
+    "name": "gen_v",
+    "layout": "pd,v",
+    "worker": [
+      "--verifier",
+      "llama",
+      "--context",
+      "4096",
+      "--v-kv",
+      "2",
+      "--v-seqs",
+      "16",
+      "--v-enforce-eager"
+    ],
+    "arms": [
+      {
+        "name": "math_beam",
+        "manifest": "math500_cal",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--verifier",
+          "llama",
+          "--semantic-steps",
+          "--context",
+          "4096",
+          "--count",
+          "32",
+          "--qps",
+          ".65"
+        ]
+      },
+      {
+        "name": "math_bon",
+        "manifest": "math500_cal",
+        "args": [
+          "--algorithm",
+          "bon",
+          "--verifier",
+          "llama",
+          "--context",
+          "4096",
+          "--width",
+          "4",
+          "--count",
+          "32",
+          "--qps",
+          "1.5"
+        ]
+      }
+    ]
+  }
+]

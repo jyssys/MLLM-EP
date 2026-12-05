@@ -1,0 +1,139 @@
+[
+  {
+    "name": "resident_v_all",
+    "layout": "pv,dv,v",
+    "worker": [
+      "--v-apc"
+    ],
+    "arms": [
+      {
+        "name": "pin_v5_q15_r1",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "1.5",
+          "--v-gpu",
+          "5"
+        ]
+      },
+      {
+        "name": "pin_v4_q15_r2",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "1.5",
+          "--v-gpu",
+          "4"
+        ]
+      },
+      {
+        "name": "pin_v3_q15_r3",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "1.5",
+          "--v-gpu",
+          "3"
+        ]
+      },
+      {
+        "name": "pin_v3_q15_r4",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "1.5",
+          "--v-gpu",
+          "3"
+        ]
+      },
+      {
+        "name": "pin_v4_q15_r5",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "1.5",
+          "--v-gpu",
+          "4"
+        ]
+      },
+      {
+        "name": "pin_v5_q15_r6",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "1.5",
+          "--v-gpu",
+          "5"
+        ]
+      },
+      {
+        "name": "append_off_q25",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "2.5",
+          "--v-gpu",
+          "5"
+        ]
+      },
+      {
+        "name": "append_on_q25",
+        "args": [
+          "--algorithm",
+          "beam",
+          "--qps",
+          "2.5",
+          "--v-gpu",
+          "5",
+          "--append-local"
+        ]
+      },
+      {
+        "name": "lazy_v_proxy_q25",
+        "args": ["--algorithm","beam","--qps","2.5","--v-gpu","5",
+                 "--lazy-v-token-budget","2048","--lazy-v-wait-ms","4"]
+      },
+      {
+        "name": "diagnose_client_loop_q25",
+        "args": ["--algorithm","beam","--qps","2.5","--v-gpu","5","--client-pulse-ms","5"]
+      },
+      {
+        "name": "pin_replay_v5_block",
+        "runner": "replay",
+        "args": ["--source","@runroot/m1_3g_pd_pd_v_1/beam_q065.json.gz","--edges","blocking",
+                 "--v-gpu","5","--qps","2.5","--count","24"]
+      },
+      {
+        "name": "pin_replay_v4_unblocked",
+        "runner": "replay",
+        "args": ["--source","@runroot/m1_3g_pd_pd_v_1/beam_q065.json.gz","--edges","unblocked",
+                 "--v-gpu","4","--qps","2.5","--count","24"]
+      },
+      {
+        "name": "pin_replay_v5_unblocked",
+        "runner": "replay",
+        "args": ["--source","@runroot/m1_3g_pd_pd_v_1/beam_q065.json.gz","--edges","unblocked",
+                 "--v-gpu","5","--qps","2.5","--count","24"]
+      },
+      {
+        "name": "pin_replay_v4_block",
+        "runner": "replay",
+        "args": ["--source","@runroot/m1_3g_pd_pd_v_1/beam_q065.json.gz","--edges","blocking",
+                 "--v-gpu","4","--qps","2.5","--count","24"]
+      },
+      {
+        "name": "processbench",
+        "runner": "judge",
+        "args": ["--source","/home/esjung/.cache/huggingface/hub/datasets--Qwen--ProcessBench/snapshots/3bdcd5371ed567559a78f559c01c13a6deee7604/math.json",
+                 "--verifier","prm","--count","32","--concurrent","8"]
+      }
+    ]
+  }
+]

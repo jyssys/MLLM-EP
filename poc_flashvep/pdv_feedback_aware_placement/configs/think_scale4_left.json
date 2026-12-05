@@ -1,0 +1,118 @@
+[
+  {
+    "name": "gen3_v",
+    "layout": "pd,pd,pd,v",
+    "worker": [
+      "--verifier",
+      "think",
+      "--v-apc",
+      "--v-context",
+      "8192"
+    ],
+    "arms": [
+      {
+        "name": "math_bon_low",
+        "manifest": "math500_held",
+        "args": [
+          "--verifier",
+          "think",
+          "--v-context",
+          "8192",
+          "--width",
+          "2",
+          "--algorithm",
+          "bon",
+          "--qps",
+          ".35",
+          "--count",
+          "32",
+          "--arrival-seed",
+          "902199",
+          "--max-tokens",
+          "1536",
+          "--v-max-tokens",
+          "4096"
+        ]
+      },
+      {
+        "name": "math_bon_high",
+        "manifest": "math500_held",
+        "args": [
+          "--verifier",
+          "think",
+          "--v-context",
+          "8192",
+          "--width",
+          "2",
+          "--algorithm",
+          "bon",
+          "--qps",
+          ".8",
+          "--count",
+          "32",
+          "--arrival-seed",
+          "902208",
+          "--max-tokens",
+          "1536",
+          "--v-max-tokens",
+          "4096"
+        ]
+      },
+      {
+        "name": "math_beam_feedback",
+        "manifest": "math500_held",
+        "args": [
+          "--verifier",
+          "think",
+          "--v-context",
+          "8192",
+          "--width",
+          "2",
+          "--algorithm",
+          "beam",
+          "--semantic-steps",
+          "--qps",
+          ".35",
+          "--count",
+          "20",
+          "--arrival-seed",
+          "902204",
+          "--step-tokens",
+          "256",
+          "--rounds",
+          "2",
+          "--think-forced-decision",
+          "--max-tokens",
+          "1024",
+          "--v-max-tokens",
+          "4096"
+        ]
+      },
+      {
+        "name": "gpqa_thinking",
+        "manifest": "gpqa_held",
+        "args": [
+          "--verifier",
+          "think",
+          "--v-context",
+          "8192",
+          "--width",
+          "2",
+          "--algorithm",
+          "bon",
+          "--thinking",
+          "--qps",
+          ".25",
+          "--count",
+          "16",
+          "--arrival-seed",
+          "902211",
+          "--max-tokens",
+          "4096",
+          "--v-max-tokens",
+          "3072"
+        ]
+      }
+    ]
+  }
+]
