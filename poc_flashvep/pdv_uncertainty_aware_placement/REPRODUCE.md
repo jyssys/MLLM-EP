@@ -82,3 +82,39 @@ Scope는 GPU 점유를 확인한다.
 Profile의 실제 중단과 같은 실행에서의 제출 연장은 Native다.
 결정을 내린 Profile은 비용에 포함한다.
 독립 Final과 Restricted Best를 확인하는 비용은 별도다.
+
+## 종료한 실행의 증거 묶음
+
+아래 명령은 이미 끝난 Scope만 읽는다.
+`--runs`와 `--heldout`은 필요한 경우 여러 번 지정한다.
+동일한 Final 시작을 독립 Family처럼 두 번 넣지 않는다.
+출력 폴더는 새 경로를 사용한다.
+
+```sh
+"$PDVU_CTL" -B -m "$PDVU_MODULE.analysis.receipt_index" \
+  --root "$PDVU_ROOT" --out "$PDVU_ROOT/review/example_receipts" \
+  --runs "$PDVU_ROOT/review/core2a_heldout/runs.json" \
+  --heldout "$PDVU_ROOT/review/core2a_heldout/heldout.json"
+
+"$PDVU_CTL" -B -m "$PDVU_MODULE.analysis.paper_figures" \
+  --out "$PDVU_ROOT/review/example_figures" \
+  --heldout "$PDVU_ROOT/review/core2a_heldout/heldout.json"
+```
+
+상위 Suite의 `COLLECTED`는 모든 Native Client의 성공을 보장하지 않는다.
+장부는 각 Client 종료 코드, 원본 SHA-256, 누락, 예약 전 취소를 따로 기록한다.
+그림은 실제 완료한 Family만 사용한다.
+관측한 Regret과 Profile 예약 비용을 같은 지원 집합에서 비교한다.
+미측정 또는 Diagnostic Arm으로 새로운 성능 결과를 만들지 않는다.
+
+GPU 예약 전 대기의 만료를 피하려면 `analysis.renew_waits`를 사용한다.
+이 명령은 실제 예약한 Scope를 갱신하지 않는다.
+기존 Plan, 분할, 예산과 GPU 집합을 변경하지 않는다.
+새 Study의 Scope ID를 사용해 Final 선택을 잠근다.
+이는 실행 조건을 바꾼 재시험이 아니다.
+
+`analysis.prime_suite`는 별도로 등록한 Sampler 시작 대조용이다.
+기존에 잠근 성능 결과에 소급 적용하지 않는다.
+Native HTTP에 추가 Warm 요청을 제출한 뒤 기존 Warm-up과 측정을 그대로 수행한다.
+정답이나 Final Trace를 Warm에 사용하지 않는다.
+요청한 분기 폭을 실제 Native Batch 폭으로 쓰지 않는다.

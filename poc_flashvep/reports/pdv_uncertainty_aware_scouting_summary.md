@@ -55,3 +55,21 @@ Source는 `review/m3_cold_scout_audit.json`에 있다.
 실행 Root에는 `m3_dev_pdvu_scout_p1`과 `m3_dev_pdvu_early_p1_after_motivation1` 원자료가 있다.
 독립 Cold Scope는 `m3_dev_pdvu_solosc32_p1`과 같은 ID의 Lease를 참조한다.
 최초 선택과 순위는 `design/core2b_scout.forecast.json`에 있다.
+## 유료 Scout 뒤의 Probe 배정 반례
+
+M3 Omni-MATH Beam 4 간격 1에서 D6의 첫 순위는 Agg DP2였다.
+전체 예산 1,860 GPU-s에서 Scout의 실제 683.568 GPU-s를 먼저 차감했다.
+그 뒤의 Native Profile 예약은 695.324 GPU-s였다.
+두 비용의 합은 1,378.892 GPU-s다.
+
+등록한 세 후보 정책은 첫 Agg를 실측하지 못했다.
+정해진 최소 관측을 다른 두 후보에 남기면 Agg의 첫 Probe를 시작할 예산이 부족했다.
+후보를 하나 건너뛴 다음에는 남길 최소 관측 수가 줄었다.
+PD/V의 N128 Profile을 수행해 128/128개가 60초 안에 끝났다.
+이 정책은 PD/V를 선택했다.
+D6이 첫 순위를 바꾼 것은 아니다.
+Scout 비용이 남은 Probe의 유효 순서를 바꾼 것이다.
+
+순위와 Scout 비용을 그대로 두고 동시에 고려할 후보를 두 개로 줄인 개발 대조를 등록했다.
+최초 독립 Final의 선택 또는 문제 집합에는 이 새 대조를 넣지 않았다.
+개발 자료는 `m3_profile_core2b_scout_joint_scout/choice.json` 및 별도 등록 대조 `m3_profile_core2b_scout_rankfirst`다.
