@@ -121,6 +121,57 @@ def cost_tradeoff(out, families):
     artifact(out,"12_profile_cost_vs_observed_regret",fig,output)
 
 
+def scale_checkpoints(out, families):
+    wanted=("core2a_q3p05","core3a_q4p1","core4a_q4p65","scale6a_q5p75","scale8a_q7p25")
+    panels=[families[k] for k in wanted if k in families]
+    if not panels:
+        return
+    roles=(("B0_Agg","Tuned aggregation"),("B1_FixedHybrid","Fixed hybrid"),
+           ("B2_FixedFull","Fixed full PDV"),("profile_tri","TriInfer-style"),
+           ("profile_queue","User-queue adaptive"))
+    labels=[]
+    rows=[]
+    fig,axes=plt.subplots(1,2,figsize=(10.8,3.95),sharex=True)
+    for j, cells in enumerate(panels):
+        baseline=cells[0]
+        gpus=len(baseline["gpus"])
+        labels.append(f'{gpus} GPUs\n{baseline["qps"]:.2f} req/s')
+        for i,(m,label) in enumerate(roles):
+            for k,c in enumerate(cells):
+                chosen=c["choices"].get(m)
+                r=c["metrics"].get(chosen)
+                if r is None:
+                    continue
+                if (c["pair"]!="m1" or c["algorithm"]!="beam" or c["width"]!=4 or
+                        c["interval"]!=1 or c["deadline"]!=30 or len(c["gpus"])!=gpus):
+                    raise ValueError("Use only the registered M1 Beam4 sizing frames.")
+                row=dict(family=c["family"],experiment=c["experiment"],policy=m,choice=chosen,
+                    gpus=gpus,qps=c["qps"],count=r["count"],on_time=r["on_time"],
+                    deadline_pass=r["on_time"]/r["count"],
+                    correct_answers_per_gpu_s=r["correct_goodput_common"]/gpus,
+                    runtime_qualified=r["qualified_warm"],eligible=r["eligible"],raw_sha256=r["sha256"])
+                rows.append(row)
+                x=j+(i-2)*.104+(k-(len(cells)-1)/2)*.026
+                for ax,key in zip(axes,("deadline_pass","correct_answers_per_gpu_s"),strict=True):
+                    v=row[key]*(100 if key=="deadline_pass" else 1)
+                    color=PALETTE[i]
+                    if not r["qualified_warm"]:
+                        ax.scatter(x,v,marker="x",color=color,s=32)
+                    else:
+                        ax.scatter(x,v,marker="o" if r["eligible"] else "s",edgecolor=color,
+                            facecolor=color if r["eligible"] else "none",s=31)
+    for ax in axes:
+        ax.set_xticks(range(len(labels)),labels,fontsize=8)
+    axes[0].axhline(90.,color="#666666",ls=":",lw=1)
+    axis(axes[0],"30 s verification completion","On-time verified / offered (%)")
+    axis(axes[1],"Correct verified output per allocated GPU","Correct answers / GPU-second")
+    for i,(_,label) in enumerate(roles):
+        axes[1].scatter([],[],label=label,color=PALETTE[i],s=30)
+    axes[1].legend(frameon=False,fontsize=8,loc="upper left",bbox_to_anchor=(1.,1.))
+    fig.suptitle("Registered sizing frames: different offered rates; × marks runtime diagnostics",fontsize=11)
+    artifact(out,"18_registered_gpu_budget_checkpoints",fig,rows)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out",type=Path,required=True)
@@ -130,9 +181,10 @@ def main():
     data=complete(a.heldout)
     layout_pairs(a.out,data)
     cost_tradeoff(a.out,data)
+    scale_checkpoints(a.out,data)
     save(a.out/"paper_figure_sources.json",dict(inputs={str(p):sha(p) for p in a.heldout},
          generator_sha256=sha(Path(__file__)),
-         outputs={p.name:sha(p) for p in a.out.iterdir() if p.name.startswith(("11_","12_"))}))
+         outputs={p.name:sha(p) for p in a.out.iterdir() if p.name.startswith(("11_","12_","18_"))}))
 
 
 if __name__=="__main__":
