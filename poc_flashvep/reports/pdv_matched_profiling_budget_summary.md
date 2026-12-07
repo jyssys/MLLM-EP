@@ -33,3 +33,27 @@ Drain 포함 등록 Goodput도 별도로 기록한다.
 
 `budget_receipts.py`는 GPU 예약 간격과 분리된 실제 비용을 검증한다.
 `compare_profiles.py`는 잠근 선택 결과와 같은 시작의 성능을 비교한다.
+
+## 먼저 완료한 Core의 Profile 결과
+
+다음 값은 선택에 사용한 별도 Profile이다.
+Final 성능은 아니다.
+비용은 정책 내부에서 측정한 예약 시간이다.
+Final 비교에서는 Scope 시작 및 종료 비용을 더한 Lease 값을 사용한다.
+
+| 조건 | Policy | 사용 GPU-s | 선택 |
+|---|---|---:|---|
+| M1 2GPU, QPS 3.05 | TriInfer-style 고정 Replay | 1,329.72 | PD/V |
+| M1 2GPU, QPS 3.05 | Successive Halving | 1,395.06 | PV/D |
+| M1 2GPU, QPS 3.05 | 일반 마감 관측 | 1,252.02 | PD/V |
+| M1 2GPU, QPS 3.05 | 전체 Queue + V 관측 | 1,346.40 | PD/V |
+| M3 2GPU, Omni-MATH, QPS 1.25 | TriInfer-style 고정 Replay | 1,463.20 | Agg DP2 |
+| M3 2GPU, Omni-MATH, QPS 1.25 | Successive Halving | 1,718.42 | PD/V |
+
+M1에서 V 관측은 일반 관측보다 94.37 GPU-s를 더 사용했지만 선택은 같았다.
+V 관측의 PV/D 대조는 N128에서 마감이 지난 37개를 모두 제때 끝냈다.
+일반 마감 규칙을 그 실행에 적용하면 거기서 멈춘다.
+전체 사용자 Queue 규칙도 V 관측 규칙과 같이 연장한다.
+N256으로 연장한 실제 실행에서 30초 완료율은 83.59%였다.
+이 사례는 관측 연장의 가치를 보여준다.
+V 신호 자체가 더 나은 배치를 선택했다는 증거는 아니다.

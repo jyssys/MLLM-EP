@@ -27,3 +27,33 @@ Native 실행 639개의 Trace SHA-256을 이전 집계와 대조했다. 기존 T
 출처: [작업 수요](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_search_aware_demand_model_summary.md), [장기 부하](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_sustained_load_capacity_summary.md), [공동 용량](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_joint_capacity_region_summary.md), [Verifier와 GPU 수 일반화](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_method_ablation_generalization_summary.md).
 
 수요 길이와 대기열 누적은 서로 다른 원인이다. 첫 원인은 서로 다른 문제에서 관측할 수 있다. 둘째 원인은 같은 Native 실행을 지속해야 관측할 수 있다.
+
+## 새 개발 대조: 단독 처리율과 지속 부하의 차이
+
+Qwen3-8B, 7B PRM, Beam 4, 간격 1에서 새 N1,024 개발 Trace를 실행했다.
+네 배치는 같은 4개 H100, 같은 문제·Seed와 4.65 req/s 도착선을 사용했다.
+아래는 도착 중간의 합계 154초에서 계측한 실제 완료율이다.
+D는 Client에 전달된 모든 후보 토큰을 포함한다.
+V는 완료한 후보 채점 수다.
+
+| 배치 | D 토큰/s | V 후보/s | 검증 완료 요청/s | 시간 창의 안정성 |
+|---|---:|---:|---:|---|
+| Agg DP4 | 7,839.35 | 252.61 | 4.617 | STABLE_OBSERVED |
+| 2PD/2V | 7,807.85 | 253.70 | 4.623 | STABLE_OBSERVED |
+| 3PD/1V | 6,270.62 | 200.44 | 3.058 | UNSTABLE_OBSERVED |
+| Full 1P/2D/1V | 6,276.58 | 199.97 | 3.065 | UNSTABLE_OBSERVED |
+
+3PD/1V 실행의 전체 작업량을 요청당 환산하면 제공 부하에서 약 252.96 V 후보/s에 해당한다.
+도착 중간에 관측한 실제 V 완료율은 200.44 후보/s다.
+두 수치의 차이와 미완료 V RPC의 증가는 V가 지속 부하의 병목이라는 근거다.
+이 처리율을 물리 GPU 실행 비율 또는 보장 최대 처리량으로 바꾸지 않는다.
+
+D4의 등록 Forecast는 네 배치를 모두 유한 Trace의 적격 후보로 예측했다.
+예측 Effective Capacity는 Agg 6.68, 2PD/2V 3.34, 3PD/1V·Full 2.34 req/s였다.
+이 수치만으로 `Capacity < 4.65`인 배치를 제외하면 실제 적격 최선인 2PD/2V도 제외한다.
+2PD/2V의 관측 D 토큰율 7,807.85 tokens/s는 단독 비용표의 두 Replica 합 6,501.59 tokens/s보다 컸다.
+D4는 요청당 D 토큰도 1,946.04로 예측했다. 실제 2PD/2V에서는 1,681.73이었다.
+길이와 유효 처리율을 둘 다 보정해야 하는 반례다.
+
+원본은 `review/dev_4g_sustained_p1/runs.json` 및 `design/core4a.forecast.json`이다.
+이 사례는 새로운 Optimizer의 독립 Final Hold-out 결과가 아니다.

@@ -52,6 +52,11 @@ def selection(root, study):
                 scout_gpu_s=source_plan["scout_cost_gpu_s"],total_gpu_s=cold_cost,
                 budget_gpu_s=source_plan["budget_gpu_s"],within_budget=cold_cost<=source_plan["budget_gpu_s"],
                 measured_attempts=len(val["attempts"]) if val else 0,
+                ranked_candidates=list(source_plan["candidates"]),
+                shortlist=list(source_plan["candidates"])[:1 if source_plan["method"]=="long"
+                             else source_plan.get("candidate_limit",3)],
+                measured_candidates=[a["key"] for a in val["attempts"] if a["result"]["status"]=="COLLECTED"] if val else [],
+                profile_feasible_candidates=[q["key"] for q in val["ranking"] if q["feasible"]] if val else [],
                 best_profile_goodput=val["ranking"][0]["goodput"] if val and val["ranking"] else None,
                 observed=val is not None)
         paths[str(lease)]=sha(lease)

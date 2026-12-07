@@ -139,10 +139,34 @@ def judge(reports):
     return dict(scope="LOCKED_NATIVE_PAIRED_SELECTION_AND_RESERVATION_COST",
                 objective=OBJECTIVE, aggregate=aggregate,
                 paired_comparisons=[c for c in comparisons if c["included_profiles"]],
+                shortlist_audit=shortlists(complete),
                 caveat="A common ceiling is not equal spending. Compare actual reservation GPU-seconds. "
                 "One cold profiling choice is reused across paired starts and charged once per family. "
                 "Calibration-only baselines show zero incremental replay, not zero development cost. "
                 "Near-ceiling p95 differences and correlated repeated starts do not prove tail reliability.")
+
+
+def shortlists(families):
+    results=defaultdict(list)
+    for c in (r for starts in families.values() for r in starts):
+        best=c["results"][OBJECTIVE]["restricted_best"]
+        eligible={k for k,r in c["metrics"].items() if r["eligible"]}
+        for mode,p in c["profiling"].items():
+            ranking=p.get("ranked_candidates",[])
+            if not ranking:
+                continue
+            profiled=set(p.get("profile_feasible_candidates",[]))
+            tested=set(p.get("measured_candidates",[]))
+            results[mode].append(dict(experiment=c["experiment"],best=best,n_eligible=len(eligible),
+                top_1=best in ranking[:1] if best else None,
+                top_3=best in ranking[:3] if best else None,
+                top_5=best in ranking[:5] if best else None,
+                best_tested=best in tested if best else None,
+                eligible_not_tested=sorted(eligible-tested),
+                eligible_outside_shortlist=sorted(eligible-set(p["shortlist"])),
+                early_feasible_but_final_fails=sorted(profiled-eligible)))
+    return dict(modes=results,limit="Omission from a shortlist or completed probes is not a structural memory prune. "
+                "Feasibility and recall are restricted to fully measured, registered candidate sets.")
 
 
 def main():

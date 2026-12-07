@@ -261,6 +261,7 @@ def sustained_development(root, destination):
     rows=[]
     fig,axes=plt.subplots(1,2,figsize=(10.1,3.8))
     sources={}
+    labels={"agg4":"Agg DP4","full":"Full 1P/2D/1V","h2v2":"2PD/2V","h3v1":"3PD/1V"}
     for i,p in enumerate(sorted((root/name).glob("*/measured.json.gz"))):
         digest=sha(p)
         sources[str(p)]=digest
@@ -276,7 +277,9 @@ def sustained_development(root, destination):
         rows.extend(out)
         for ax,k,scale in zip(axes,("deadline_pass","v_rpc_outstanding"),(100,1),strict=True):
             ax.plot([x["submitted"] for x in out],[x[k]*scale for x in out],
-                    label=p.parent.name, color=PALETTE[i], marker="o")
+                    label=labels.get(p.parent.name,p.parent.name), color=PALETTE[i], marker="o")
+    for ax in axes:
+        ax.set_xticks(sorted({r["submitted"] for r in rows}))
     axes[0].axhline(90,color="#515760",lw=1,ls="--")
     axis(axes[0],"Matured request deadline rate","Finished within 30 s (%)","Requests already submitted")
     axis(axes[1],"Verification work awaiting completion","Outstanding V RPCs (host)","Requests already submitted")

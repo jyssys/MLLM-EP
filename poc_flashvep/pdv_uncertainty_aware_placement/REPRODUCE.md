@@ -1,0 +1,84 @@
+# Method II 재현 절차
+
+## 환경과 입력
+
+실험 코드의 Parent는 `15bfdae3107d0dd90833f524647cf8cf77402bf7`이다.
+기존 Native vLLM Worker와 Search 계약을 사용한다.
+이번 변경은 GPU Model Forward를 새로 구현하지 않는다.
+새 코드는 Coordinator의 시점 관측, Profile 예산 및 배치 평가에 있다.
+정확한 모델 경로 및 버전은 원자료의 `snapshot_map.json`과 `environment.json`에 있다.
+
+서버의 Method 원자료 루트는 `/home/esjung/external/pdv-uncertainty-aware-20261207`이다.
+가정한 경로가 다르면 네 변수에 실제 위치를 지정한다.
+원래 사용자 Git Checkout이나 원자료를 수정하지 않는다.
+실제로 실행할 때는 승인된 물리 GPU 집합을 다시 확인한다.
+
+```sh
+PDVU_ROOT=/home/esjung/external/pdv-uncertainty-aware-20261207
+PDVU_PREVIOUS=/home/esjung/external/pdv-capacity-aware-20261206
+PDVU_SHARED=/home/esjung/MLLM-EP-github
+PDVU_NATIVE=/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python
+PDVU_CTL=/home/esjung/.venvs/looped-pd-abc/bin/python
+PDVU_MODULE=poc_flashvep.pdv_uncertainty_aware_placement
+```
+
+분할 Receipt의 Manifests, SHA-256 및 Model Revision을 유지한다.
+`split_audit`는 원래 Method와 Motivation의 정규화된 문제 텍스트를 비교한다.
+`post_motivation_split_audit.json`의 해시는 Final Seal에 기록된다.
+공개 문제의 훈련 데이터 중복을 검사하는 도구는 아니다.
+
+## 새 Profile 비교
+
+아래 명령은 같은 QPS, 후보 및 물리 GPU 집합을 등록한다.
+같은 상한 아래 서로 다른 Policy를 준비한다.
+이 명령 자체는 GPU를 사용하지 않는다.
+`--tag`와 출력 이름은 매번 새 값을 사용한다.
+
+```sh
+"$PDVU_CTL" -B -m "$PDVU_MODULE.study" \
+  --root "$PDVU_ROOT" \
+  --bundle "$PDVU_PREVIOUS/review/auto_broad_solver/deployment_bundle.json" \
+  --joint "$PDVU_ROOT/design/calibration_joint_p1.json" \
+  --design m1_2g --tag example_core2 \
+  --policy tri --policy emp --policy halving --policy queue --policy phase
+```
+
+`launch --portfolio`로 등록한 각 Policy를 실행한다.
+Scope는 GPU 점유를 확인한다.
+확인한 승인 Burner만 정지한다.
+예약 종료 뒤 해제한 GPU의 Burner를 복구한다.
+원래 실험에서는 서로 겹치는 Scope를 `--after`로 분리했다.
+
+```sh
+"$PDVU_CTL" -B -m "$PDVU_MODULE.launch" \
+  --root "$PDVU_ROOT" --base "$PDVU_SHARED" --native-python "$PDVU_NATIVE" \
+  --portfolio "$PDVU_ROOT/design/m1_profile_example_core2_phase.json" \
+  --name m1_profile_example_core2_phase --pair m1 --gpus 6,7 --affinity 144-191 \
+  --preflight
+```
+
+`--preflight`는 점검만 한다. 이를 제거하면 승인 Scope를 요청한다.
+이 예제는 전체 비교 중 한 Policy의 Command다.
+나머지 등록 Policy에도 같은 승인 GPU 집합과 분리한 Scope ID를 사용한다.
+
+## Native Final과 분석
+
+모든 Profile Lease를 보존한다.
+`confirm_study`는 실제 선택과 비용을 먼저 읽는다.
+따로 등록한 대조는 `--supplement`로 합친다.
+후보, Source, Seed와 문제 분할을 잠근다.
+`launch --suite --final-lock`은 일치하는 명령만 실행한다.
+기동 후에도 GPU 사용은 Lease Scope를 따른다.
+이미 본 Final 데이터를 새 방법의 독립 Hold-out으로 다시 쓰지 않는다.
+
+기존 `poc_flashvep.pdv_capacity_aware_placement.measure`로 Native Index를 만든다.
+`evaluate --locked`는 Scope, 문제와 도착선 및 선택을 대조한다.
+`compare_profiles`는 실제 Profile GPU-seconds로 비교한다.
+`forecast_eval`은 고정한 배치의 요청당 실제 작업량과 등록 예측을 비교한다.
+`budget_receipts`는 실험 예약과 승인 Burner 시간을 구분한다.
+`evidence_figures`는 등록 Study 및 잠근 Native 결과만 합친다.
+
+과거 원자료의 일부를 잘라 만든 관측은 Offline이다.
+Profile의 실제 중단과 같은 실행에서의 제출 연장은 Native다.
+결정을 내린 Profile은 비용에 포함한다.
+독립 Final과 Restricted Best를 확인하는 비용은 별도다.
