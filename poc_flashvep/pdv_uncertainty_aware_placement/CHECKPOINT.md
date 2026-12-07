@@ -124,3 +124,25 @@ PD/V는 64/64 검증을 완료했다.
 예정 Final Family는 Core2a, Core2b, M3 간격 4, Core3a, Core4a, 3GPU Mixed, 6GPU 및 8GPU다.
 Core2a·Core2b·Core4a의 새로운 Incumbent 비교를 해당 Family의 Supplement로 포함한다.
 각 Family의 비교 Profile이 끝나면 독립 문제, 코드와 선택을 잠근 뒤 Native 실행을 시작한다.
+
+## 2026-12-07 22:56 KST
+
+M1 Core2a와 M3 간격 4의 Final 선택 및 실행 설정을 잠갔다.
+M1의 N512 세 시작은 GPU 6–7에 별도 Scope로 등록했다.
+M3 간격 4의 N512 Scope는 GPU 0–1에서 시작했다.
+잠금 뒤에 들어온 Scope의 결과는 아직 판정하지 않았다.
+
+M1 Incumbent 일반 및 V 위험 관측은 모두 PD/V 한 배치를 N128까지 검증했다.
+실제 예약 비용은 각각 372.724 및 366.639 GPU-s였다.
+같은 선택의 Fixed Long은 661.853 GPU-s를 사용했다.
+고정 Hybrid도 PD/V를 골랐다.
+별도 V 위험 신호의 이득은 아직 입증하지 못했다.
+
+M4의 새 0.47 대조에서 두 배치의 Native 서버가 시작됐다.
+Measured Client는 24개보다 작은 Open-loop Warm-up을 거부했다.
+이 시작은 성능 측정이 아니다.
+실패 예약을 포함했다.
+같은 GPU 0–1, 같은 64개 측정 문제 및 도착선을 유지한다.
+Warm-up만 32개로 고친 대조를 M3 간격 4 뒤에 등록했다.
+6/8GPU 각 세 정책은 등록한 Plan의 Preflight를 통과했다.
+이 검사는 실제 Weight 적재나 Native 결과가 아니다.
