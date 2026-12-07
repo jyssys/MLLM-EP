@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDV · Verification workload traces</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1522;--layer:#132131;--stroke:#2a4055;--text:#e8f3fc;--muted:#9cafc0;--v:#f6a65b;--d:#64c4ee;--p:#84d7b5;--pd:#97aaf2}*{box-sizing:border-box}
+body{font:15px/1.55 system-ui,sans-serif;margin:0;background:var(--bg);color:var(--text)}
+main{max-width:1450px;margin:auto;padding:32px clamp(14px,3vw,50px)}
+h1{font-size:clamp(26px,4vw,44px);margin:4px 0 5px;letter-spacing:-.03em}h2{font-size:17px;margin:0 0 4px}
+p{margin:6px 0 13px}.muted,small{color:var(--muted)}.badge{color:var(--p);font-size:13px;font-weight:650;letter-spacing:.04em}
+.card{margin:12px 0;background:var(--layer);border:1px solid var(--stroke);border-radius:12px;padding:14px 18px}
+.controls,.stats{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:end}.controls label{display:flex;flex-direction:column;color:var(--muted);max-width:100%;font-size:13px}
+select,input,button{max-width:100%;color:var(--text);background:#0f1b2a;border:1px solid var(--stroke);border-radius:6px;padding:6px 9px;font:inherit}
+select{min-width:150px}button{cursor:pointer}.stable{min-width:110px}.stats{align-items:start}.number{font-size:23px;font-weight:600}
+.key{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 0;color:var(--muted);font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.track{display:block;width:100%;min-height:185px}.axis{display:block;width:100%;height:115px}
+.stretch{display:flex;gap:10px;align-items:center}.stretch input{flex:1}.runtime{overflow-wrap:anywhere}
+code{font-size:12px;color:var(--p)}.nowrap{white-space:nowrap}
+#tip{position:fixed;display:none;border:1px solid var(--stroke);background:#091320;color:#eff5ff;border-radius:8px;padding:7px 11px;font-size:13px;pointer-events:none;z-index:3;max-width:min(90vw,470px)}
+details{margin:14px 0}summary{cursor:pointer}
+[hidden]{display:none!important}
+</style>
+<main>
+  <div class="badge">NATIVE vLLM · TRACE EVIDENCE</div>
+  <h1>PDV verification workload explorer</h1>
+  <p class="muted">Inspect actual request dependencies, same-budget deployments and verification backlog. Host RPC spans include queueing and transport. They are not GPU kernels.</p>
+  <section class="card controls" aria-label="Trace selection">
+    <label>Verifier<select id="model"></select></label>
+    <label>Trace length<select id="length"><option value="all">All observed traces</option><option value="short">Short (&lt;512 requests)</option><option value="long">Long (≥512 requests)</option></select></label>
+    <label>Placement / run<select id="run"></select></label>
+    <label>Request<select id="request"></select></label>
+  </section>
+  <div id="stats" class="card stats" aria-label="Trace metrics"></div>
+  <section class="card">
+    <h2>Host RPC timeline by assigned GPU</h2>
+    <small id="worker"></small>
+    <div class="key"><span><i class="dot" style="background:var(--p)"></i>P</span><span><i class="dot" style="background:var(--d)"></i>D</span><span><i class="dot" style="background:var(--pd)"></i>Combined PD</span><span><i class="dot" style="background:var(--v)"></i>V</span><span>White border: selected request's exposed chain</span><span>Dotted path: traced dependency</span></div>
+    <canvas id="timeline" class="track"></canvas>
+    <div class="stretch">
+      <button id="focus">Zoom to request</button><button id="reset">Show all</button>
+      <label class="nowrap">Window (s) <input id="window" type="number" min="1" max="900" step="1" value="25" size="4"></label>
+      <label for="scrubber" class="nowrap">Time scrubber</label><input id="scrubber" type="range" min="0" max="1" step=".01" value="0">
+    </div>
+  </section>
+  <section class="card">
+    <h2>Outstanding user requests and verification groups</h2>
+    <small>Derived from arrival, submit and completion timestamps. This includes in-service work. A coalesced RPC can serve several groups. This is not a Native GPU queue gauge.</small>
+    <canvas id="queue" class="axis"></canvas>
+  </section>
+  <section class="card">
+    <h2>Physical GPU measurement</h2>
+    <p id="device"></p>
+    <small>CUPTI kernel-active time is integrated separately on each GPU. It does not measure utilization of individual SMs or HBM bandwidth. The RPC timeline never substitutes for the device timeline.</small>
+    <canvas id="physical" class="axis"></canvas>
+  </section>
+  <details class="card">
+    <summary>Trace provenance and selected request</summary>
+    <p id="details" class="runtime"></p>
+  </details>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+"use strict";
+const runs=/*__PDVI_ACTUAL_DATA__*/;
+const el=id=>document.getElementById(id);
+const colors={P:"#84d7b5",D:"#64c4ee",PD:"#97aaf2",V:"#f6a65b","V critique":"#f6a65b","V verdict":"#f1ca79"};
+const modelNames={prm:"Qwen2.5-Math-PRM-7B",
+  fcf2c6f6ca28ac2b901206609d8714845290f72e:"ThinkPRM-1.5B",
+  b61c5be0cfaa4b2851590c0e99a514e1f8379312:"ThinkPRM-7B",
+  "1d1b415037cccf826fab6cc1b02c1dac199c0c0f":"ThinkPRM-14B"};
+const traces=new Map(runs.map((r,i)=>[String(i),r]));
+const label=r=>modelNames[r.model]||modelNames[r.verifier]||r.verifier;
+const layout=r=>Object.values(r.pc).map(x=>"("+x.replace("+","")+")").join("");
+function options(target,items) {
+  target.replaceChildren();
+  for(const [value,text] of items){ const o=document.createElement("option");o.value=value;o.textContent=text;target.append(o); }
+}
+options(el("model"),[["all","All verifiers"],...[...new Set(runs.map(label))].map(v=>[v,v])]);
+const num=(x,n=2)=>x==null?"NOT_MEASURED":Number(x).toFixed(n);
+let run=null, maxTime=1, hit=[], graphRequest=null;
+function loadList(){
+  const selected=el("run").value;
+  const list=[...traces].filter(([,r])=>(el("model").value==="all"||el("model").value===label(r))&&
+    (el("length").value==="all"||(el("length").value==="long"?r.count>=512:r.count<512)));
+  options(el("run"),list.map(([i,r])=>[i,layout(r)+" · "+r.name+" · "+r.qps+" req/s · N"+r.count]));
+  if(list.some(([i])=>i===selected))el("run").value=selected;
+  loadRun();
+}
+function loadRun(){
+  run=traces.get(el("run").value)||null;
+  options(el("request"),[["all","All requests"],...(run?run.requests.map((r,i)=>[String(i),r.id]):[])]);
+  maxTime=run?Math.max(1,...run.requests.map(r=>r.end)):1;
+  el("scrubber").value=0;el("window").value=Math.min(25,Math.ceil(maxTime));
+  draw();
+}
+function stat(view,label,value){
+  const div=document.createElement("div");div.className="stable";
+  const a=document.createElement("small");a.textContent=label;
+  const b=document.createElement("div");b.className="number";b.textContent=value;div.append(a,b);view.append(div);
+}
+function canvas(id,display){
+  const t=el(id),w=t.getBoundingClientRect().width,h=display,d=devicePixelRatio||1;
+  t.style.height=h+"px";t.width=Math.round(w*d);t.height=Math.round(h*d);
+  const c=t.getContext("2d");c.setTransform(d,0,0,d,0,0);
+  c.font="12px system-ui";c.textBaseline="middle";c.lineWidth=1;
+  return [c,w,h];
+}
+function draw(){
+  hit=[];const stats=el("stats");stats.replaceChildren();
+  if(!run){
+    stats.textContent="No measured trace matches this selection.";
+    canvas("timeline",185);canvas("queue",115);el("physical").hidden=true;
+    el("device").textContent="NOT_MEASURED";return;
+  }
+  const window=Math.min(maxTime,Math.max(1,Number(el("window").value)||1));
+  el("scrubber").max=Math.max(0,maxTime-window);
+  const left=Number(el("scrubber").value), right=left+window;
+  const req=el("request").value,active=run.requests[Number(req)];
+  const gpus=Object.keys(run.pc).map(Number);
+  const [c,w,h]=canvas("timeline",Math.max(170,55+gpus.length*47));
+  const base=92,usable=Math.max(1,w-base-12),xx=t=>base+(t-left)*usable/window;
+  const yy=g=>37+gpus.indexOf(Number(g))*47;
+  function grid(ctx,height){
+    ctx.strokeStyle="#2a4055";ctx.fillStyle="#9cafc0";ctx.lineWidth=1;
+    for(let i=0;i<=5;i++){ const t=left+window*i/5,x=xx(t);ctx.beginPath();ctx.moveTo(x,18);ctx.lineTo(x,height-21);ctx.stroke();ctx.textAlign="center";ctx.fillText(t.toFixed(window>=20?0:1)+"s",x,height-9); }
+    ctx.textAlign="left";
+  }
+  grid(c,h);
+  for(const g of gpus){const y=yy(g);c.fillStyle="#9cafc0";c.fillText("GPU "+g+" · "+run.pc[g],1,y+8);c.strokeStyle="#2a4055";c.strokeRect(base,y-3,usable,31);}
+  c.save();c.beginPath();c.rect(base,14,usable,h-39);c.clip();
+  const centers=new Map();
+  for(const [i,r] of run.requests.entries()) {
+    if(r.arrive>right||r.end<left)continue;
+    const selected=req===String(i);
+    for(const v of r.events){
+      if(v[0]>right||v[1]<left)continue;
+      const [a,b,g,role,id,round,branches,critical]=v,x=xx(a),wide=Math.max(1.5,xx(b)-x);
+      const y=yy(g)+(selected?6:(i%4)*6),s=selected?14:5;
+      c.globalAlpha=selected?1:(req==="all"?.52:.11);c.fillStyle=colors[role];c.fillRect(x,y,wide,s);
+      if(selected&&critical){c.strokeStyle="#eef7ff";c.strokeRect(x,y,wide,s);}
+      if(selected&&!centers.has(id))centers.set(id,{x,x2:x+wide,y:y+s/2});
+      hit.push({x,y,w:wide,h:s,id:r.id,round,role,branches,a,b,i});
+    }
+  }
+  c.globalAlpha=.83;c.strokeStyle="#eff3fa";c.setLineDash([2,4]);
+  for(const edge of active?.edges||[]){
+    const at=centers.get(edge[0]);if(!at)continue;
+    for(const parent of edge[1]){
+      const prev=centers.get(parent);if(!prev)continue;
+      c.beginPath();c.moveTo(prev.x2,prev.y);c.lineTo(at.x,at.y);c.stroke();
+    }
+  }
+  c.restore();c.setLineDash([]);c.globalAlpha=1;
+  const [q,,qh]=canvas("queue",115);grid(q,qh);q.save();q.beginPath();q.rect(base,14,usable,qh-34);q.clip();
+  const maxQ=Math.max(1,...run.q_user.map(v=>v[1]),...run.q_v.map(v=>v[1]));
+  const qq=n=>qh-24-(qh-42)*n/maxQ;
+  for(const [points,color] of [[run.q_user,"#64c4ee"],[run.q_v,"#f6a65b"]]){
+    q.strokeStyle=color;q.beginPath();q.moveTo(xx(0),qq(0));let last=0;
+    for(const [s,n] of points){q.lineTo(xx(s),qq(last));q.lineTo(xx(s),qq(n));last=n;}q.stroke();
+  }
+  q.restore();q.fillStyle="#64c4ee";q.fillText("User",1,34);q.fillStyle="#f6a65b";q.fillText("V groups",1,53);
+  q.fillStyle="#9cafc0";q.fillText("Peak scale: "+maxQ,1,73);
+  stat(stats,"Status",run.qualified?"Measured":"Diagnostic");
+  stat(stats,"Offered load",run.qps+" req/s");
+  stat(stats,"Requests",run.count);
+  stat(stats,"Final p95",num(run.p95/1000)+" s");
+  stat(stats,"Valid verification",run.valid+"/"+run.count);
+  stat(stats,"30 s correct verified/s",num(run.d30.correct_completion_goodput,3));
+  stat(stats,"Internal Decode SLO",run.decode+"/"+run.count);
+  el("worker").textContent=layout(run)+" · "+label(run)+" · "+run.policy+" · "+run.workload;
+  el("device").textContent=run.physical
+    ?"QUALIFIED DEVICE SAMPLE · V share "+num(run.physical.share*100,1)+"% · "+
+      Object.entries(run.physical.gpu_seconds).map(([g,x])=>"GPU "+g+": "+num(x)+" kernel-active s").join(" · ")
+    :"NOT_MEASURED for this trace.";
+  const dev=run.physical?.timeline;
+  el("physical").hidden=!dev;
+  if(dev){
+    const [dc,,dh]=canvas("physical",Math.max(115,38*gpus.length+24));grid(dc,dh);
+    dc.fillStyle="#9cafc0";
+    for(const [i,g] of gpus.entries()){
+      const lane=dev.per_gpu[g];if(!lane)continue;
+      const y=38+i*34;dc.fillText("GPU "+g+" · CUPTI",1,y-5);
+      dc.save();dc.beginPath();dc.rect(base,14,usable,dh-34);dc.clip();
+      dc.fillStyle="#84d7b5";
+      for(const [j,occupancy] of lane.fractions.entries()){
+        const lo=xx(dev.bin_edges_s[j]),hi=xx(dev.bin_edges_s[j+1]);
+        if(hi>=base&&lo<base+usable)dc.fillRect(lo,y-occupancy*21,Math.max(.7,hi-lo),occupancy*21);
+      }
+      dc.restore();
+    }
+  }
+  el("details").textContent=run.name+" · SHA-256 "+run.source_sha256+(active?
+    " · "+active.id+" · "+active.status+" · "+num(active.end-active.arrive)+" s · Host feedback "+
+    num(active.feedback_ms,0)+" ms · "+(active.verified?"Verified":"Not verified"):"");
+}
+el("focus").onclick=()=>{const r=run?.requests[Number(el("request").value)];if(r){el("window").value=Math.ceil(r.end-r.arrive)+2;el("scrubber").max=maxTime;el("scrubber").value=Math.max(0,r.arrive-1);draw();}};
+el("reset").onclick=()=>{el("window").value=Math.ceil(maxTime);el("scrubber").value=0;draw();};
+for(const id of ["model","length"])el(id).onchange=loadList;
+el("run").onchange=loadRun;el("request").onchange=draw;el("window").oninput=draw;el("scrubber").oninput=draw;
+el("timeline").onmousemove=e=>{
+  const t=el("tip"),rev=hit.findLast(x=>e.offsetX>=x.x&&e.offsetX<=x.x+x.w&&e.offsetY>=x.y&&e.offsetY<=x.y+x.h);
+  graphRequest=rev?.i??null;if(!rev){t.style.display="none";return;}
+  t.textContent=rev.id+" / "+rev.role+" / round "+(rev.round??"–")+" / "+num(rev.b-rev.a,3)+" s / "+rev.branches.join(", ");
+  t.style.display="block";t.style.left=Math.max(0,Math.min(innerWidth-t.offsetWidth-4,e.clientX+12))+"px";t.style.top=Math.max(0,e.clientY-42)+"px";
+};
+el("timeline").onmouseleave=()=>{el("tip").style.display="none";graphRequest=null;};
+el("timeline").onclick=()=>{if(graphRequest!==null){el("request").value=String(graphRequest);draw();}};
+window.addEventListener("resize",draw);
+loadList();
+</script>
+</html>
