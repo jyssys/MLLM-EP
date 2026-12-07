@@ -2,6 +2,7 @@
 
 import argparse
 import fcntl
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -43,6 +44,33 @@ class Campaign:
         self.python=args.native_python
         self.frames=read(Path(__file__).resolve().parents[1]/"final_frames.json")
         self.hidden=read(self.design/"hidden_matched_native_reg_v1.json")
+        self.studies={tag:tuple(self.design/(k+".study.json") for k in keys)
+                      for tag,keys in ORIGINAL.items()}
+        for value in args.renewed_study:
+            tag,path=value.split("=",1)
+            src=Path(path).resolve()
+            if tag not in args.only or src.parent!=self.design.resolve():
+                raise ValueError("Use a renewed study in an explicitly selected original family.")
+            revised=read(src)
+            old=revised.pop("renewed_from")
+            original=Path(old["path"]).resolve()
+            if (original not in [p.resolve() for p in self.studies[tag]] or
+                    sha256(original.read_bytes()).hexdigest()!=old["sha256"]):
+                raise ValueError("The renewed guard must preserve the registered study.")
+            basic=read(original)
+            basic.pop("renewed_from",None)
+            profiles,registered=revised.pop("profiles"),basic.pop("profiles")
+            if revised!=basic or profiles.keys()!=registered.keys():
+                raise ValueError("The renewal changed a frozen setting.")
+            for key,item in profiles.items():
+                before=registered[key]
+                if item==before:
+                    continue
+                eq=lambda d:{k:v for k,v in d.items() if k not in ("job","source_job")}
+                if (item.get("source_job")!=before["job"] or
+                        not item["job"].startswith(before["job"]+"_") or eq(item)!=eq(before)):
+                    raise ValueError("Only the recorded job name may change.")
+            self.studies[tag]=tuple(src if p.resolve()==original else p for p in self.studies[tag])
         self.legacy={}
         for s in args.legacy:
             tag,pid=s.split("=")
@@ -98,7 +126,7 @@ class Campaign:
         wait=min(12600,int(self.cutoff-time()-MARGIN[tag]))
         if wait <= 0:
             return "DO_NOT_START_NEAR_CUTOFF"
-        specs=[self.design/(k+".study.json") for k in ORIGINAL[tag]]
+        specs=self.studies[tag]
         profiles=[item["job"] for p in specs for item in read(p)["profiles"].values()]
         if not self.ready(profiles):
             return None
@@ -166,11 +194,17 @@ def main():
     for k in ("root","base","native-python"):
         parser.add_argument("--"+k,type=Path,required=True)
     parser.add_argument("--legacy",action="append",default=[])
+    parser.add_argument("--only",action="append",choices=sorted(ORIGINAL),default=[],
+                        help="Collect selected original families after an audited wait renewal.")
+    parser.add_argument("--renewed-study",action="append",default=[],
+                        help="Family=path from the wait-only renewal receipt.")
     a=parser.parse_args()
     c=Campaign(a)
-    waiting={k:(lambda tag=k:c.frame(tag)) for k in ORIGINAL}
-    waiting.update(hidden_axes=c.axis,hidden_matched_q3p05=c.hidden_final)
-    with (a.root/"durable_release.lock").open("a") as scope:
+    waiting={k:(lambda tag=k:c.frame(tag)) for k in (a.only or ORIGINAL)}
+    if not a.only:
+        waiting.update(hidden_axes=c.axis,hidden_matched_q3p05=c.hidden_final)
+    suffix="."+".".join(sorted(set(a.only))) if a.only else ""
+    with (a.root/("durable_release"+suffix+".lock")).open("a") as scope:
         fcntl.flock(scope,fcntl.LOCK_EX|fcntl.LOCK_NB)
         while waiting and time()<c.cutoff and not (a.root/"restore_ready.json").is_file():
             for name,operation in list(waiting.items()):

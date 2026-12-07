@@ -112,6 +112,9 @@ GPU 예약 전 대기의 만료를 피하려면 `analysis.renew_waits`를 사용
 기존 Plan, 분할, 예산과 GPU 집합을 변경하지 않는다.
 새 Study의 Scope ID를 사용해 Final 선택을 잠근다.
 이는 실행 조건을 바꾼 재시험이 아니다.
+실행 전 Python의 `os.pidfd_open` 지원을 확인한다.
+대기 갱신 Receipt의 새 Study는 `analysis.durable_release --only --renewed-study`로 연결할 수 있다.
+이 수집기는 기존 Study의 SHA-256과 고정 설정을 대조한다.
 
 `analysis.prime_suite`는 별도로 등록한 Sampler 시작 대조용이다.
 기존에 잠근 성능 결과에 소급 적용하지 않는다.
