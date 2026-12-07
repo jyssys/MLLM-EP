@@ -23,6 +23,12 @@ Qwen3-8B + Qwen2.5-Math-PRM-7B의 2GPU `(PD)(V)`를 Native Online에서 측정�
 
 원본은 외부 실행 루트의 `pdvi_m1_device_s1/result.json` 및 `capture/`에 있다. 동일 기록을 재분석한 `review/device_series_m1_s1.json`에는 GPU별 시간 창과 동시 실행 구간이 있다. 장치 비중은 검증 완료시간의 비중 또는 SM 사용률과 다르다.
 
+같은 요청을 3GPU Full PDV에서도 실행했다. 세 실행 모두 128/128건의 검증을 완료했다. 측정 시간 차이는 5% 이하였다. 그러나 D의 CUPTI 버퍼에서 487,632개 레코드가 누락됐다. Clean/Profile/Clean에서 정답은 80/128, 87/128, 85/128건이었다. 사전 보존 한계인 3%p를 넘었다. 따라서 `DIAGNOSTIC_DEVICE_KERNEL_INTERVALS`로 분류한다. P와 V 레코드만으로 새로운 물리 V 비중을 계산하지 않는다. 원본은 `pdvi_m1_full_device_s1/result.json`에 있다. 같은 부하 안의 사전 고정 25초 구간만 수집하는 별도 대조로 수집 한계를 검사한다.
+
+3GPU Clean-first의 Native NIXL 카운터는 D 수신 109,112,721,408 bytes와 5,747회 전송을 기록했다. 전송당 평균 Wall은 6.855 ms였다. 실패한 전송은 0회였다. 같은 추적의 요청당 평균 노출 P, D, V는 0.712 s, 6.871 s, 1.049 s였다. NIXL Wall을 해당 Host 값에 다시 더하지 않는다. Native V Sequence Queue는 평균 35.313 ms였다. 이 값도 물리 커널 시간이나 사용자 전체 검증 대기 시간이 아니다.
+
+같은 부하의 2GPU Agg DP2에서도 CUPTI Clean/Profile/Clean을 실행했다. 모든 GPU와 역할에 레코드가 있었고 기록 누락은 없었다. 측정 시간 및 지연의 최대 계측 변화는 3.85%였다. Clean의 최대 변화는 4.93%였다. 그러나 정답은 84/128, 86/128, 81/128건으로 3%p 보존 한계를 넘었다. 이 Arm도 `DIAGNOSTIC`이다. 이 커널 기록만으로 같은 GPU에서 G와 V가 연산을 보완한다고 판정하지 않는다. 자격 있는 배치간 공유 자원 측정과 동일 모델 상주 실행 대조를 분리한다.
+
 ## 배치 특성: 측정한 대표 구간
 
 | 단계 | 입력 구간 | 제출 폭 1 처리량 | 제출 폭 4 처리량 | 제출 폭 64 처리량 | 폭 64 Wave p95 |
@@ -37,6 +43,10 @@ Qwen3-8B + Qwen2.5-Math-PRM-7B의 2GPU `(PD)(V)`를 Native Online에서 측정�
 7B Scoring PRM은 Prompt Batch가 길어지면 단순한 후보 건수 기준으로 처리 용량을 예측하기 어렵다. Candidate/s가 같아도 문맥 길이 분포가 다를 수 있다. 독립 V Batching의 가치는 실제 Native Online 지연과 Goodput으로 검증해야 한다. 위 행만으로 새로운 Batcher의 승리를 주장하지 않는다.
 
 Typical P의 폭 2에는 Wave 하나가 3.304초 걸린 사례가 있다. 관측 시간과 겹치는 Native JIT 경고가 있다. 여섯 Wave의 p95 2.492초를 정상 포화로 해석하지 않는다. 원본을 보존했다. 폭별 준비 Wave를 늘린 대조를 별도로 등록했다.
+
+Qwen3-14B의 다른 측정에는 실제 Omni-MATH 문맥을 사용했다. Long P는 제출 폭 1에서 13,072 입력 토큰/s, 폭 64에서 46,964 입력 토큰/s였다. Long D는 같은 폭에서 82 및 2,585 출력 토큰/s였다. 14B Typical P의 폭 1과 4에는 JIT 경고가 있었다. 정상 처리량 비교에는 쓰지 않는다. 이 14B 원본과 8B 표의 입력 분포는 다르다. 두 모델 크기의 인과 비교가 아니다. 원본은 `pdvi_g14_omni_phase_curve_s1/closed_wave_curves.json`이다.
+
+V의 문맥 길이 분포만 바꾸는 고정 작업 대조도 수행했다. 각 그룹에 자연 발생한 입력 8개를 넣었다. 그룹별 총 입력 토큰 차이는 1% 이내였다. 한 Native 시작에서 18쌍을 측정했다. 균일 그룹과 혼합 그룹의 Wall 중앙값은 79.895 ms와 75.707 ms였다. 혼합/균일 Paired 중앙 비율은 0.917 [95% CI 0.873, 1.015]이었다. 이 표본에서 같은 토큰 합계의 문맥 분산이 독립적인 성능 차이를 만든다고 확정하지 않는다. 단계별 Closed-wave 용량 차이와 같은 결론이 아니다.
 
 ## Compute와 메모리 해석
 

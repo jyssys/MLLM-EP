@@ -27,7 +27,12 @@ def main():
             pending.replace(mark)
         return result
     native.metric_snapshot=meter
-    run.main()
+    if os.environ.get("PDVI_WINDOW_ENTRY")=="public_api":
+        from . import api_run
+
+        api_run.main()
+    else:
+        run.main()
 
 
 if __name__=="__main__":

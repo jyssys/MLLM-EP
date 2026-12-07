@@ -14,6 +14,7 @@ import sys
 from time import monotonic,sleep,time
 
 from ..pdv_capacity_aware_placement.optimizer import save, sha
+from ..pdv_capacity_aware_placement.evaluate import pct
 from ..pdv_dense_motivation.collect import extract
 
 
@@ -95,10 +96,13 @@ def capture(root,raw,ready,window=None):
         by[role]+=union(events)/1e9
         device[g].extend(events)
     occupancy={g:union(its)/1e9 for g,its in device.items()}
-    every={g for lane in ready["lanes"] for g in lane["gpu"]}
+    expected_roles={(lane["role"],g) for lane in ready["lanes"] for g in lane["gpu"]}
+    every={g for _,g in expected_roles}
     exclusive=all(sum(g in lane["gpu"] for lane in ready["lanes"])==1 for g in every)
     if every!=set(occupancy):
         problems.append("An expected Native GPU has no observable kernel execution.")
+    for role,g in sorted(expected_roles.difference(timing)):
+        problems.append(f"No observable kernels for role {role} on GPU {g}.")
     denominator=sum(occupancy.values())
     return dict(scope="CUPTI_KERNEL_INTERVAL_UNION_BY_PHYSICAL_GPU",gpu_seconds=dict(occupancy),
         gpu_busy_fraction={g:t/horizon for g,t in occupancy.items()},role_seconds=dict(by),
@@ -132,10 +136,34 @@ def observation(path,root):
                   source=str(path),sha256=sha(path))
 
 
-def scoped_client(run,log,mark,seconds,offset,switch=None):
+def qualify_window(root,window):
+    clean1,profile,clean2=[read(root/(x+".json.gz")) for x in ("clean_first","profile","clean_last")]
+    chosen=[i for i,x in enumerate(profile["rows"]) if window[0]<=x["scheduled"]<window[1]]
+    if len(chosen)<8:
+        return dict(qualified=False,offered=len(chosen),reason="Too few arrivals in the bounded capture.")
+    expected=[profile["rows"][i]["prompt_sha256"] for i in chosen]
+    stats=[]
+    for arm in (clean1,profile,clean2):
+        same=[arm["rows"][i] for i in chosen]
+        if [x["prompt_sha256"] for x in same]!=expected:
+            raise ValueError("The observer slice must compare the exact same requests.")
+        done=[x for x in same if x["status"]=="OK"]
+        if len(done)!=len(same):
+            return dict(qualified=False,offered=len(chosen),reason="A matched request did not complete.")
+        durations=[x["final_ms"] for x in done]
+        stats.append(dict(p50=pct(durations,.5),p95=pct(durations,.95),verified=sum(x["verified"] for x in done)))
+    a,b,c=stats
+    tests={s:dict(profile_ratio=b[s]/((a[s]+c[s])/2),clean_drift=c[s]/a[s]-1) for s in ("p50","p95")}
+    return dict(qualified=len({s["verified"] for s in stats})==1 and
+                all(abs(r["profile_ratio"]-1)<=.05 and abs(r["clean_drift"])<=.05 for r in tests.values()),
+                offered=len(chosen),ratios=tests,arms=stats,
+                note="Matched arrival subset from the kernel capture interval, not a new run.")
+
+
+def scoped_client(run,log,mark,seconds,offset,switch=None,entry="default"):
     with open(log,"xb") as f:
         child=subprocess.Popen(run,stdout=f,stderr=subprocess.STDOUT,
-                               env=dict(os.environ,PDVI_MEASUREMENT_MARKER=str(mark)))
+                               env=dict(os.environ,PDVI_MEASUREMENT_MARKER=str(mark),PDVI_WINDOW_ENTRY=entry))
         try:
             until=monotonic()+1100
             while not mark.is_file() and child.poll() is None and monotonic()<until:
@@ -185,16 +213,19 @@ def main():
     p.add_argument("--interval",type=int,default=1)
     p.add_argument("--capture-window",type=float,default=0.)
     p.add_argument("--capture-offset",type=float,default=0.)
+    p.add_argument("--public-api",action="store_true")
     a=p.parse_args()
     if a.capture_window and not (10<=a.capture_window<=45 and a.capture_offset>=3 and
                                  a.capture_window+a.capture_offset<(a.n-1)/a.qps):
         p.error("Use a 10–45 s interior capture with a predeclared offset inside offered load.")
+    if a.public_api and (not a.capture_window or a.kind!="think" or a.search!="bon"):
+        p.error("Use a bounded window and the terminal Generative Verifier contract for the public API control.")
     cap=a.out/"capture"
     cap.mkdir(parents=True,exist_ok=False)
     root=a.out/"native"
     check=root/"server/ready.json"
     root.mkdir()
-    context=8192 if a.kind=="think" else 4096
+    context=16384 if a.public_api else (8192 if a.kind=="think" else 4096)
     if a.kind=="think":
         # Match the Native layout and the realistic TTS control, not the
         # shorter settings of the earlier Scoring-PRM device probe.
@@ -202,6 +233,9 @@ def main():
                 "--v-seqs","40","--v-batch",str(context)]
         policy=["--max-tokens","1536","--step-tokens","512","--rounds","8",
                 "--request-timeout","420","--think-mode",a.think_mode,"--v-max-tokens",str(a.budget)]
+        if a.public_api:
+            engine[engine.index("--v-batch")+1]="8192"
+            policy+=["--think-mode","legacy_forced","--api-terminal-stop","--think-forced-decision","--weighted-vote"]
     else:
         engine=["--gen-kv","16","--v-kv","8"]
         policy=[]
@@ -240,7 +274,8 @@ def main():
                 cmds.append(run)
                 if a.capture_window:
                     seen=scoped_client(run,root/(arm+".log"),root/(arm+"_measurement_marker.json"),
-                            a.capture_window,a.capture_offset,switch if arm=="profile" else None)
+                            a.capture_window,a.capture_offset,switch if arm=="profile" else None,
+                            "public_api" if a.public_api else "default")
                     if seen:window=seen
                 else:
                     with (root/(arm+".log")).open("xb") as log:
@@ -253,11 +288,14 @@ def main():
                 stats.append(observation(out,a.out))
             ranges=capture(cap,read(root/"profile.json.gz"),json.loads(check.read_text()),window)
             test=qualify(stats)
-            accepted=test["qualified"] and not ranges["observational_problems"]
+            local=qualify_window(root,window) if window else None
+            accepted=test["qualified"] and not ranges["observational_problems"] and (
+                local is None or local["qualified"])
             physical=accepted and ranges["physical_share_unambiguous"]
             evidence=("QUALIFIED_DEVICE_KERNEL_INTERVALS" if physical else
                     ("QUALIFIED_DEVICE_OCCUPANCY_ONLY" if accepted else "DIAGNOSTIC_DEVICE_KERNEL_INTERVALS"))
-            save(a.out/"result.json",dict(observer_qualification=test,arms=stats,activity=ranges,
+            save(a.out/"result.json",dict(observer_qualification=test,window_observer_qualification=local,
+                 arms=stats,activity=ranges,
                  evidence=evidence,
                  qualified_v_service_share=ranges["captured_v_share"] if physical else None,
                  reserved_began_epoch=begin,ended_epoch=time(),worker_command=cmd,client_commands=cmds))

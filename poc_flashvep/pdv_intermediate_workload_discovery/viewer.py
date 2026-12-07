@@ -109,11 +109,11 @@ def main():
             continue
         physical=None
         for d in receipt["device"]:
-            if run.get("device_receipt")==d["result"] and d.get("qualified_v_service_share") is not None:
+            if run.get("device_receipt")==d["result"] and d["evidence"].startswith("QUALIFIED_DEVICE_"):
                 physical=dict(share=d["qualified_v_service_share"],
                               gpu_seconds=d["activity"]["gpu_seconds"],
                               fractions=d["activity"]["gpu_busy_fraction"],
-                              evidence="QUALIFIED_CUPTI_KERNEL_INTERVAL_UNION",
+                              evidence=d["evidence"],
                               qualification=d["observer_qualification"],
                               timeline=traces.get(run["sha256"]))
         observed.append(frame(run,a.root,physical))

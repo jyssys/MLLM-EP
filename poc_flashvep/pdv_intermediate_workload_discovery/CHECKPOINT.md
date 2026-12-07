@@ -41,3 +41,15 @@ ThinkPRM-1.5B 전체 창 CUPTI는 8백만 Record 한도를 넘었다. 파일이 
 공개 API의 종료 규칙 대조, 자연 1.5B의 256문제 Quality Panel, 1.5B 2GPU 배치 및 14B Generator의 Omni-MATH 부하가 실행 중이다. API 대조에 적격 후보가 나오면 현재 결과에 노출되지 않은 별도 MATH 256문제를 사용한다. `workloads/pdvi_math_api_held_receipt.json`에서 그 분할을 먼저 고정했다.
 
 대기 순서: 1.5B 배치와 Omni-MATH가 끝난 뒤 GPU 0–2의 Full PDV CUPTI를 시작한다. 그 뒤 GPU 0–1의 Agg 및 PD/V CUPTI와 N512 Scoring 비교, GPU 2–3의 별도 N512 라우팅 비교를 실행한다. GPU 4–5의 Quality Panel 뒤에는 자연 Verifier의 동일 작업량 Feedback Replay, 상주 대조와 Batching 대조를 진행한다. 공개 API 대조와 Batching 대조 뒤에는 GPU 4–7의 4GPU 검증 간격 대조를 실행한다.
+
+## 2026-12-07 18:57 KST
+
+자연 ThinkPRM-1.5B의 독립 256문제에서 49.33% Host V 비중을 다시 관측했다. 30초 내 유효 검증은 222/256건이다. Scoring PRM과 Self-Consistency 대비 품질 비열등성은 미입증이다. 이 정책을 적격 후보로 승격하지 않는다.
+
+공개 API의 8,192토큰 계약은 별도 새 256문제에서 56.87% Host V 비중을 보였다. 231건이 유효 검증과 30초 기준을 만족했다. 이 후보의 정답은 196/256건이다. 512개 후보 중 39개가 Critique 상한에 도달했다. 점수 반환과 자연 종료를 구분한다. 같은 문제의 강한 품질 기준선은 아직 완료되지 않았다.
+
+동일 작업량의 생성형 Feedback 대조가 완료됐다. 16건 Replay의 입력, 생성 길이 및 도착이 모두 일치했다. Agg DP2의 V 그룹 p95는 6.104초에서 9.810초로 바뀌었다. PD/V의 V 그룹 p95는 두 조건에서 약 3.92초였다. 두 조건 모두 PD/V가 더 짧은 요청 p95를 보였다. 배치 순위 역전이나 Live Search 개선으로 해석하지 않는다.
+
+3GPU Full PDV 전체 창 계측은 D 레코드 누락과 3%p 정답 보존 기준에 실패했다. Agg DP2 계측은 레코드가 온전했지만 정답 보존 기준에 실패했다. 두 장치 결과는 `DIAGNOSTIC`이다. 3GPU의 별도 25초 구간 대조를 등록했다. 기존 2GPU의 33.22%는 별개의 자격 있는 측정이다.
+
+실행은 GPU 0–1의 Scoring 장치 대조, 2–3의 N512 라우팅, 4–5의 고정 상주 비교 및 6–7의 API 2,048토큰 품질 대조에서 계속한다. 기존 Method는 아직 보류 상태다.

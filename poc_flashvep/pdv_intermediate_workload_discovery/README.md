@@ -20,8 +20,7 @@ Run these commands from this worktree. Use the project's Python environment with
 MODULE=poc_flashvep.pdv_intermediate_workload_discovery
 RUN_ROOT=/home/esjung/external/pdv-intermediate-verification-20261207
 DENSE_RUN_ROOT=/home/esjung/external/pdv-dense-motivation-20261205
-PDVI_RECON=/tmp/pdvi_reanalysis_fresh
-mkdir "$PDVI_RECON"
+PDVI_RECON="$(mktemp -d /tmp/pdvi_reanalysis.XXXXXX)"
 
 python -B -m "$MODULE.trace_audit" --dense-root "$DENSE_RUN_ROOT" \
   --out "$PDVI_RECON/five_raw.json"
@@ -30,8 +29,13 @@ python -B -m "$MODULE.collect" --root "$RUN_ROOT" \
 python -B -m "$MODULE.device_series" \
   --receipt "$RUN_ROOT/pdvi_m1_device_s1/result.json" \
   --out "$PDVI_RECON/device_series.json"
+python -B -m "$MODULE.feedback_audit" \
+  --scope "$RUN_ROOT/pdvi_think15_feedback_replay_s1" \
+  --out "$PDVI_RECON/feedback_fixed.json"
 python -B -m "$MODULE.figures" --summary "$PDVI_RECON/summary.json" \
   --audit "$PDVI_RECON/five_raw.json" --out "$PDVI_RECON/figures" \
+  --run-root "$RUN_ROOT" --timeline-run pdvi_m1_device_s1/native/profile \
+  --queues pdvi_m1_logical_heldlong_s1 \
   --continuum pdvi_think15_tts_s1 --continuum /profile.json.gz \
   --quality pdvi_think15_qual_cal_s1 \
   --curve "$RUN_ROOT/pdvi_g8_phase_curve_s1/closed_wave_curves.json" \
@@ -52,5 +56,5 @@ The visualizations retain their source values as CSV. The viewer is self-contain
 - Host critical path measures exposed request time. It includes network and queueing time. Do not treat it as GPU service demand.
 - Device activity is the union of observed kernel intervals on each physical GPU. Do not add overlapping intervals twice. Do not claim a physical phase share if activity cannot be assigned unambiguously.
 - Native stage curves process fixed waves. They do not prove sustained Open-loop capacity.
-- Fixed feedback replay retains future candidate lengths from the source trace. It is not live reasoning.
+- Fixed feedback replay retains future candidate lengths from the source trace. It is not live reasoning. The queue figures show outstanding RPCs and Native sequence waiting time separately.
 - For parallel workflows, run the placement comparison on the same physical GPU set within each paired start. A separate server-start unit is not a new unique problem for accuracy.

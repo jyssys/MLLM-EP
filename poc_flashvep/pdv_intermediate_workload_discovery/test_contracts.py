@@ -1,10 +1,14 @@
+from pathlib import Path
+from struct import pack
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
 
-from .activity import qualify,union
+from .activity import capture,qualify,union
 from .collect import region
 from .device_series import active,merge
+from .queue_bins import by_window
 from .qualification import factorial,placement,quality
 from .trace_audit import sweep
 
@@ -27,10 +31,43 @@ class MeasurementContracts(unittest.TestCase):
         self.assertFalse(qualify((run,dict(run,final_p95=43),run))["qualified"])
         self.assertFalse(qualify((run,dict(run,verified=7),run))["qualified"])
 
+    def test_colocated_sampler_requires_both_native_roles(self):
+        row=dict(zero=1.,rows=[dict(done=1.1)])
+        ready=dict(active_gpu_processes=[{"pid":"19","uuid":"same"},{"pid":"31","uuid":"same"}],
+                   lanes=[dict(role=role,gpu=[0],uuids=["same"]) for role in ("agg","v")])
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            def stream(stem):
+                (root/f"{stem}.kernels").write_bytes(pack("<QQIIII",1_001_000_000,1_014_000_000,0,0,0,0))
+                (root/f"{stem}.meta").write_text(
+                    "enabled,0,0,1000000000,1000000000,1000000000,0,0,0\n"
+                    "disabled,0,0,1200000000,1200000000,1200000000,1,0,0\n")
+            stream("agg.gpu0.pid19")
+            result=capture(root,row,ready)
+            self.assertEqual(result["observational_problems"],["No observable kernels for role v on GPU 0."])
+            stream("v.gpu0.pid31")
+            result=capture(root,row,ready)
+            self.assertEqual(result["observational_problems"],[])
+            self.assertFalse(result["physical_share_unambiguous"])
+            self.assertIsNone(result["captured_v_share"])
+            self.assertAlmostEqual(result["overlap_role_seconds"],.013)
+
     def test_regime_boundaries(self):
         self.assertEqual([region(n) for n in (None,.199,.2,.399,.4,.6,.6001,.8,.8001)],
             ["NOT_MEASURED","V_LIGHT","INTERMEDIATE_LOW","INTERMEDIATE_LOW","BALANCED",
              "BALANCED","INTERMEDIATE_HIGH","INTERMEDIATE_HIGH","V_DOMINATED"])
+
+    def test_native_queue_windows_use_histogram_deltas(self):
+        def sample(t, n, total):
+            return dict(workers=[dict(time=t, worker="v1", role="v", lines=[
+                f"vllm:request_queue_time_seconds_count{{engine=\"0\"}} {n}",
+                f"vllm:request_queue_time_seconds_sum{{engine=\"0\"}} {total}"])])
+        data = dict(zero=10, capacity_counters=[sample(10, 3, 2), sample(12, 5, 3),
+                                                 sample(15, 6, 3.5), sample(17, 0, 0)])
+        result = by_window(data, [0,2,7])
+        self.assertEqual(result[0,"v"]["native_sequence_completions"], 2)
+        self.assertEqual(result[0,"v"]["native_queue_mean_ms"], 500)
+        self.assertNotIn((1,"v"),result)
 
 
 class ComparisonContracts(unittest.TestCase):

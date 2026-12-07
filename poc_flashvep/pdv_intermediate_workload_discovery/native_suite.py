@@ -6,8 +6,9 @@ from ..pdv_capacity_aware_placement import suite as legacy
 
 
 def client(case,ready,job,args):
-    if job.get("runner") in ("contractbench","genprm"):
-        module="processbench" if job["runner"]=="contractbench" else "genprm_card"
+    modules={"contractbench":"processbench","genprm":"genprm_card","rprm":"rprm_probe"}
+    if job.get("runner") in modules:
+        module=modules[job["runner"]]
         return [sys.executable,"-B","-m",__package__+"."+module,
                 "--ready",str(ready),"--prm",str(args.prm),
                 "--manifest",str(args.manifests/(job["manifest"]+".json")),

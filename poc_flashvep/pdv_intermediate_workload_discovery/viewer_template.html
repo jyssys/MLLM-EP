@@ -206,7 +206,7 @@ function draw(){
   stat(stats,"Internal Decode SLO",run.decode+"/"+run.count);
   el("worker").textContent=layout(run)+" · "+label(run)+" · "+run.policy+" · "+run.workload;
   el("device").textContent=run.physical
-    ?"QUALIFIED DEVICE SAMPLE · V share "+num(run.physical.share*100,1)+"% · "+
+    ?"QUALIFIED DEVICE SAMPLE · "+(run.physical.share===null?"V share not attributed":"V share "+num(run.physical.share*100,1)+"%")+" · "+
       Object.entries(run.physical.gpu_seconds).map(([g,x])=>"GPU "+g+": "+num(x)+" kernel-active s").join(" · ")
     :"NOT_MEASURED for this trace.";
   const dev=run.physical?.timeline;

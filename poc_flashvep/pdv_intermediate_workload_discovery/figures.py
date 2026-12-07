@@ -86,7 +86,12 @@ def short_name(r):
     label={"gen_v":"PD/V","agg2":"Agg DP2","p_dv":"P/DV","pv_d":"PV/D",
            "agg3":"Agg DP3","p_d_v":"Full PDV","pd2v":"2PD/1V","agg4":"Agg DP4",
            "pd2v2":"2PD/2V","pd3v":"3PD/1V"}
-    return label.get(r["case"],r["case"])
+    name=label.get(r["case"]," / ".join(r["layout"]) if r["case"]=="native" else r["case"])
+    if r["case"].startswith("agg"):
+        for suffix,hint in (("_affinity","affinity"),("_pool","pooled V"),("_batch","coalesced V")):
+            if r["arm"].endswith(suffix):
+                return name+" · "+hint
+    return name
 
 
 def shares(out,runs,recon,qualified):
@@ -142,24 +147,44 @@ def quality(out,fixed,runs,qualified):
     ax.set(title="Fixed first-error benchmark",xlabel="Wave wall seconds / offered candidate",ylabel="First-error exact accuracy",ylim=(-.03,1.02))
     ax.yaxis.set_major_formatter(PercentFormatter(1))
     if groups: ax.legend(frameon=False)
+    live=[]
     for x in runs:
         if not x["complete"]:
             continue
+        ok=x["path"] in qualified and x["qualified"]
         r=dict(series=x["case"]+" / "+x["arm"],budget=x["settings"].get("v_max_tokens"),
                cost=v_time(x["phase_exposed_s"]),accuracy=x["accuracy"],
                valid=x["verified"]/x["offered"] if x["valid_verifier_run"] else None,
+               matched_test_panel=x["arrival_input_key"],generator_revision=x["generator_revision"],
+               offered=x["offered"],quality_qualified=ok,frontier=False,
                evidence="MEASURED_NATIVE_FINAL_ACCURACY",source=x["sha256"])
-        rows.append(r)
-        ok=x["path"] in qualified
+        live.append(r)
         ac.scatter(r["cost"],r["accuracy"],marker="o" if x["valid_verifier_run"] else "s",
                    s=44,edgecolors=C["V"] if x["valid_verifier_run"] else C["PD"],
                    facecolors=C["V"] if ok else "white")
         ac.annotate(x["arm"],(r["cost"],r["accuracy"]),xytext=(3,3),textcoords="offset points",fontsize=7)
+    panels={}
+    for r in live:
+        if r["quality_qualified"]:
+            panels.setdefault((r["matched_test_panel"],r["generator_revision"]),[]).append(r)
+    shown=False
+    for panel in panels.values():
+        front=[r for r in panel if not any(t["cost"]<=r["cost"] and t["accuracy"]>=r["accuracy"]
+                and (t["cost"]<r["cost"] or t["accuracy"]>r["accuracy"]) for t in panel)]
+        for r in front:
+            r["frontier"]=True
+        if len(front)>1:
+            f=sorted(front,key=lambda r:r["cost"])
+            ac.plot([r["cost"] for r in f],[r["accuracy"] for r in f],":",color=C["Missing"],
+                    label="Within-panel qualified frontier" if not shown else None)
+            shown=True
+    if shown:
+        ac.legend(frameon=False)
     ac.set(title="End-to-end cost and quality",xlabel="Mean exposed verification seconds / completed request",
            ylabel="Final accuracy (all offered requests)",ylim=(0,1.02))
     ac.yaxis.set_major_formatter(PercentFormatter(1))
     if not runs: ac.text(.5,.5,"NOT_MEASURED",transform=ac.transAxes,ha="center",color=C["Missing"])
-    write(out,"04_verification_quality_cost",a,rows)
+    write(out,"04_verification_quality_cost",a,rows+live)
 
 
 def device(out,runs,receipts):
@@ -175,7 +200,10 @@ def device(out,runs,receipts):
                   Other=items.get("host",0)+items.get("cross_role_overlap",0))
         kernels=({mapped[k]:n for k,n in dev["activity"]["role_seconds"].items()}
                  if r["physical_share"] is not None else {})
-        for name,values in (("Exposed Host",host),("Device kernel union",kernels)):
+        device_label="Device kernel union"
+        if dev["activity"].get("window_only"):
+            device_label+=f" ({dev['activity']['end_s']-dev['activity']['start_s']:.0f} s slice)"
+        for name,values in (("Exposed Host",host),(device_label,kernels)):
             for role in ("P","D","PD","V","Other"):
                 rows.append(dict(run=r["experiment"],source=r["sha256"],measurement=name,
                     role=role,seconds=values.get(role,0) if values else None,
@@ -208,16 +236,18 @@ def curves(out,paths):
     rows=[]
     for p in paths:
         q=json.loads(p.read_text())
+        series=next((v for k,v in (("g8","8B"),("g14","14B"),("prm","7B PRM"),
+            ("think15","1.5B ThinkPRM")) if p.parent.name.startswith("pdvi_"+k)),p.parent.name)
         for c in q["cells"]:
             if not c["succeeded"]:
                 continue
-            rows.append(dict(phase=c["phase"],length=c["bucket"],width=c["submitted_batch"],
+            jit=c.get("known_jit_free") is False
+            rows.append(dict(series=series,phase=c["phase"],length=c["bucket"],width=c["submitted_batch"],
                 p95_s=c["latency_ms"]["p95"]/1000,rate=c["throughput"]["p50"],
                 iteration_tokens=c["observed_iteration_tokens"]["p50"],
                 successes=c["succeeded"],attempts=c["attempts"],source=p.parent.name+" / "+q["source_sha256"],
                 warm=q.get("warm_waves_per_cell",1),known_jit_free=c.get("known_jit_free"),
-                jitter_flag="P WIDTH 2: observed JIT near timing window" if c["phase"]=="P" and
-                    c["bucket"]=="typical" and c["submitted_batch"]==2 and not c.get("known_jit_free") else ""))
+                jitter_flag="JIT observed during the sample window" if jit else ""))
     if not rows:return
     with plt.rc_context({"font.size":9}):
         fig,axes=plt.subplots(2,4,figsize=(13,5.6),layout="constrained")
@@ -227,16 +257,15 @@ def curves(out,paths):
             for r in sorted({(a["length"],a["source"]) for a in rows if a["phase"]==phase}):
                 data=sorted((a for a in rows if a["phase"]==phase and (a["length"],a["source"])==r),
                             key=lambda x:x["width"])
-                label=r[0]+(" (rewarm)" if data[0]["warm"]>=4 else "")
+                label=data[0]["series"]+" · "+r[0]+(" (rewarm)" if data[0]["warm"]>=4 else "")
+                color=(C["PD"],C["V"],C["P"],"#80588e")[used%4]
                 for ax,v in zip(axes[:,i],("rate","p95_s"),strict=True):
-                    ax.plot([d["width"] for d in data],[d[v] for d in data],
-                            "--o" if data[0]["warm"]>=4 else "-o",ms=4,label=label,
-                            color=(C["PD"],C["V"],C["P"],"#80588e")[used%4])
-                    if v=="p95_s":
-                        for d in data:
-                            if d["jitter_flag"]:
-                                ax.annotate("JIT diagnostic",(d["width"],d[v]),xytext=(8,-15),
-                                            textcoords="offset points",fontsize=8)
+                    ax.plot([d["width"] for d in data],[d[v] if not d["jitter_flag"] else float("nan") for d in data],
+                            "--o" if data[0]["warm"]>=4 else "-o",ms=4,label=label,color=color)
+                    flagged=[d for d in data if d["jitter_flag"]]
+                    if flagged:
+                        ax.scatter([d["width"] for d in flagged],[d[v] for d in flagged],
+                                   marker="x",color=color,s=25)
                 used+=1
             axes[0,i].set(ylabel=unit,title={"V_SCORE":"V scoring","V_GENERATIVE":"V generative"}.get(phase,phase))
             if axes[0,i].lines: axes[0,i].legend(frameon=False)
@@ -244,38 +273,60 @@ def curves(out,paths):
             axes[1,i].set(ylabel="Wave p95 (s)",xlabel="Submitted wave width")
             for ax in axes[:,i]:
                 ax.set_xscale("log",base=2);ax.set_xticks([1,4,16,64],["1","4","16","64"])
-        fig.suptitle("Stage-specific Native batching curves · closed-wave microbenchmark")
+        fig.suptitle("Stage-specific Native batching curves · closed-wave microbenchmark · × JIT diagnostic")
         write(out,"11_native_stage_batching",fig,rows)
 
 
-def queue(out,runs):
-    rows=[]
+def queue(out,runs,root):
+    from .collect import raw
+    from .queue_bins import by_window
+
+    rows=[]; native=[]
     for r in runs:
         data=r["sustained"]
+        cuts=data["interior_fractions"]
+        bounds=[x*data["observation_horizon_s"] for x in cuts]
         for j,w in enumerate(data["interior_windows"]):
-            cuts=data["interior_fractions"]
             rows.append(dict(run=r["path"],placement=short_name(r),qps=r["qps"],n=r["offered"],window=j+1,
-                elapsed_left_s=cuts[j]*data["observation_horizon_s"],
-                elapsed_right_s=cuts[j+1]*data["observation_horizon_s"],
+                elapsed_left_s=bounds[j],elapsed_right_s=bounds[j+1],
                 outstanding_v_start=w["v_outstanding_start"],outstanding_v_end=w["v_outstanding_end"],
                 outstanding_user_start=w["unsettled_start"],outstanding_user_end=w["unsettled_end"],
                 final_p95_s=w["final_p95_ms"]/1000 if w["final_p95_ms"] is not None else None,
-                horizon_s=data["observation_horizon_s"],scope_status=data["label"],source=r["sha256"]))
+                horizon_s=data["observation_horizon_s"],scope_status=data["label"],source=r["sha256"],
+                evidence="MEASURED_HOST_RPC_WINDOW"))
+        if root and r["settings"].get("counter_period"):
+            for (j,role),window in by_window(raw(root/r["path"]),bounds).items():
+                native.append(dict(run=r["path"],placement=short_name(r),qps=r["qps"],n=r["offered"],
+                    window=j+1,native_role=role,source=r["sha256"],evidence="SAMPLED_NATIVE_SEQUENCE_QUEUE",
+                    **window))
     if not rows:return
-    f,axes=plt.subplots(1,2,figsize=(10.2,3.7),layout="constrained")
+    f,axes=plt.subplots(1,3 if native else 2,figsize=(14.2 if native else 10.2,4.0),layout="constrained")
     for r in runs:
         take=sorted((a for a in rows if a["run"]==r["path"]),key=lambda a:a["window"])
         if not take:continue
         label=short_name(r)+f" · {r['qps']:g}/s N{r['offered']}"
-        axes[0].plot([take[0]["elapsed_left_s"]]+[a["elapsed_right_s"] for a in take],
+        plotted=axes[0].plot([take[0]["elapsed_left_s"]]+[a["elapsed_right_s"] for a in take],
                      [take[0]["outstanding_v_start"]]+[a["outstanding_v_end"] for a in take],"-o",label=label)
+        color=plotted[0].get_color()
         axes[1].plot([(a["elapsed_left_s"]+a["elapsed_right_s"])/2 for a in take],
-                     [a["final_p95_s"] for a in take],"-o",label=label)
+                     [a["final_p95_s"] for a in take],"-o",color=color)
+        if native:
+            for role,marker in (("p","^"),("d","s"),("agg","D"),("v","o")):
+                sub=sorted((a for a in native if a["run"]==r["path"] and a["native_role"]==role),
+                           key=lambda a:a["window"])
+                if sub:
+                    axes[2].plot([(a["sampled_start_s"]+a["sampled_end_s"])/2 for a in sub],
+                        [a["native_queue_mean_ms"] for a in sub],marker=marker,color=color,
+                        linestyle="-" if role=="v" else "--",label=short_name(r)+" · "+("PD" if role=="agg" else role.upper()))
     axes[0].set(ylabel="Unsettled V RPCs (queued or in service)",xlabel="Elapsed time (s)",title="Verification backlog")
     axes[1].set(ylabel="Final latency p95 (seconds)",xlabel="Elapsed time (s)",title="Arrival-window latency")
+    if native:
+        axes[2].set(ylabel="Mean delay per completed sequence (ms)",xlabel="Sample-window midpoint (s)",
+                    title="Sampled Native queue")
+        axes[2].legend(frameon=False,fontsize=7)
     axes[0].legend(frameon=False)
     f.suptitle("Verification pressure inside active offered load · measured Host traces")
-    write(out,"06_queue_accumulation",f,rows)
+    write(out,"06_queue_accumulation",f,rows+native)
 
 
 def placements(out,runs,*,deadline):
@@ -376,6 +427,118 @@ def regimes(out,runs,qualified):
     write(out,"09_workload_regimes",f,rows)
 
 
+def computation(out,structural,profiles):
+    if not structural:return
+    src=json.loads(structural.read_text())
+    f,(model,counters)=plt.subplots(1,2,figsize=(10.7,4.2),layout="constrained")
+    rows=[]
+    styles=dict(P=("#268b69","o"),D=("#0579ae","o"),V_SCORE=("#c45a13","s"),
+                V_PREFILL=("#9b42af","s"),V_DECODE=("#9b42af","D"))
+    seen=set()
+    for model_record in src["arithmetic_intensity"]:
+        name=model_record["model"]
+        if not any(x in name for x in ("Qwen3-8B","Math-PRM-7B","ThinkPRM-1.5B")):
+            continue
+        agg={}
+        for r in model_record["curves"]:
+            if r["min_context"]!=512:continue
+            k=r["phase"]
+            agg.setdefault(k,[]).append(r)
+        for k,values in agg.items():
+            values.sort(key=lambda x:x["batch"])
+            co,mark=styles[k]
+            model.plot([r["batch"] for r in values],[r["modeled_flops_per_byte"] for r in values],
+                       "-" if k not in ("D","V_DECODE") else "--",marker=mark,color=co,
+                       ms=3,label=k.replace("_"," ").title())
+            for r in values:
+                rows.append(dict(scope=r["evidence"],model=name,phase=k,batch=r["batch"],context=512,
+                    modeled_flops_per_byte=r["modeled_flops_per_byte"],source=str(structural)))
+    model.axhline(989.5/3.35,color="#83909e",ls=":",label="Nominal H100 roofline junction")
+    model.set(xscale="log",yscale="log",title="Structural arithmetic intensity",
+              xlabel="Modeled simultaneous sequences",ylabel="Modeled BF16 FLOP/byte (context 512)")
+    model.legend(frameon=False,fontsize=8)
+    for p in profiles:
+        q=json.loads(p.read_text())
+        for d in q["device_characterization"]:
+            m=d.get("counters",{})
+            x=m.get("dram_bw_pct",{}).get("value_pct")
+            y=m.get("sm_busy_pct",{}).get("value_pct")
+            if None in (x,y):continue
+            phase=d["phase"]
+            ok=d["qualified"]
+            rows.append(dict(scope="QUALIFIED_GPM_WINDOW" if ok else "DIAGNOSTIC_GPM_WINDOW",
+                phase=phase,batch=d["batch"],sm_activity_pct=y,dram_bw_activity_pct=x,
+                tensor_activity_pct=m.get("tensor_active_pct",{}).get("value_pct"),source=str(p)))
+            label="Qualified" if ok else "Diagnostic"
+            co,mark=styles.get(phase,styles["V_DECODE"])
+            counters.scatter(x,y,s=65,edgecolor=co,facecolor=co if ok else "white",marker=mark,
+                label=label if label not in seen else None)
+            counters.annotate(f'{phase.replace("GENERATIVE","GEN")} · {d["batch"]}',(x,y),
+                xytext=(3,4),textcoords="offset points",fontsize=8)
+            seen.add(label)
+    counters.set(title="Measured independent GPU counters",xlabel="NVML DRAM bandwidth activity (%)",
+                 ylabel="NVML SM activity (%)",xlim=(0,100),ylim=(0,100))
+    if seen: counters.legend(frameon=False)
+    else: counters.text(.5,.5,"NOT_MEASURED",transform=counters.transAxes,ha="center")
+    write(out,"12_computation_characteristics",f,rows)
+
+
+def timeline(out,run,root):
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import FancyArrowPatch
+    from .viewer import frame
+
+    x=frame(run,root,None)
+    complete=sorted((r for r in x["requests"] if r["status"]=="OK"),
+                    key=lambda r:(r["end"]-r["arrive"],r["id"]))
+    if not complete:return
+    req=complete[len(complete)//2]
+    gpus=list(map(int,x["pc"]))
+    first=req["arrive"]
+    figure,ax=plt.subplots(figsize=(10,3.2),layout="constrained")
+    label={}
+    rows=[]
+    for j,(a,b,g,role,event,rd,branches,critical) in enumerate(req["events"]):
+        lo,hi=a-first,b-first
+        base=gpus.index(g)
+        y=base+.04*((j%5)-2)
+        key="V" if role.startswith("V") else role
+        ax.broken_barh([(lo,hi-lo)],(y-.085,.17),facecolor=C[key],
+                       edgecolor="black" if critical else C[key],linewidth=.5,zorder=3 if critical else 2,
+                       alpha=.95 if critical else .30)
+        label.setdefault(event,(lo,hi,y,key))
+        rows.append(dict(id=req["id"],event=event,gpu=g,phase=role,start=lo,end=hi,round=rd,
+                         branch_ids=";".join(branches),on_exposed_chain=critical,source=run["sha256"]))
+    parents={e[0]:e[1] for e in req["edges"]}
+    def reaches(es,seen):
+        res=[]
+        for p in es:
+            if p in seen:continue
+            seen.add(p)
+            if p in label:res.append(p)
+            else:res.extend(reaches(parents.get(p,()),seen))
+        return res
+    n=0
+    for e,(lo,hi,y,k) in label.items():
+        if k=="V":continue
+        for parent in reaches(parents.get(e,()),set()):
+            _,end,yp,old=label[parent]
+            if old!="V":continue
+            ax.add_patch(FancyArrowPatch((end,yp),(lo,y),color=C["V"],linestyle=":",
+                            arrowstyle="->",mutation_scale=11,alpha=.66,linewidth=.9))
+            n+=1
+    ax.axvline(req["end"]-first,color=C["Other"],linestyle="--",linewidth=1.)
+    ax.set(yticks=range(len(gpus)),yticklabels=[f"GPU {g} · {x['pc'][g]}" for g in gpus],
+           ylim=(-.35,len(gpus)-.65),xlabel="Time from request arrival (s) · Host RPC trace",
+           title="Observed Native execution of a median-latency request")
+    ax.invert_yaxis()
+    seen=sorted({k[-1] for k in label.values()})
+    handles=[Line2D([0],[0],color=C[k],lw=5,label=k) for k in seen]
+    if n: handles.append(Line2D([0],[0],color=C["V"],ls=":",label="V-to-generation dependency"))
+    ax.legend(handles=handles,ncols=4,loc="upper center",bbox_to_anchor=(.5,-.22),frameon=False)
+    write(out,"10_observed_host_timeline",figure,rows)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("summary","audit","out"):
@@ -387,6 +550,9 @@ def main():
     p.add_argument("--queues",action="append",default=[])
     p.add_argument("--placement",action="append",default=[])
     p.add_argument("--factorial",type=Path,action="append",default=[])
+    p.add_argument("--roofline",type=Path)
+    p.add_argument("--timeline-run")
+    p.add_argument("--run-root",type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     style()
@@ -399,10 +565,16 @@ def main():
     quality(a.out,xs["fixed"],keep(a.quality),set(a.qualified))
     device(a.out,xs["runs"],xs["device"])
     curves(a.out,a.curve)
-    queue(a.out,keep(a.queues))
+    queue(a.out,keep(a.queues),a.run_root)
     placements(a.out,keep(a.placement),deadline=30)
     factorial(a.out,a.factorial)
     regimes(a.out,keep(a.placement),set(a.qualified))
+    computation(a.out,a.roofline,a.curve)
+    if a.timeline_run:
+        selected=keep([a.timeline_run])
+        if len(selected)!=1 or a.run_root is None:
+            p.error("Use one unambiguous observed trace and its actual external run root.")
+        timeline(a.out,selected[0],a.run_root)
 
 
 if __name__=="__main__":

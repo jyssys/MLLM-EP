@@ -26,6 +26,40 @@ Qwen3-8B + ThinkPRM-1.5B의 자연 BoN2에서 32개 개발 문제의 V 노출 �
 
 같은 64개 문제에서 CoT는 47/64개, Self-Consistency 2는 46/64개, ThinkPRM BoN2는 45/64개를 맞혔다. ThinkPRM과 Self-Consistency의 차이는 −1.56%p다. Paired 95% CI는 [−7.81, +4.69]%p다. 2,048토큰 BoN2는 44/64개를 맞혔다. 정상 검증 완료는 43/64건이었다. 두 짧은 상한의 지연만으로 적격 TTS 정책을 판정하지 않는다.
 
+## 자연 종료 4,096토큰의 독립 최종 정답 대조
+
+개발 문제와 겹치지 않는 MATH 계열 문제 256개를 사용했다. Qwen3-8B와 ThinkPRM-1.5B를 2GPU `(PD)(V)`에 배치했다. 같은 0.38 req/s 도착 추적을 모든 Arm에 사용했다. 네 Arm 모두 준비 및 측정 중 JIT 기준을 통과했다.
+
+| 정책 | 최종 정답 | Final p95 | 30초 내 유효 검증 | V Host 노출 비중 |
+|---|---:|---:|---:|---:|
+| CoT | 192/256 | 10.585 s | 해당 없음 | 해당 없음 |
+| Self-Consistency 2 | 194/256 | 10.802 s | 해당 없음 | 해당 없음 |
+| 7B Scoring PRM BoN2 | 196/256 | 10.924 s | 256/256 | 1.38% |
+| ThinkPRM-1.5B 자연 BoN2 | 193/256 | 21.041 s | 222/256 | 49.33% |
+
+ThinkPRM의 95% Paired CI 하한은 CoT 대비 −2.73%p, Self-Consistency 대비 −3.52%p, Scoring PRM 대비 −3.52%p였다. 차이는 각각 +0.39%p [−2.73, +3.91], −0.39%p [−3.52, +2.73], −1.17%p [−3.52, +1.17]이다. CoT와의 비열등성만 충족했다. 사전 계약은 두 강한 대조 및 검증 완료 기준을 모두 요구한다. 자연 종료 정책은 그 계약을 충족하지 못했다.
+
+취득한 Critique 토큰 수의 중앙값은 1,358이었다. 512개 검증 후보 중 40개가 상한에 닿았다. Critique 토큰 수가 기록된 후보는 510개였다. 30초 적격 정답은 ThinkPRM 182/256건, Scoring PRM 196/256건이었다. 같은 문제에서 비용은 늘었고 품질 이득은 확인되지 않았다. 모두 검증 성공과 실패를 포함한 결과다.
+
+이 결과는 자연 판정 계약에만 해당한다. 공개 API처럼 의미 있는 종료 경계에서 멈춘 뒤 Yes/No 점수를 계산하는 계약과는 다르다. 두 계약의 품질 및 상한 도달률을 별도로 검증한다.
+
+## 공개 API 계약의 비용 변경
+
+자연 종료 평가와 겹치지 않는 고유 문제 256개를 사용했다. Qwen3-8B + ThinkPRM-1.5B, 2GPU PD/V, BoN2, 0.38 req/s다. 공개 API의 종료 및 점수 계산 규칙을 고정했다. 이 비교에서 바뀐 변수는 Critique 상한이다.
+
+| 상한 | 최종 정답 | Final p95 | 30초 유효 검증 | 30초 정답 | Host V | 상한에 닿은 후보 |
+|---|---:|---:|---:|---:|---:|---:|
+| 8,192 | 196/256 | 30.921 s | 231/256 | 191/256 | 56.87% | 39/512 |
+| 2,048 | 191/256 | 15.724 s | 256/256 | 191/256 | 43.79% | 164/512 |
+
+두 Arm 모두 256/256 요청에 점수를 반환했다. Think 경계에서 멈춘 후보는 471/512건과 344/512건이었다. 점수를 반환한 뒤에도 이전 Critique가 상한에 닿았을 수 있다.
+
+더 짧은 상한에서 Final p95는 약 49.15% 줄었다. 30초 적격 정답 수는 동일했다. Drain을 포함한 정답 Verified Goodput은 0.27979→0.28058 답/s였다. 정확도 차이는 −1.95%p [95% CI −4.69, +0.78]%p였다. 2,048토큰의 비열등성은 8,192토큰을 기준으로도 충족하지 않았다. 따라서 지연 감소만으로 적격 알고리즘 최적화가 되지 않는다.
+
+이 결과는 두 Critique 상한의 직접 비교다. 같은 새 문제의 CoT, Self-Consistency 및 Scoring PRM 대조와 별도로 판정한다.
+
 ## 재현 근거
 
-외부 실행 루트 `/home/esjung/external/pdv-intermediate-verification-20261207`의 `pdvi_prm_process_held_s1`, `pdvi_think15_process_held_s1`, `pdvi_think15_qual_cal_s1` 및 `pdvi_genprm15_contract_s1`에 원본과 모델 Revision이 있다. `workloads/process_olymp_receipt.json`에 문제 분할 지문이 있다.
+외부 실행 루트 `/home/esjung/external/pdv-intermediate-verification-20261207`의 `pdvi_prm_process_held_s1`, `pdvi_think15_process_held_s1`, `pdvi_think15_qual_cal_s1` 및 `pdvi_genprm15_contract_s1`에 원본과 모델 Revision이 있다. `workloads/process_olymp_receipt.json`에 문제 분할 지문이 있다. 최종 정답의 고정 프로토콜은 `design/think15_finalquality_protocol.json`이다. 새 원본은 `pdvi_think15_finalquality_s1` 및 `pdvi_prm_finalquality_s1`에 있다. 비교 결과는 `review/think15_natural256_held_selection.json`이다.
+
+공개 API의 평가 계획은 `design/think15_api_held_quality_protocol.json` 및 `design/think15_api_secondary_cap_protocol.json`이다. 모델을 맞춘 실제 두 Arm은 `pdvi_think15_api_quality_s1` 및 `pdvi_think15_api_short_quality_s1`이다. 비용 변경의 비교 결과는 `review/think15_api_held_pair_1902.json`이다.
