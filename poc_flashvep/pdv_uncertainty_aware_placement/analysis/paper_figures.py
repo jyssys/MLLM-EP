@@ -172,19 +172,65 @@ def scale_checkpoints(out, families):
     artifact(out,"18_registered_gpu_budget_checkpoints",fig,rows)
 
 
+def demand_forecast(out, source, families):
+    d=read(source)
+    if d["scope"]!="FROZEN_FORECAST_ON_LOCKED_NATIVE":
+        raise ValueError("Use a registered forecast evaluated against Native arms.")
+    models=("D1","D4","D6")
+    dimensions=(("d_tokens","Generator output tokens"),("v_candidates","Verifier candidates"),
+                ("v_input","Verifier input tokens"))
+    relevant=[r for r in d["rows"] if r["family"] in families and
+              r["model"] in models and r["warm_qualified"]]
+    keys=sorted({r["family"] for r in relevant})
+    if not keys:
+        return
+    source_rows=[]
+    fig,axes=plt.subplots(1,3,figsize=(11.2,max(3.,.48*len(keys)+1.6)),sharey=True)
+    for j,f in enumerate(keys):
+        for i,m in enumerate(models):
+            values=[r for r in relevant if r["family"]==f and r["model"]==m]
+            for k,r in enumerate(values):
+                yy=j+(i-1)*.19+(k-(len(values)-1)/2)*.045
+                for ax,(name,title) in zip(axes,dimensions,strict=True):
+                    if name not in r["signed_error"]:
+                        continue
+                    e=100*r["signed_error"][name]
+                    ax.scatter(e,yy,color=PALETTE[i],marker="oDs"[i],s=28)
+                    source_rows.append(dict(family=f,experiment=r["experiment"],model=m,
+                        dataset=r["dataset"],metric=name,signed_error_percent=e,
+                        predicted=r["predicted"][name],measured=r["measured"][name],
+                        forecast_sha256=r["forecast_sha256"]))
+    for ax,(_,title) in zip(axes,dimensions,strict=True):
+        ax.axvline(0,ls=":",lw=1,color="#666666")
+        axis(ax,title,xlabel="Signed error (%)")
+    axes[0].set_yticks(range(len(keys)),keys,fontsize=8)
+    axes[0].invert_yaxis()
+    for i,label in enumerate(("Previous search-aware","Joint model","Joint model + paid scout")):
+        axes[2].scatter([],[],label=label,color=PALETTE[i],marker="oDs"[i],s=28)
+    axes[2].legend(frameon=False,fontsize=8,loc="upper left",bbox_to_anchor=(1.,1.))
+    fig.suptitle("Frozen demand forecasts on runtime-qualified held-out aggregation",fontsize=11)
+    artifact(out,"19_heldout_demand_forecast_errors",fig,source_rows)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--heldout",type=Path,action="append",required=True)
+    p.add_argument("--forecast",type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     data=complete(a.heldout)
     layout_pairs(a.out,data)
     cost_tradeoff(a.out,data)
     scale_checkpoints(a.out,data)
+    if a.forecast:
+        if not set(read(a.forecast)["heldout_sha256"].values())<={sha(q) for q in a.heldout}:
+            p.error("The forecast inputs must be among the same locked Native results.")
+        demand_forecast(a.out,a.forecast,data)
     save(a.out/"paper_figure_sources.json",dict(inputs={str(p):sha(p) for p in a.heldout},
          generator_sha256=sha(Path(__file__)),
-         outputs={p.name:sha(p) for p in a.out.iterdir() if p.name.startswith(("11_","12_","18_"))}))
+         forecasts={str(a.forecast):sha(a.forecast)} if a.forecast else {},
+         outputs={p.name:sha(p) for p in a.out.iterdir() if p.name.startswith(("11_","12_","18_","19_"))}))
 
 
 if __name__=="__main__":
