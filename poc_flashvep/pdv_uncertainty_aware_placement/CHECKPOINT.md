@@ -383,3 +383,19 @@ M3 2GPU, 1.25 req/s의 세 봉인 시작을 수집했다.
 Tail 수집기는 혼합 부하와 6/8GPU의 등록 계획을 관리한다.
 6GPU TriInfer-style Profile은 GPU 0–2 및 4–6을 이미 예약했다.
 다른 연구 장치는 해당 Scope가 반환될 때 승인 Burner를 복원한다.
+
+## 2026-12-08 07:23 KST
+
+혼합 부하의 TriInfer-style, 경험적, Halving 및 사용자 Queue Profile을 닫았다.
+같은 Halving Probe의 마지막 Rung만 유지하는 대조를 Final 잠금 전에 기록했다.
+원래 선택은 Agg DP3였다.
+마지막 Rung만 유지하는 대조는 같은 실제 비용 2,303.258 GPU-s에서 2PD/1V를 선택했다.
+독립 Final 성능은 아직 확인하지 않았다.
+대조 파일은 `design/mixed3a_strict_halving_prelock.json`이다.
+
+계속 대기한 6GPU 사용자 Queue Profile에 한 번 먼저 예약할 기회를 줬다.
+아직 예약하지 않은 혼합 부하 Scope의 Guard만 잠시 보류했다.
+실행 중이던 GPU 작업을 중단하지 않았다.
+6GPU Scope의 예약을 확인한 뒤 해당 Guard를 다시 진행시켰다.
+기존 Plan, 물리 GPU 집합 및 Profile 비용 상한을 바꾸지 않았다.
+기록은 `review/queue6_waiting_handoff_0721.json`이다.
