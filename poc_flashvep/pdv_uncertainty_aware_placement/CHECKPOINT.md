@@ -334,3 +334,13 @@ GPU를 예약하지 않은 Guard 13개만 새 대기 기한으로 등록했다.
 새 수집기는 보존된 계획과 새 Receipt만 연결한다.
 원본은 `review/tail_scope_wait_renewal_0410.json`이다.
 SHA-256은 `7c9739b4c6b3038b39646d3645339a5beb6c572d48cac1c875e2bdfe646b187b`다.
+
+## 2026-12-08 04:57 KST
+
+M3 마지막 시작의 원래 대기 제한은 진행 중인 3GPU 반복과 겹쳤다.
+첫 두 시작의 완료 Receipt와 같은 Final 잠금을 유지했다.
+아직 GPU를 예약하지 않은 세 번째 Guard만 대기를 갱신했다.
+취소 Receipt를 보관할 동안 확인한 수집기만 잠시 보류했다.
+진행 중인 GPU Scope는 보류하거나 종료하지 않았다.
+기록은 `review/m3_last_waitrenew0456.json`이다.
+SHA-256은 `25c11768087c0cf4bead826b557aa94256e613239b212eb386833f4cec9444b1`다.
