@@ -8,6 +8,9 @@ P/DV와 PV/D의 최종 V 후보는 각각 요청당 62.93개와 62.94개였다.
 Native D Sequence Queue 평균은 5,046.037ms와 18.975ms였다.
 같은 실행을 128번째 Arrival에서 잘랐을 때 D/V 미완료 RPC는 각각 248/1개와 54/11개였다.
 즉 V RPC가 적은 Arm의 D 대기가 훨씬 컸다.
+64회 제출 직후부터 128회 제출 경계까지 V에 제출한 후보는 각각 초당 87.32개와 119.29개였다.
+두 속도는 해당 구간에서 관측한 제출이다.
+완료한 전체 요청의 후보 수나 V Worker의 최대 처리 용량과 다르다.
 이 수치는 하나의 개발 실행과 그 Prefix 재구성이다.
 새 선택기의 이득 또는 GPU 물리 수요는 아니다.
 [기존 원본 설명](https://github.com/jyssys/MLLM-EP/blob/eab0177dac9c34272d35fcb0241195993d87125d/poc_flashvep/reports/pdv_intermediate_workload_online_placement.md).
