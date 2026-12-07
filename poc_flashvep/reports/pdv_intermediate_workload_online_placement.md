@@ -82,6 +82,8 @@ Native에서 Sequence당 V Queue 평균은 전용 V가 33.711 ms, Pool이 23.137
 
 이 값은 `review/beam4_held512_s1_1912.json`에 있다. 첫 시작의 효과가 봉인한 반복 조건을 충족했다. 새 독립 시작 두 건을 `design/m1_logical_heldlong_repeat_protocol.json`에 따라 등록했다. 첫 시작만으로 신규 Method나 최종 승격을 주장하지 않는다.
 
+GPU 6–7의 반복에서는 PD/V의 p95가 20.379초였다. 두 Agg Arm에서는 Pool 35.886초 및 Affinity 36.333초였다. 30초 정답 Verified Goodput은 각각 1.850, 1.762, 1.736 답/s였다. PD/V는 512/512건을 30초 안에 검증했다. Pool은 463/512건, Affinity는 459/512건이었다. 같은 192개 문제의 Pool 대비 정확도 차이는 −0.43%p [95% CI −2.52, +1.74]%p였다. 해당 시작은 비열등성 기준을 충족했다. 서로 다른 GPU에서 실행했으나 각 시작의 배치 쌍은 같은 GPU를 사용했다. 원본은 `pdvi_m1_logical_heldlong_s3`이며 분석은 `review/beam4_held512_s3_2009.json`이다.
+
 ## 동일 부하의 네 2GPU 배치
 
 GPU 0–1, Semantic Beam8, 검증 간격 1, 1.95 req/s의 N512 개발 추적이다. 같은 도착과 문제를 사용했다. 네 배치의 준비 및 측정 중 JIT 조건을 통과했다. 이 대조는 Subset에서 새 배치 효과를 탐색한다. 독립 Held-out이 아니다.
@@ -101,6 +103,8 @@ Native D Sequence Queue 평균은 P/DV 5,046.037 ms, PV/D 18.975 ms였다. 네 �
 
 작은 Host V 비중을 사용해 P/DV가 잘 감당했다고 볼 수 없다. V보다 앞선 D가 병목이었고 사용자 대기가 쌓였다. 다음 선택기 연구에는 V 신호에 더해 D 및 User Queue를 유지한다. 원본은 `pdvi_m1_scoring_sustain_cal_s1`과 `review/scoring_2g4lay_n512_1931.json`이다.
 
+같은 연속 실행을 64번째 Arrival 직후에서 잘라 다시 읽었다. Drain 결과나 이후 Token을 사용하지 않았다. P/DV의 미완료 D RPC는 124건, V RPC는 4건이었다. 같은 시각의 PV/D는 각각 37건과 4건이었다. 두 배치 모두 이미 평가할 수 있었던 첫 6건이 30초를 지켰다. 128건 시점의 미완료 D/V RPC는 P/DV 248/1건, PV/D 54/11건이었다. 작은 V 대기와 소수의 제시간 완료만으로 선별하면 앞 단계의 위험을 놓칠 수 있다. `OFFLINE_PREFIX_PROJECTION`이며 Live Adaptive 선택이나 짧은 개별 재실행이 아니다. `review/masked_queue_early_prefix_1938.json`에 시점별 수가 있다.
+
 ## 독립 V 라우팅에 Batching을 추가한 대조
 
 같은 2GPU Agg에 두 V 엔진을 유지했다. Pool 라우팅의 Coordinator에 검증 그룹 병합을 켰다. 설정은 입력 토큰 2,048개 및 타이머 2 ms다. 2 ms는 타이머 설정이다. CPU Scheduling부터 실제 HTTP 제출까지의 총 기다림을 보장하지 않는다.
@@ -117,6 +121,25 @@ Native D Sequence Queue 평균은 P/DV 5,046.037 ms, PV/D 18.975 ms였다. 네 �
 두 Search에서 지연이 약간 줄었으나 정답 Goodput은 높아지지 않았다. 같은 문제의 정확도 차이는 Beam4 −1.56%p [−4.69, 0.00]%p, BoN4 0.00%p [−4.69, +4.69]%p였다. −3%p 비열등성을 확보하지 못했다. 같은 시작의 제어 대조다. 단독 Closed-wave에서 큰 배치가 효율적이었다는 결과를 실제 Search에서 그대로 얻지 못했다. 측정한 짧은 병합 정책에 한정한다.
 
 원본은 `pdvi_m1_batched_pool_s1`이다. Host RPC 수와 대기 시각의 비교는 `review/bounded_pool_control_1908.json`에 있다.
+
+## 3GPU의 Agg, Hybrid, Full PDV
+
+GPU 4–6의 Beam8 개발 대조다. Qwen3-8B와 7B Scoring PRM을 사용했다. 같은 QPS의 세 Arm마다 동일 문제 128개와 동일 도착을 사용했다. 모든 Arm이 준비 기준을 통과했다. 모두 128/128건을 30초 안에 검증했다.
+
+| QPS | 배치 | Final p95 (s) | 30초 정답 Goodput (답/s) | 정답 | 내부 Decode 통과 | Host V |
+|---:|---|---:|---:|---:|---:|---:|
+| 1.65 | Agg DP3 | 16.281 | 0.935 | 82/128 | 10/128 | 12.95% |
+| 1.65 | 2PD/1V | 13.745 | 0.996 | 86/128 | 46/128 | 12.17% |
+| 1.65 | Full PDV | 14.718 | 0.928 | 81/128 | 100/128 | 10.40% |
+| 2.65 | Agg DP3 | 21.646 | 1.381 | 83/128 | 0/128 | 14.41% |
+| 2.65 | 2PD/1V | 15.151 | 1.445 | 85/128 | 16/128 | 20.50% |
+| 2.65 | Full PDV | 19.076 | 1.363 | 83/128 | 15/128 | 18.45% |
+
+2PD/1V는 Agg보다 p95를 각각 15.57%와 30.01% 줄였다. 30초 정답 Goodput은 각각 6.53%와 4.63% 높았다. 같은 문제의 Paired 정확도 차이 하한은 각각 0.00%p와 −2.34%p였다. 두 조건 모두 이 개발 비교의 −3%p 경계를 통과했다.
+
+Full PDV는 낮은 부하에서 Decode 통과 건수가 가장 많았다. 두 조건의 p95와 30초 정답 Goodput은 2PD/1V보다 불리했다. 95% Interactive Decode 기준을 충족한 배치는 없다. 이 조건에서 Full PDV를 공통 최선이라고 볼 수 없다. 역사적 TriInfer-style 선택도 2PD/1V였다. 이번 개발 결과는 고정 Hybrid의 이득이다. 새 선택기의 추가 기여를 증명하지 않는다.
+
+원본은 `pdvi_m1_3g_placement_cal_s1`이다. `review/m1_3g_placements_1939.json`에 같은 QPS의 Paired 비교를 저장했다. 두 QPS는 하나의 서버 시작에서 측정한 다른 부하다.
 
 ## 기준선 및 승격 규칙
 

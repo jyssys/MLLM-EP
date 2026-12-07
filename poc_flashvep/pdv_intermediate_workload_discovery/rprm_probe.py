@@ -22,6 +22,7 @@ from .trace_audit import distribution
 PROMPT_SHA = "020647b468fd1fb0ecd955d349f1f2cbcc33477da09110c4a7ef85d5856865ca"
 CUE = "Is the step correct (Yes/No)?"
 FALLBACK = "\nBased on your analysis. Is the answer correct (Yes/No)?"
+VERDICT_RESERVE = 32
 
 
 def flatten(rows, template):
@@ -48,8 +49,8 @@ async def fixed(a, rows, tpl, tok, url):
             v1,v2 = None,None
             try:
                 lengths = list(map(len,tok(prompt)["input_ids"]))
-                if max(lengths)+a.budget>16384:
-                    raise ValueError("The candidate exceeds the measured Native context; do not truncate it.")
+                if max(lengths)+a.budget+VERDICT_RESERVE>a.context:
+                    raise ValueError("The complete prefix and reserved verdict exceed the configured context.")
                 v1 = await post(dict(model="prm",prompt=prompt,max_tokens=a.budget,
                     temperature=0.,top_p=.95,stop=["<|eot_id|>"],return_token_ids=True))
                 issued["critique_ready"] = monotonic()
@@ -57,7 +58,7 @@ async def fixed(a, rows, tpl, tok, url):
                 texts = [x["text"] for x in choices]
                 judged = [p+(c.split(CUE,1)[0]+CUE if CUE in c else c+FALLBACK)
                           for (_,_,p),c in zip(batch,texts,strict=True)]
-                if max(map(len,tok(judged)["input_ids"]))+1>16384:
+                if max(map(len,tok(judged)["input_ids"]))+1>a.context:
                     raise ValueError("The decision input exceeds the measured Native context.")
                 v2 = await post(dict(model="prm",prompt=judged,max_tokens=1,temperature=0.,
                     allowed_token_ids=[yes,no],logprobs=2,logprob_token_ids=[yes,no],return_tokens_as_token_ids=True))
@@ -93,14 +94,20 @@ def design():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port",type=int,required=True)
     p.add_argument("--prompt",type=Path,required=True)
+    p.add_argument("--prm",type=Path,required=True)
+    p.add_argument("--budget",type=int,default=2048)
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     if sha(a.prompt)!=PROMPT_SHA:
         p.error("Use the exact released R-PRM prompt.")
+    context=int(json.loads((a.prm/"config.json").read_text())["max_position_embeddings"])
+    if not 0<a.budget<context-VERDICT_RESERVE:
+        p.error("Reserve enough space for the full step prefix and verdict.")
     cfg=PAIRS["m2"].worker_args()
-    cfg[cfg.index("--v-context")+1]="16384"
+    cfg[cfg.index("--v-context")+1]=str(context)
     arm=dict(name="one_critique_per_step",manifest="process_olymp_screen",runner="rprm",
-             args=["--prompt",str(a.prompt),"--count","24","--batch","12","--budget","8192"])
+             args=["--prompt",str(a.prompt),"--count","24","--batch","12",
+                   "--context",str(context),"--budget",str(a.budget)])
     save(a.out,suite("m2",{"v":"v"},[arm],port=a.port,settings={"v":cfg}))
 
 
@@ -112,12 +119,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("ready","prm","manifest","prompt","out"):
         p.add_argument("--"+k,type=Path,required=True)
-    p.add_argument("--budget",type=int,default=8192)
+    p.add_argument("--budget",type=int,default=2048)
+    p.add_argument("--context",type=int,default=4096)
     p.add_argument("--count",type=int,default=24)
     p.add_argument("--batch",type=int,default=12)
     a=p.parse_args()
     if sha(a.prompt)!=PROMPT_SHA:
         p.error("Use the exact released R-PRM prompt.")
+    model_context=int(json.loads((a.prm/"config.json").read_text())["max_position_embeddings"])
+    if not 0<a.budget+VERDICT_RESERVE<a.context<=model_context:
+        p.error("The R-PRM probe must stay inside the released context limit.")
     rows=json.loads(a.manifest.read_text())["rows"][:a.count]
     if len(rows)!=a.count or not 0<a.batch<=32 or any(not r["steps"] or r["label"]>=len(r["steps"]) for r in rows):
         p.error("Use a full declared cohort and valid ProcessBench step labels.")
@@ -135,7 +146,7 @@ def main():
         json.dump(dict(scope="NATIVE_FIXED_PROCESSBENCH_QUALITY_ONLY",rows=out,groups=groups,summary=summary,
             verifier="R-PRM-7B-DPO",mode="official_contract_single_critique",budget=a.budget,revision=a.prm.name,
             manifest_sha256=sha(a.manifest),ready_sha256=sha(a.ready),prompt_sha256=sha(a.prompt),
-            caveat="Single greedy critique per step. Not the authors' default multi-critique evaluation. "
+            context=a.context,caveat="Single greedy critique per step. Not the authors' default multi-critique evaluation. "
                    "Cold-wave wall time includes RPC and is not physical service time."),f,allow_nan=False)
     print(json.dumps(summary),flush=True)
 

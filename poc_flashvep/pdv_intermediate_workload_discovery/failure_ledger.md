@@ -2,6 +2,12 @@
 
 기록 경로는 외부 루트 `/home/esjung/external/pdv-intermediate-verification-20261207` 기준이다. 원본은 삭제하지 않았다.
 
+추가 실패 및 재검증:
+
+- `pdvi_rprm_contract_s1`은 16,384토큰 문맥 요청을 Native가 거절했다. 공개 Checkpoint 한도는 4,096토큰이다. 모델 설정 또는 환경 변수로 이를 강제 변경하지 않았다.
+- 같은 문맥 한도의 첫 실행 `pdvi_rprm_contract_s2`는 예약한 포트의 충돌로 Native Worker를 시작하지 못했다. 기존 Socket을 종료하지 않았다. 다른 정확한 포트를 검사했다. `pdvi_rprm_contract_s3`에서 24개 Fixed 문제의 실제 판정을 얻었다.
+- `pdvi_think15_api_device_s1`의 Profile은 29/64건이 Timeout이었다. G Capture의 종료 Receipt가 없었다. 두 원본이 저장된 뒤 마지막 Clean의 준비 단계에서 해당 Controller만 정상 종료 경로로 중단했다. Guard가 종료 코드 −2와 GPU 4–5 Burner 복원을 기록했다. 이 측정은 물리 V 수요로 사용하지 않는다. `review/think15_api_device_failure_1958.json`에 원인과 원본 지문이 있다.
+
 | 범위 | 관측 | 처리 및 결론 |
 |---|---|---|
 | Scoring Search 초기 Preflight | 이전 CLI는 8-step 검증 간격을 받지 않았다. | GPU를 예약하지 않았다. 기존 Semantic Beam이 지원하는 간격을 Native 클라이언트에 등록했다. 수정한 Suite는 `pdvi_m1_scoring_screen_s2`, `pdvi_m3_scoring_screen_s2`다. |

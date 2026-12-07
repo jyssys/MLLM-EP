@@ -54,4 +54,8 @@ Beam4의 Paired 정확도 차이는 BoN4보다 −2.08%p [95% CI −4.25, +0.09]
 3. 물리 V 수요가 20%를 넘는 실제 사례는 있다. 40–60%를 찾는 것은 PDV 실험의 유일한 근거가 아니다.
 4. 같은 GPU 예산에서 독립 V가 유리한 조건과, 독립 라우팅만으로 충분하거나 전용 V가 불리한 조건을 모두 보고한다.
 
+공개 API 방식의 256개 Held-out에서는 8,192 및 2,048토큰 Arm의 Host V가 각각 56.87%, 43.79%였다. 8,192토큰 Arm은 CoT와 Self-Consistency에 비열등했다. 그러나 7B Scoring PRM 대비 하한은 −3.13%p였다. 사전 품질 기준을 충족하지 못했다. 비교 방향을 바꾸면 Scoring PRM이 비열등했다. Scoring PRM의 p95는 10.914초, 8,192토큰은 30.921초였다. 이 두 ThinkPRM 후보는 장기 배치 비교에 승격하지 않는다. 이 판정은 공개 API의 해당 Native BoN2 조건에 한정된다.
+
+물리 기준 Intermediate-low를 보인 Scoring Beam8도 품질을 별도로 확인한다. 이전 질문 지문 6,525개를 제외한 새 MATH 문제 256개를 봉인했다. 같은 Qwen3-8B, 서빙 부하 1.65 req/s, 토큰 제한에서 CoT, Self-Consistency 8 및 Scoring BoN8을 비교한다. Beam8은 자격을 통과한 장치 측정과 같은 Search 설정이다. 다른 새 문제의 정확도다. 이 대조로 새 패널의 물리 비율을 다시 측정했다고 해석하지 않는다. 계약은 `design/m1_physical_region_quality_protocol.json`이다.
+
 원본 시계열 및 Token 인덱스는 `review/workload_by_round_1758.json`에 있다. 고유 문제 분할과 실제 Native 실행은 외부 Run Root에 보존한다.

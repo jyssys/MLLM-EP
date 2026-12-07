@@ -94,14 +94,53 @@ def short_name(r):
     return name
 
 
+PAIR_LABELS={
+    "m1":"8B + Scoring 7B",
+    "m2":"8B + ThinkPRM 14B",
+    "m3":"14B + Scoring 7B",
+    "m4":"14B + ThinkPRM 14B",
+    "m5":"14B + Reward 34B",
+}
+
+
+def search_name(r):
+    p=r["policy"]
+    if p.get("algorithm")=="cot":
+        return "CoT"
+    if p.get("self_consistency"):
+        return f"Self-consistency {p['width']}"
+    if p.get("algorithm")=="bon":
+        return f"BoN{p['width']}"
+    if p.get("algorithm")=="beam":
+        return f"Beam{p['width']} / interval {p['verify_every']}"
+    return r["arm"]
+
+
+def continuum_name(r):
+    k=r["experiment"]
+    search=search_name(r)
+    if k.startswith("pdvi_think15_api_"):
+        return f"1.5B ThinkPRM · {search} · API {r['policy']['v_max_tokens']:,}"
+    if k.startswith("pdvi_think15_finalquality_"):
+        return f"1.5B ThinkPRM · {search} · natural"
+    if k.startswith("pdvi_prm_api_quality_"):
+        return f"7B Scoring PRM · {search}"
+    if "omni" in k:
+        return f"7B Scoring PRM · {search} · Omni-MATH"
+    if r.get("device_receipt") and r["settings"].get("verifier")=="prm":
+        return f"7B Scoring PRM · {search} · {short_name(r)} at {r['qps']:g}/s"
+    return k.removeprefix("pdvi_")+" / "+r["arm"]
+
+
 def shares(out,runs,recon,qualified):
-    rows=[dict(label=x["pair"]+" (archived)",host=x["v_share_from_means"],device=None,
+    rows=[dict(label=PAIR_LABELS.get(x["pair"].lower(),x["pair"])+" (archived)",
+               host=x["v_share_from_means"],device=None,
                quality="Historical, see scope",sha256=x["sha256"],evidence="REANALYSED_NATIVE_HOST_TRACE")
           for x in recon["traces"]]
     for x in runs:
         if not x["valid_verifier_run"] or x["host_v_share"] is None:
             continue
-        rows.append(dict(label=x["experiment"].removeprefix("pdvi_")+" / "+x["arm"],
+        rows.append(dict(label=continuum_name(x),trace=x["path"],
             host=x["host_v_share"],device=x["physical_share"],
             quality="Qualified policy" if x["path"] in qualified else "Not quality-qualified for promotion",
             sha256=x["sha256"],evidence=x["scope"]))
@@ -162,7 +201,11 @@ def quality(out,fixed,runs,qualified):
         ac.scatter(r["cost"],r["accuracy"],marker="o" if x["valid_verifier_run"] else "s",
                    s=44,edgecolors=C["V"] if x["valid_verifier_run"] else C["PD"],
                    facecolors=C["V"] if ok else "white")
-        ac.annotate(x["arm"],(r["cost"],r["accuracy"]),xytext=(3,3),textcoords="offset points",fontsize=7)
+        labels={"cot":("CoT",(6,8)),"sc2":("Self-consistency 2",(6,-12)),
+                "bon2_prm":("7B Scoring PRM",(10,18)),"paper8192":("ThinkPRM 8,192",(-70,8)),
+                "paper2048":("ThinkPRM 2,048",(8,-12))}
+        label,offset=labels.get(x["arm"],(x["arm"],(3,3)))
+        ac.annotate(label,(r["cost"],r["accuracy"]),xytext=offset,textcoords="offset points",fontsize=7)
     panels={}
     for r in live:
         if r["quality_qualified"]:
@@ -349,7 +392,7 @@ def placements(out,runs,*,deadline):
         if len({tuple(r["layout"]) for r in values})<2:continue
         for r in values:
             d=r["deadline"][str(deadline)]
-            rows.append(dict(panel=str(group[0][:7])+" · "+r["arm"],case=short_name(r),qps=r["qps"],
+            rows.append(dict(panel=str(group[0][:7]),case=short_name(r),search=search_name(r),qps=r["qps"],
                 gpu_count=len(r["physical_gpus"]),declared_layout=" / ".join(r["layout"]),offered=r["offered"],
                 final_p95_s=r["final_ms"]["p95"]/1000 if r["final_ms"]["p95"] is not None else None,
                 correct_verified_goodput=d["correct_completion_goodput"],d_pass=d["n"]/r["offered"],
@@ -365,7 +408,7 @@ def placements(out,runs,*,deadline):
         for i,r in enumerate(rows):
             if r[key] is None:
                 ax.annotate("NOT_MEASURED",(0,i),xytext=(4,0),textcoords="offset points",va="center",fontsize=7)
-        labels=[x["case"]+" ("+x["declared_layout"].upper()+f") · {x['qps']:g}/s · "+x["panel"] for x in rows]
+        labels=[f"{x['case']} · {x['search']} · {x['qps']:g}/s, N{x['offered']}" for x in rows]
         ax.set(yticks=j,yticklabels=labels if ax is axes[0] else [],xlabel=label)
         ax.invert_yaxis()
     axes[-1].xaxis.set_major_formatter(PercentFormatter(1))
@@ -377,10 +420,17 @@ def factorial(out,specs):
     rows=[]
     for p in specs:
         result=json.loads(p.read_text())
+        run=result["arms"]["A"]["path"].split("/")[0]
+        panel_labels={
+            "pdvi_think14_factorial_cal_s1":"ThinkPRM-14B · contract and cap",
+            "pdvi_think15_api_factorial_cal_s2":"ThinkPRM-1.5B · API cap",
+            "pdvi_m1_scoring_factorial_cal4g_s1":"Scoring PRM · interval calibration",
+            "pdvi_m1_scoring_factorial_held4g_s2":"Scoring PRM · interval held-out",
+        }
         for key,r in result["arms"].items():
             case="Aggregated" if key in ("A","B") else "Hybrid"
             policy="Original" if key in ("A","C") else "Optimized"
-            rows.append(dict(panel=p.stem,arm=key,placement=case,policy=policy,
+            rows.append(dict(panel=p.stem,panel_name=panel_labels.get(run,run),arm=key,placement=case,policy=policy,
                 accuracy=r["accuracy"],final_p95=r["final_p95_ms"]/1000 if r["final_p95_ms"] is not None else None,
                 correct_verified_goodput=r["deadline"]["correct_completion_goodput"],
                 deadline_pass=r["deadline"]["n"]/r["offered"],verified=r["verified"],
@@ -389,28 +439,32 @@ def factorial(out,specs):
                 gpu_count=len(result.get("physical_gpus",[])) or None))
     if not rows:return
     panels=list(dict.fromkeys(r["panel"] for r in rows))
-    f,axes=plt.subplots(len(panels),3,squeeze=False,figsize=(10.7,3.5*len(panels)),layout="constrained")
+    f,axes=plt.subplots(len(panels),4,squeeze=False,figsize=(13.5,3.5*len(panels)),layout="constrained")
     for i,panel in enumerate(panels):
         vals=[r for r in rows if r["panel"]==panel]
         for j,(key,title) in enumerate((("final_p95","Final p95 (s)"),("correct_verified_goodput","Correct verified/s"),
-                                        ("deadline_pass","Verified within deadline"))):
+                                        ("deadline_pass","Verified by deadline"),("accuracy","Final accuracy"))):
             ax=axes[i,j]
-            ax.set(title=title,xticks=range(4),xticklabels=["A\nAgg/orig","B\nAgg/opt","C\nHybrid/orig","D\nHybrid/opt"])
+            ax.set(title=title,xticks=range(4),
+                   xticklabels=["A\nAgg\nOrig","B\nAgg\nReduced","C\nHybrid\nOrig","D\nHybrid\nReduced"])
+            ax.tick_params(axis="x",labelsize=8)
             for n,x in enumerate(vals):
                 if x[key] is not None:
                     ax.bar(n,x[key],color=C["PD"] if x["policy"]=="Original" else C["V"],
                            hatch=None if x["eligible"] else "//")
+            if j>=2:
+                ax.set(ylim=(0,1.05))
+                ax.yaxis.set_major_formatter(PercentFormatter(1))
             if j==2:
                 ax.axhline(.9,color="#506070",ls="--")
-                ax.yaxis.set_major_formatter(PercentFormatter(1))
             if j==0:
                 metadata=[f'{vals[0]["offered"]} requests']
                 if vals[0]["gpu_count"]:
                     metadata.append(f'{vals[0]["gpu_count"]} GPUs at {vals[0]["offered_qps"]:g}/s')
                 if vals[0]["deadline_s"]:
                     metadata.append(f'{vals[0]["deadline_s"]} s deadline')
-                ax.set_ylabel(panel.replace("_"," ")+"\n"+" · ".join(metadata),fontsize=8)
-    f.suptitle("Verification algorithm vs placement · measured; hatched = deadline / warm gate failed")
+                ax.set_ylabel(vals[0]["panel_name"]+"\n"+" · ".join(metadata),fontsize=8)
+    f.suptitle("Verification policy and placement · measured · hatched: failed deadline or warm gate")
     write(out,"08_algorithm_and_system_factorial",f,rows)
 
 

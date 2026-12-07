@@ -27,7 +27,28 @@ Qwen3-8B + Qwen2.5-Math-PRM-7B의 2GPU `(PD)(V)`를 Native Online에서 측정�
 
 3GPU Clean-first의 Native NIXL 카운터는 D 수신 109,112,721,408 bytes와 5,747회 전송을 기록했다. 전송당 평균 Wall은 6.855 ms였다. 실패한 전송은 0회였다. 같은 추적의 요청당 평균 노출 P, D, V는 0.712 s, 6.871 s, 1.049 s였다. NIXL Wall을 해당 Host 값에 다시 더하지 않는다. Native V Sequence Queue는 평균 35.313 ms였다. 이 값도 물리 커널 시간이나 사용자 전체 검증 대기 시간이 아니다.
 
+### 자격을 통과한 3GPU의 25초 관측
+
+독립 Worker의 같은 구성을 새로 시작했다. Qwen3-8B + 7B Scoring PRM, Semantic Beam8 간격 1, 1.65 req/s, N128이다. 도착 구간 안의 첫 25초 이후 25초만 Capture했다. Full PDV의 P, D, V를 각 GPU 한 대에 놓았다. 아래 Host 행은 전체 Profile 요청의 평균이다. Kernel 행은 미리 고정한 구간에서 발생한 GPU 실행의 합집합이다. 두 분모는 다르다.
+
+| 지표 | P | D | V | 기타 |
+|---|---:|---:|---:|---:|
+| 요청당 노출 Host 시간 | 0.702 s | 6.959 s | 1.023 s | 0.663 s |
+| 노출 Host 비중 | 7.51% | 74.45% | 10.95% | 7.09% |
+| 25초 Kernel 활성 시간 | 4.847 GPU-s | 23.179 GPU-s | 13.326 GPU-s | 해당 없음 |
+| 25초 Kernel 활성 수요 비중 | 11.72% | 56.05% | 32.23% | 해당 없음 |
+
+41건이 계측 구간 안에 도착했다. 이 요청들만의 Host V 비중은 11.14%였다. 세 Arm에서 같은 41건을 비교한 계측 변화는 최대 2.80%였다. 전체 추적의 최대 계측 변화는 0.72%였다. 전체 Clean Drift는 최대 2.50%였다. 세 Arm의 검증 완료는 각각 128/128건이었다. 정답은 86/128, 83/128, 86/128건이었다. 기록 누락은 없었다.
+
+서로 다른 D 및 V GPU의 Kernel은 12.474/25.000초 동안 겹쳤다. P와 D는 4.501초, P와 V는 2.480초 같이 실행했다. 구간 내 Kernel Busy Fraction은 P 19.39%, D 92.72%, V 53.30%였다. 이 값은 장치가 하나 이상의 Kernel을 실행한 시간 비율이다. SM 연산 효율이 아니다. 이 실행은 전 구간 최대 처리량 평가가 아니다. 별도 배치 대조에서 Full PDV보다 Hybrid가 p95에 유리했다.
+
+원본: `pdvi_m1_full_window_device_s2/result.json`. Host와 장치의 집계: `review/full_pdv_window_qualified_2005.json`. 실제 캡처 시계열: `review/device_series_full_2005.json`.
+
+2.65 req/s의 2GPU PD/V에서는 24초 관측으로도 물리 수요 자격을 얻지 못했다. Profile의 전체 p50과 p95는 평균 Clean 대비 각각 10.57%, 5.56% 높았다. 같은 창의 64건 p50은 13.55% 높았다. 기록 누락은 없었다. 세 Arm 모두 128/128건을 완료했고 정답은 81/128, 85/128, 85/128건이었다. 정확도 보존 범위 3%p를 넘었다. 이 부하에 물리 비율을 부여하지 않는다. `pdvi_m1_pd_v_near_window_s3/result.json`에 수치가 있다. 앞선 1.65 req/s 측정과 섞지 않는다.
+
 같은 부하의 2GPU Agg DP2에서도 CUPTI Clean/Profile/Clean을 실행했다. 모든 GPU와 역할에 레코드가 있었고 기록 누락은 없었다. 측정 시간 및 지연의 최대 계측 변화는 3.85%였다. Clean의 최대 변화는 4.93%였다. 그러나 정답은 84/128, 86/128, 81/128건으로 3%p 보존 한계를 넘었다. 이 Arm도 `DIAGNOSTIC`이다. 이 커널 기록만으로 같은 GPU에서 G와 V가 연산을 보완한다고 판정하지 않는다. 자격 있는 배치간 공유 자원 측정과 동일 모델 상주 실행 대조를 분리한다.
+
+같은 Agg 부하의 별도 25초 Retry에서는 41건짜리 구간의 계측 변화가 3.64% 이하였다. 기록 누락은 없었다. 하지만 두 전체 Clean의 p50 차이는 5.92%였다. 사전에 정한 5% 이내 요건에 미달했다. `pdvi_m1_agg_window_s2`도 `DIAGNOSTIC`으로 보존한다. 같은 GPU의 역할별 보완 실행을 정량화하지 않았다.
 
 ## 배치 특성: 측정한 대표 구간
 
@@ -42,11 +63,11 @@ Qwen3-8B + Qwen2.5-Math-PRM-7B의 2GPU `(PD)(V)`를 Native Online에서 측정�
 
 7B Scoring PRM은 Prompt Batch가 길어지면 단순한 후보 건수 기준으로 처리 용량을 예측하기 어렵다. Candidate/s가 같아도 문맥 길이 분포가 다를 수 있다. 독립 V Batching의 가치는 실제 Native Online 지연과 Goodput으로 검증해야 한다. 위 행만으로 새로운 Batcher의 승리를 주장하지 않는다.
 
-Typical P의 폭 2에는 Wave 하나가 3.304초 걸린 사례가 있다. 관측 시간과 겹치는 Native JIT 경고가 있다. 여섯 Wave의 p95 2.492초를 정상 포화로 해석하지 않는다. 원본을 보존했다. 폭별 준비 Wave를 늘린 대조를 별도로 등록했다.
+Typical P의 폭 2에는 Wave 하나가 3.304초 걸린 사례가 있다. 관측 시간과 겹치는 Native JIT 경고가 있다. 여섯 Wave의 p95 2.492초를 정상 포화로 해석하지 않는다. 폭별 준비를 네 Wave로 늘린 대조에서도 한 Wave가 3.267초 걸렸다. 해당 Native Iteration은 요청 두 개를 함께 실행했다. 같은 셀에서 나머지 일곱 Wave는 두 Iteration을 썼다. 같은 제출 폭을 준비해도 실제 Native Shape가 다를 수 있다. 두 폭 2 셀을 `DIAGNOSTIC`으로 보존한다. 재준비 원본은 `pdvi_g8_phase_curve_rewarm_s2/closed_wave_curves.json`이다.
 
 Qwen3-14B의 다른 측정에는 실제 Omni-MATH 문맥을 사용했다. Long P는 제출 폭 1에서 13,072 입력 토큰/s, 폭 64에서 46,964 입력 토큰/s였다. Long D는 같은 폭에서 82 및 2,585 출력 토큰/s였다. 14B Typical P의 폭 1과 4에는 JIT 경고가 있었다. 정상 처리량 비교에는 쓰지 않는다. 이 14B 원본과 8B 표의 입력 분포는 다르다. 두 모델 크기의 인과 비교가 아니다. 원본은 `pdvi_g14_omni_phase_curve_s1/closed_wave_curves.json`이다.
 
-V의 문맥 길이 분포만 바꾸는 고정 작업 대조도 수행했다. 각 그룹에 자연 발생한 입력 8개를 넣었다. 그룹별 총 입력 토큰 차이는 1% 이내였다. 한 Native 시작에서 18쌍을 측정했다. 균일 그룹과 혼합 그룹의 Wall 중앙값은 79.895 ms와 75.707 ms였다. 혼합/균일 Paired 중앙 비율은 0.917 [95% CI 0.873, 1.015]이었다. 이 표본에서 같은 토큰 합계의 문맥 분산이 독립적인 성능 차이를 만든다고 확정하지 않는다. 단계별 Closed-wave 용량 차이와 같은 결론이 아니다.
+V의 문맥 길이 분포만 바꾸는 고정 작업 대조도 수행했다. 각 그룹에 자연 발생한 입력 8개를 넣었다. 그룹별 총 입력 토큰 차이는 1% 이내였다. 서로 다른 GPU의 Native 시작에서 각각 18쌍을 측정했다. GPU 3의 균일 및 혼합 그룹 Wall 중앙값은 79.895 ms와 75.707 ms였다. 혼합/균일 Paired 중앙 비율은 0.917 [95% CI 0.873, 1.015]이었다. GPU 7은 72.588 ms와 75.208 ms, 비율 1.039 [95% CI 0.941, 1.137]이었다. 두 CI 모두 1을 포함한다. 같은 토큰 합계의 문맥 분산이 독립적인 성능 차이를 만든다고 결론 내리지 않는다. 단계별 Closed-wave 용량 차이와 같은 결론이 아니다. 원본 지문과 비교는 `review/scoring_length_shape_repeated_1956.json`에 있다.
 
 ## Compute와 메모리 해석
 
@@ -67,6 +88,8 @@ Dense BF16 모델 구조로 계산한 Arithmetic Intensity는 구조적 추정�
 ThinkPRM-1.5B의 생성 비용 Probe는 512토큰 상한을 사용했다. Typical 폭 1에서 중앙 처리량은 390 출력 토큰/s였다. 폭 64에서는 12,450 출력 토큰/s였다. 폭 1에서 관측한 여섯 Critique는 모두 상한에 도달했고 유효 판정은 없었다. 따라서 이 Probe는 생성 커널 비용에 관한 대조다. 실제 TTS 품질을 유지하는 V 정책이 아니다. 폭 32의 GPM 자격 표본에서는 SM Busy 44.96%, Tensor Activity 8.12%, DRAM BW Activity 34.99%였다. 폭 4의 GPM 표본은 Clean Drift가 5%를 넘었다.
 
 `ERR_NVGPUCTRPERM`으로 Nsight Compute 하드웨어 이벤트를 수집할 수 없었다. 설정을 변경하지 않았다. 공개 GPU 지표와 CUPTI 실행 구간은 그 제한과 별개로 사용했다.
+
+공개 API ThinkPRM-1.5B의 별도 30초 장치 창은 부적격이다. Profile은 64건 중 35건을 완료했다. 29건은 Timeout이었다. G의 CUPTI 종료 Receipt도 없었다. Profile 결과와 실패를 저장한 후 마지막 Clean의 준비 중에 해당 Observer Scope만 정상 종료 경로로 중단했다. 원인 내부의 세부 경합은 확인하지 못했다. 이 원본으로 물리 V 비중 또는 GPU 동시 실행을 계산하지 않는다. 다른 Non-profile Quality Panel의 결과와 구분한다.
 
 ## 신규성 경계
 
