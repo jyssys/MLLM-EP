@@ -99,3 +99,28 @@ GPU 0–1의 M3 간격 4, 2–3의 M3 Core, 4–5의 M2 Generative V, 6–7의 M
 대형 M5 TP 개발과 3/4GPU Core 및 3GPU 혼합 Profile은 선행 Scope 완료를 기다린다.
 6/8GPU는 비교 예산과 후보를 등록했으나 아직 실행하지 않았다.
 원래 Checkout HEAD와 Index SHA-256이 그대로임을 확인했다.
+
+## 2026-12-07 22:27 KST
+
+M1 Core의 Fixed Long은 PD/V 한 배치를 N512로 측정했다.
+512/512개가 30초 내 완료했다.
+사용량 653.62 GPU-s에서 기존 일반 관측 및 V 관측과 같은 배치를 골랐다.
+따라서 경험적 첫 후보를 안전할 때 더 빨리 채택하는 정책을 추가했다.
+일반 및 V 관측의 두 대조에 같은 조기 채택 규칙을 적용한다.
+두 정책은 M1/M3 2GPU와 M1 4GPU에서 별도 Scope로 등록했다.
+아직 선택 확인 또는 Final을 시작하지 않았다.
+
+M2 개발 N64에서 PD/V의 Final p95는 58.473초였고 Agg의 p95는 110.100초였다.
+정확도 차이는 +1.56%p [−4.69, +7.81]%p였다.
+품질 비열등성 및 지속 부하의 판정은 보류한다.
+두 배치의 같은 QPS N512 Native Scope가 GPU 4–5에서 진행 중이다.
+
+M4의 이전 0.52 메모리 설정에서 Agg의 V startup 검사가 실패했다.
+Free 40.73 GiB와 요구 41.18 GiB를 서버 로그에 확인했다.
+PD/V는 64/64 검증을 완료했다.
+이전 확인된 0.47 메모리 설정과 Native TP1 Launcher로 두 배치의 대조를 다시 예약했다.
+잘못된 Launcher의 대기는 GPU 예약 전 정확한 Guard만 취소했다.
+
+예정 Final Family는 Core2a, Core2b, M3 간격 4, Core3a, Core4a, 3GPU Mixed, 6GPU 및 8GPU다.
+Core2a·Core2b·Core4a의 새로운 Incumbent 비교를 해당 Family의 Supplement로 포함한다.
+각 Family의 비교 Profile이 끝나면 독립 문제, 코드와 선택을 잠근 뒤 Native 실행을 시작한다.

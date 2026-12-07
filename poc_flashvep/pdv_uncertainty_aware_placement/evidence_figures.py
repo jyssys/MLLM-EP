@@ -23,6 +23,7 @@ POLICIES = {
     "generic": "Matured deadline", "queue": "User backlog", "phase": "User + V backlog",
     "burst": "User + V + burst", "a1_phase": "A1 + user/V backlog", "long": "Fixed long",
     "uniform": "A1 uniform", "joint_scout": "Joint + scout",
+    "incumbent_generic": "Incumbent first: general", "incumbent_phase": "Incumbent first: V",
 }
 
 
@@ -321,7 +322,8 @@ def native(destination, data):
     objective="eligible_goodput"
     rows=[]
     names=("B1_FixedHybrid","profile_tri","profile_emp","profile_halving","profile_generic","profile_queue",
-           "pred_D4","profile_phase","profile_burst","profile_joint_scout")
+           "profile_long","pred_D4","profile_phase","profile_burst","profile_joint_scout",
+           "profile_incumbent_generic","profile_incumbent_phase")
     fig,ax=plt.subplots(figsize=(8.1,4.4))
     for n, name in enumerate(names):
         sample=[c["results"][objective]["methods"][name] for c in all_cells if name in c["choices"]]

@@ -11,9 +11,9 @@ from ..pdv_capacity_aware_placement.optimizer import save, sha
 
 OBJECTIVE = "eligible_goodput"
 BASELINES = ("profile_tri", "profile_emp", "profile_halving", "profile_generic",
-             "profile_queue", "profile_long", "B1_FixedHybrid", "A0", "A1")
+             "profile_queue", "profile_long", "profile_incumbent_generic", "B1_FixedHybrid", "A0", "A1")
 PROPOSED = ("pred_D4", "robust_D4", "profile_a1_phase", "profile_phase",
-            "profile_burst", "profile_joint_scout")
+            "profile_burst", "profile_joint_scout", "profile_incumbent_generic", "profile_incumbent_phase")
 
 
 def summarize(sequence):
@@ -135,7 +135,7 @@ def judge(reports):
         aggregate[objective] = dict(cells=counts, methods=summary)
     complete = {k: [c for c in starts if not c["missing_layouts"]] for k, starts in by.items()}
     comparisons = [compare(complete, a, b, objective=OBJECTIVE)
-                   for a in PROPOSED for b in BASELINES]
+                   for a in PROPOSED for b in BASELINES if a!=b]
     return dict(scope="LOCKED_NATIVE_PAIRED_SELECTION_AND_RESERVATION_COST",
                 objective=OBJECTIVE, aggregate=aggregate,
                 paired_comparisons=[c for c in comparisons if c["included_profiles"]],

@@ -15,7 +15,7 @@ from ..pdv_capacity_aware_placement.online import arrivals
 from ..pdv_capacity_aware_placement.optimizer import group_rank, save, sha
 from ..pdv_capacity_aware_placement.plans import arm, suite
 from ..pdv_dense_motivation.collect import extract
-from .signals import LADDER, valid
+from .signals import LADDER, rates, valid
 
 
 METHODS=("fixed","uniform","halving","generic","queue","verifier","burst","long")
@@ -89,6 +89,20 @@ def ranking(records, *, normalize=False):
     return group_rank(result)
 
 
+def accept_incumbent(row):
+    """Provisionally accept one credible probe, not certify sustained capacity."""
+    if row.get("status")!="COLLECTED" or not row["feasible"] or row["count"]<128:
+        return False
+    observed=row["all_observations"]
+    if len(observed)<3 or row["reason"]!="MATURED_DEADLINE_SUCCESS":
+        return False
+    # An early goodput screen may still miss a faster layout. Do not use a
+    # growing or already-failed incumbent just to claim lower replay cost.
+    windows=[rates(a,b) for a,b in zip(observed[-3:],observed[-2:])]
+    growth=[r["outstanding_per_s"]/max(.001,r["offered_per_s"]) for r in windows]
+    return max(growth)<=.20 and growth[-1]<=.10
+
+
 def arm_window(plan,root,case,n, mode,timeout):
     params=dict(plan["params"])
     params["count"]=n
@@ -149,6 +163,7 @@ def run(plan, root):
     choices=todo.copy()
     skipped=[]
     tried=0
+    early_incumbent=False
     def remain():
         return budget-(monotonic()-start)
     def probe(key, cap, allowed, style):
@@ -178,7 +193,14 @@ def run(plan, root):
         else:
             # Preserve a short measurement for other promising candidates.
             floor=plan["overhead_reserve_s"]+plan["min_rung"]/plan["params"]["qps"]
-            probe(key,plan["max_rung"],max(wall/left,wall-floor*(left-1)),mode)
+            protected=min(left-1,1) if i==0 and plan.get("accept_safe_incumbent") else left-1
+            probe(key,plan["max_rung"],max(wall/left,wall-floor*protected),mode)
+            if (i==0 and plan.get("accept_safe_incumbent") and receipts
+                    and accept_incumbent(receipts[0]["result"])):
+                early_incumbent=True
+                skipped.extend(dict(key=k,why="PROVISIONALLY_ACCEPTED_STABLE_INCUMBENT",
+                                    remaining_wall_s=remain()) for k in todo[i+1:])
+                break
     if mode=="halving" and ranked:
         top=ranked[:max(1,len(ranked)//2)]
         for i,row in enumerate(top):
@@ -200,6 +222,7 @@ def run(plan, root):
     result=dict(scope="NATIVE_OPEN_LOOP_PROFILING_NOT_FINAL",method=mode,gpus=plan["gpus"],picked=picked,
         original_shortlist=choices,status="SELECTED" if picked else "NO_ELIGIBLE_MEASURED_CHOICE",
         ranking=ranked,attempts=receipts,skipped=skipped,reservation_gpu_s=reserved,
+        accepted_incumbent_without_challenger=early_incumbent,
         scout_gpu_s=plan["scout_cost_gpu_s"],total_charged_gpu_s=reserved+plan["scout_cost_gpu_s"],
         cap_gpu_s=plan["budget_gpu_s"],within_cap=reserved+plan["scout_cost_gpu_s"]<=plan["budget_gpu_s"],
         evidence="Actual nested suite times include startup, warm-up, drain and failure. "

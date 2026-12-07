@@ -134,8 +134,10 @@ def repeated_quality(groups, lock, cells):
 
 
 def selected_quality(groups,cells):
-    candidates=("pred_D4","profile_phase","profile_queue","profile_burst","profile_joint_scout")
-    controls=("B1_FixedHybrid","profile_tri","profile_emp","profile_halving","profile_generic","profile_queue")
+    candidates=("pred_D4","profile_phase","profile_queue","profile_burst","profile_joint_scout",
+                "profile_incumbent_generic","profile_incumbent_phase")
+    controls=("B1_FixedHybrid","profile_tri","profile_emp","profile_halving","profile_generic",
+              "profile_queue","profile_long","profile_incumbent_generic")
     data=defaultdict(lambda:defaultdict(list))
     for c in cells:
         arms={r["case"]:r for r in groups[c["experiment"]]}

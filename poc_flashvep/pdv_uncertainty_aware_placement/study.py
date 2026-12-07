@@ -45,6 +45,8 @@ POLICIES={
     "burst":("burst","joint"),
     "long":("long","empirical"),
     "joint_scout":("verifier","joint_scout"),
+    "incumbent_generic":("generic","empirical"),
+    "incumbent_phase":("verifier","empirical"),
 }
 
 
@@ -74,7 +76,10 @@ def setup(root, design, policies, bundle, joint, *, tag, scouting=(), scouts=0, 
         job=spec["pair"]+"_profile_"+tag+"_"+policy
         path=directory/(job+".json")
         template=directory/(job+".template.json")
-        save(template,dict(base,method=mode))
+        values=dict(base,method=mode)
+        if policy in ("incumbent_generic","incumbent_phase"):
+            values["accept_safe_incumbent"]=True
+        save(template,values)
         runmod("policy_plan",["--forecast",prediction,"--template",template,"--rank",order,"--out",path])
         definitions[policy]=dict(job=job,plan=str(path),plan_sha256=sha(path),
                                  physical=base["gpus"],method=mode,rank=order)

@@ -57,3 +57,20 @@ Verdict 시간은 0.351 s와 0.224 s였다.
 
 출처는 `review/dev_3g_mixed_p1/runs.json`, `review/m2_generative_transfer/runs.json`,
 `review/m2_transfer_host_path_audit.json`, `review/m2_generative_transfer_forecast.json`이다.
+
+## M4의 첫 Native 실행 제약
+
+Qwen3-14B와 ThinkPRM-14B의 기존 배치 Preset을 사용했다.
+QPS 0.24의 BoN2에서 PD/V는 64/64개의 검증을 180초 이내 마쳤다.
+Final p95는 74.991초였다. 정확도는 54/64였다.
+Agg는 실행을 시작하지 못했다.
+V Worker 시작 시 GPU의 Free Memory는 40.73 GiB였다.
+기존 0.52 한도가 요구한 시작 여유는 41.18 GiB였다.
+따라서 이 Scope에서 Agg와 PD/V의 성능 비교는 없다.
+
+이 오류는 모델 가중치의 구조적 `MEMORY_INFEASIBLE` 판정이 아니다.
+이전 Campaign의 0.47 V 메모리 설정으로 재등록했다.
+두 배치 모두 같은 0.47 설정과 기존 명시적 KV를 사용한다.
+검증된 TP Launcher에서 TP1 Backend를 사용한다.
+첫 Launcher와 flag 경로가 맞지 않는 대기는 GPU 예약 전에 취소했다.
+시도 및 실패는 해당 Scope의 장부에 유지한다.

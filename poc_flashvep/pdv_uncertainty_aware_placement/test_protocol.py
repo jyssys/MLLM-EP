@@ -4,7 +4,7 @@ import unittest
 
 from .compare_profiles import compare
 from .evaluate import adjudicate
-from .portfolio import rung_limit
+from .portfolio import accept_incumbent, rung_limit
 from .prefix_client import stop_rule
 from .signals import offline_prefixes, snapshot
 
@@ -79,6 +79,14 @@ class Protocol(unittest.TestCase):
         self.assertEqual(r["families"][0]["charges_gpu_s"],[700.,1000.])
         self.assertAlmostEqual(r["families"][0]["cost_saved_fraction"],.30)
         self.assertTrue(r["families"][0]["comparable_pareto_improvement"])
+
+    def test_probe_can_accept_incumbent_only_without_backlog_growth(self):
+        row=dict(status="COLLECTED",feasible=True,count=128,reason="MATURED_DEADLINE_SUCCESS",
+                 all_observations=[point(32,18,8,2,40,0),point(64,27,9,2,80,10),point(128,45,10,1,160,30)])
+        self.assertTrue(accept_incumbent(row))
+        self.assertFalse(accept_incumbent(dict(row,reason="REGISTERED_FIDELITY_CAP")))
+        row["all_observations"][-1]["outstanding"]=26
+        self.assertFalse(accept_incumbent(row))
 
 
 if __name__=="__main__":

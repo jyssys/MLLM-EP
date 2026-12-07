@@ -67,6 +67,7 @@ def options():
     p.add_argument("--seed",type=int,required=True)
     p.add_argument("--deadline",type=int)
     p.add_argument("--warm",type=int,default=48)
+    p.add_argument("--v-utilization",type=float,help="Apply the same Native verifier memory limit to all layouts.")
     p.add_argument("--search",choices=("bon","beam"),default="beam")
     p.add_argument("--arrival",choices=("constant","poisson","bursty"),default="constant")
     p.add_argument("--bon-fraction",type=float,default=0.)
@@ -93,6 +94,10 @@ def main():
         p.error("Seal choice receipts before creating a final native cohort.")
     if a.portfolio and a.qps<=0:
         p.error("Portfolio profiles require open-loop arrival.")
+    if a.v_utilization is not None and not 0<a.v_utilization<1:
+        p.error("Use an explicit verifier utilization fraction between zero and one.")
+    if a.v_utilization is not None and (a.portfolio or a.record_prefix or a.split in ("final","confirm")):
+        p.error("The verifier utilization override uses the pinned TP development control, without prefix replay.")
     layouts={k:LAYOUTS[len(a.gpus)][k] for k in a.layout}
     manifest=a.manifest or f"pdvu_{a.data}_{a.split}"+(f"_load{a.count}" if a.count>128 else "")
     if not manifest.startswith(f"pdvu_{a.data}_{a.split}"):
@@ -102,6 +107,8 @@ def main():
     if len(rows)<a.count:
         p.error("The selected manifest does not have the registered count.")
     opts=gen_options(a,manifest)
+    runtime=({k:[*PAIRS[a.pair].worker_args(),"--v-utilization",str(a.v_utilization)] for k in layouts}
+              if a.v_utilization is not None else None)
     reference=planned_baselines(a,layouts)
     if a.portfolio:
         model=json.loads((a.root/"snapshot_map.json").read_text())
@@ -111,7 +118,7 @@ def main():
                     budget_gpu_s=a.budget_gpu_s,scout_cost_gpu_s=a.scout_gpu_s,overhead_reserve_s=a.overhead_s,
                     candidate_limit=a.candidate_limit,
                     manifests=str(a.root/"workloads"),params=opts,
-                    generator=model[item.generator],verifier=model[item.verifier])
+                    generator=model[item.generator],verifier=model[item.verifier],runtime=runtime)
         validate(config)
     else:
         if a.bon_fraction and not a.record_prefix:
@@ -121,7 +128,7 @@ def main():
             cfg=a.out.with_suffix(".prefix.json")
             optimizer.save(cfg,dict(mode="record",deadline_s=a.deadline,min_rung=32,max_rung=a.count))
             opts["extra"]+=["--prefix-config",str(cfg),"--mix-frame-count",str(a.target_count or a.count)]
-        config=suite(a.pair,layouts,[arm("measured",a.pair,**opts)],port=a.port)
+        config=suite(a.pair,layouts,[arm("measured",a.pair,**opts)],port=a.port,settings=runtime)
     optimizer.save(a.out,config)
     optimizer.save(a.out.with_suffix(".registration.json"),dict(
         epoch=time(),command=vars(a)|{"root":str(a.root),"out":str(a.out),

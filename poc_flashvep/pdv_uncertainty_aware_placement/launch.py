@@ -50,7 +50,7 @@ def main():
         config=json.loads(a.suite.read_text())
         if not config or any(len(c["layout"].split(","))!=len(gpus) for c in config):
             p.error("The recorded suite must match the physical GPU budget.")
-        if any("--gen-tp" in c["worker"] or "--v-tp" in c["worker"] for c in config):
+        if any(set(c["worker"])&{"--gen-tp","--v-tp","--v-utilization"} for c in config):
             p.error("Use the prior TP suite for TP controls.")
         final=any("_final" in x.get("manifest","") or "_confirm" in x.get("manifest","")
                   for c in config for x in c["arms"])
