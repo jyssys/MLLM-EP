@@ -11,7 +11,7 @@
 7. **Scoring PRM에서 물리 기준 Intermediate-low가 관측됐다.** 2GPU PD/V에서 Host V는 10.67%, 물리 V는 33.22%였다. 독립된 3GPU Full PDV의 25초 관측에서는 P 11.72%, D 56.05%, V 32.23%였다. 같은 구간에 도착한 41건의 Host V는 11.14%였다. 서로 다른 D 및 V GPU의 커널은 12.474/25.000초 동안 겹쳤다. 공개 API ThinkPRM Profile은 29/64건이 Timeout이었다. 그 생성형 후보의 물리 비중은 미측정이다.
 8. **검증을 줄인 다음의 잔여 배치 이득은 조건에 따라 작았다.** 독립 4GPU Scoring N512에서 원래 간격의 Hybrid는 Agg보다 p95가 38.56% 짧았다. 간격 4에서는 2.85%였다. 정답 Goodput은 0.58% 높았다. 같은 간격 4의 두 배치는 품질 기준을 통과했다. 알고리즘 변경 자체는 Hybrid에서 품질을 보존했지만 Agg에서는 비열등성이 미입증이다. 생성형의 짧은 상한도 독립 256개에서 비열등성을 입증하지 못했다.
 9. **배치를 연구할 근거와 새 선택기를 연구할 근거가 다르다.** 동일 상주 및 활성 엔진 대조의 p95와 TBT 차이, 장기 부하의 D–V Queue 차이는 배치에 영향을 주는 실제 근거다. 기존 TriInfer-style 적응 기준선도 조사한 Scoring Beam의 유력 배치를 선택했다. 같은 비용에서 이 기준선을 더 자주 이길 수 있다는 근거는 이번 Motivation의 결론이 아니다.
-10. **기존 Method의 소스와 최종 문제 분할을 보존했다.** 이미 예약한 실행은 완료했다. 미예약 Guard 17개만 취소했다. 보존한 12개 실행은 6.090 GPU-hours를 예약했다. 두 프로필 Study의 기존 계획 및 원본 지문을 검증했다. 별도 브랜치를 원격에서 확인한 뒤 새 예약 ID로 같은 계획을 재개한다.
+10. **기존 Method의 소스와 최종 문제 분할을 보존한 상태에서 재개했다.** 이미 예약한 실행은 완료했다. 미예약 Guard 17개만 취소했다. 보존한 12개 실행은 6.090 GPU-hours를 예약했다. 이 연구의 자료를 GitHub 원격에서 확인한 후 2026-12-07 20:56 KST에 원래 Method를 재개했다. 기존 계획 17개를 새 예약 ID로 등록했다. 최초 4개 작업이 예약을 얻었다. 두 Study의 기존 Forecast와 분할을 유지했다.
 
 ## 검증 경계
 
@@ -103,6 +103,8 @@ Method의 주 평가에는 기존 Scoring PRM 작업을 유지한다. Beam8 물�
 | 생성형 검증 최적화 뒤 배치 이득 | HOLD_QUALITY_UNRESOLVED | 짧은 상한의 품질을 보존하지 못했다. 생성형의 장치 부하도 자격을 얻지 못했다. |
 
 Motivation Scope 57개가 모두 종료됐다. 실패한 실행과 GPU 예약 전에 취소한 실행을 포함한다. GPU 예약 비용은 27.356 GPU-hours다. 커널 활성 시간과 Burner 시간은 이 비용과 별개다. 장부에는 Native Online 추적 142개, 고정 품질 대조 41개 및 장치 계측 Receipt 8개가 있다. 서로 다른 추적이 모두 독립 통계 표본이라는 뜻은 아니다.
+
+Method 복귀 원본은 외부 실행 루트의 `review/method_handoff_actual.json`이다. SHA-256은 `2acb0a620f2a90a59cd7dd04ecc6381b6d48dcd59add920dced583139bc556dc`다. 기존 Method Worktree는 `flashvep/pdv-uncertainty-aware-placement`다. Motivation의 첫 원격 자료 SHA는 `9ead16a34d6ebd20db9c16b8f2493da74aef8c1f`다.
 
 ## 원본과 분석
 

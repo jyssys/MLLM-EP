@@ -95,3 +95,7 @@ Beam4의 세 N512 시작에서 같은 Pool 대비 PD/V의 p95 개선 중앙값�
 HTML은 실제 22개 Native 추적과 두 장치 Timeline을 포함한다. 실패한 요청도 Host 선택 패널에 남긴다. 로컬 Viewer 제어, 10개 단위 대조와 A4 영문 PDF 1페이지를 확인했다. 40–60% Host 사례는 제시하지만 품질 통과로 변경하지 않는다.
 
 최종 CSV/PDF와 원격 SHA를 확인한 뒤 Method를 재개한다. 기존 두 Study의 Forecast 및 Profile 계획은 그대로 사용한다. 새 ID는 `_after_motivation1`이다.
+
+## 2026-12-07 20:57 KST
+
+GitHub의 Motivation 브랜치에서 `9ead16a34d6ebd20db9c16b8f2493da74aef8c1f`를 확인했다. 보존한 Method Source 지문과 이전 Checkout을 검증했다. 미예약 작업 17개를 `_after_motivation1` ID로 재등록했다. 네 작업은 승인 GPU 예약을 얻었다. 기존 TriInfer Profile과 다른 종료 결과를 덮어쓰지 않았다. `review/method_handoff_actual.json`에 실제 복귀 시각, 이전 지문 및 두 Study 재연결이 있다.
