@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from ..pdv_capacity_aware_placement.evaluate import pct
+from ..pdv_capacity_aware_placement.evaluate import interval, pct
 from ..pdv_capacity_aware_placement.optimizer import save, sha
 
 
@@ -39,6 +39,12 @@ def cost_of(cell, method):
         # Historical calibration is common, but not priced here.
         return dict(total_gpu_s=0., historic=True, budget_gpu_s=None, within_budget=None)
     return cell["profiling"].get(method.removeprefix("profile_"))
+
+
+def paired_effect(rows, key):
+    values=[r[key] for r in rows if r[key] is not None]
+    return dict(starts=len(values),median=pct(values,.5),mean=sum(values)/len(values) if values else None,
+                mean_ci95=interval(values) if len(values)>=2 else None)
 
 
 def compare(cells, method, baseline, *, objective):
@@ -83,6 +89,8 @@ def compare(cells, method, baseline, *, objective):
             cap_gpu_s=[candidate["budget_gpu_s"], incumbent["budget_gpu_s"]],
             cost_saved_fraction=savings, equal_selection=all(x["same_selection"] for x in rows),
             mean_regret_delta=sum(deltas)/len(deltas) if deltas else None,
+            p95_ratio=paired_effect(rows,"p95_ratio_both_eligible"),
+            goodput_change=paired_effect(rows,"goodput_change_both_eligible"),
             comparable_pareto_improvement=(cap_matched and a_cost <= b_cost and bool(deltas)
                 and all(d <= 1e-12 for d in deltas) and
                 (any(d < -1e-12 for d in deltas) or a_cost < b_cost)),

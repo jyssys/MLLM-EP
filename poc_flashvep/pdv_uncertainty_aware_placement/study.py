@@ -16,6 +16,9 @@ DESIGNS={
                   budget=1470,overhead=170,port=27200,layouts=["gen_v","agg2","pv_d","p_dv"],seed=741231),
     "m3_2g":dict(pair="m3",data="omni",gpus="2,3",qps=1.25,count=512,target=512,
                   budget=1860,overhead=198,port=22000,layouts=["agg2","gen_v","pv_d","p_dv"],seed=741235),
+    "m3_gap4":dict(pair="m3",data="omni",gpus="0,1",qps=1.50,count=512,target=512,
+                  budget=1860,overhead=198,port=30900,layouts=["agg2","gen_v","pv_d","p_dv"],
+                  seed=741237,width=2,interval=4),
     "m1_3g":dict(pair="m1",data="math",gpus="0,1,2",qps=4.10,count=512,target=1024,
                   budget=2480,overhead=180,port=27400,layouts=["agg3","h2v1","h1v2","full"],seed=741241),
     "m1_4g":dict(pair="m1",data="math",gpus="4,5,6,7",qps=4.65,count=512,target=1024,
@@ -51,7 +54,7 @@ def runmod(module,args):
 
 def setup(root, design, policies, bundle, joint, *, tag, scouting=(), scouts=0, scout_cost=0.):
     spec=DESIGNS[design]
-    common=[item for k,v in spec.items() if k in ("pair","data","gpus","qps","count","seed")
+    common=[item for k,v in spec.items() if k in ("pair","data","gpus","qps","count","seed","search","width","interval","warm")
             for item in ("--"+k,v)]
     layout=[item for k in spec["layouts"] for item in ("--layout",k)]
     shared=[*common,*layout,"--root",root,"--split","profile","--target-count",spec["target"],

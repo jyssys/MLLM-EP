@@ -30,6 +30,15 @@ Cold-equivalent는 공유 설정 및 종료 시간을 더한 값이다.
 별도 Cold 예약의 실제 청구와 구분한다.
 모든 비용은 물리 GPU 수를 곱한 예약 시간이다. 커널 시간은 아니다.
 
+별도 Cold 예약에서 완전 Scout 32개를 다시 실행했다.
+32/32개가 검증을 마쳤고 측정 JIT가 없었다.
+실제 예약 비용은 683.568 GPU-s였다.
+이 Scout의 보정 예측은 D 2,871.812, V 후보 54.867, V 입력 16,736.588이었다.
+같은 Target에 대한 상대 오차는 D −0.56%, V 후보 −0.24%, V 입력 +0.14%다.
+이 보정은 등록 시점의 첫 번째 배치 또는 후보 순서를 바꾸지 않았다.
+실제 비교에서는 1,860 GPU-s의 대조군 상한에서 683.568 GPU-s를 차감한다.
+나머지 Profiling 한도는 약 1,176.432 GPU-s다.
+
 ## 해석
 
 초기 두 Round에서 후보 수와 문맥은 일부 관측할 수 있다.
@@ -44,3 +53,5 @@ Cold-equivalent는 공유 설정 및 종료 시간을 더한 값이다.
 `scout_audit.py`는 실제 지문 분리, 중단 수, Warm-up, 비용을 확인한다.
 Source는 `review/m3_cold_scout_audit.json`에 있다.
 실행 Root에는 `m3_dev_pdvu_scout_p1`과 `m3_dev_pdvu_early_p1_after_motivation1` 원자료가 있다.
+독립 Cold Scope는 `m3_dev_pdvu_solosc32_p1`과 같은 ID의 Lease를 참조한다.
+최초 선택과 순위는 `design/core2b_scout.forecast.json`에 있다.

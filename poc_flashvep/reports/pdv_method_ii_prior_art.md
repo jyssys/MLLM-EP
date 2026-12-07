@@ -14,6 +14,11 @@ B6는 동일한 후보 메모리 제약, Phase Capacity 보정 및 제한적인 
 기존 EPD에서는 E가 P와 D 앞에 놓인다. [EPD](https://arxiv.org/html/2501.05460v3).
 
 [DistServe](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)는 P/D 분리와 SLO 중심 자원 최적화를 다룬다.
+[TaiChi](https://arxiv.org/abs/2508.01989)는 TTFT·TPOT 제약에 따라 P/D 집약과 분리의 중간 배치를 사용한다.
+[EAServe](https://pact2026.github.io/program/papers/pact26-final633.pdf)의 HAS는 Stage Capacity로 후보를 줄이고 Bayesian Optimization으로 GPU 할당, Encode Batch 및 Prefill Offload를 함께 선택한다.
+EAServe는 이미 3단계 용량과 후보 측정 비용을 배치에 반영한다.
+EAServe의 Encode는 처음 입력을 처리한다. 반복적인 Search의 V와는 실행 위치가 다르다.
+[AlpaServe](https://www.usenix.org/conference/osdi23/presentation/li-zhouhan)는 여러 모델을 같은 자원에 배치할 때 Burst와 병렬화 비용의 관계를 다룬다.
 [OServe](https://arxiv.org/abs/2602.12151)는 시계열 부하 예측으로 Serving 배치를 바꾼다.
 [ConServe](https://arxiv.org/abs/2606.01839)는 Agent 대화에서 첫 Turn과 이후 Tail을 분리한다.
 ConServe는 비용 예측 대신 관측 가능한 입력 길이와 Decode KV 점유를 사용한다.

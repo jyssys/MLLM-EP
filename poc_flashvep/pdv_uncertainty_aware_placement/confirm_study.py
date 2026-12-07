@@ -95,7 +95,8 @@ def main():
     prefix=spec["pair"]+"_"+a.split+"_"+a.name
     choices=output/(prefix+".choices.json")
     save(choices,receipt)
-    common=[x for k in ("pair","data","gpus","qps") for x in ("--"+k,spec[k])]
+    common=[x for k in ("pair","data","gpus","qps","search","width","interval","warm") if k in spec
+            for x in ("--"+k,spec[k])]
     layouts=[x for k in spec["layouts"] for x in ("--layout",k)]
     cases={}
     for i in range(a.starts):

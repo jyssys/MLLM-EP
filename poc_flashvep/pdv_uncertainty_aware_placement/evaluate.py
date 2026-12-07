@@ -133,6 +133,22 @@ def repeated_quality(groups, lock, cells):
                     for method,samples in methods.items()} for family,methods in families.items()}
 
 
+def selected_quality(groups,cells):
+    candidates=("pred_D4","profile_phase","profile_queue","profile_burst","profile_joint_scout")
+    controls=("B1_FixedHybrid","profile_tri","profile_emp","profile_halving","profile_generic","profile_queue")
+    data=defaultdict(lambda:defaultdict(list))
+    for c in cells:
+        arms={r["case"]:r for r in groups[c["experiment"]]}
+        selections=c["choices"]
+        for x in candidates:
+            for y in controls:
+                if x==y or selections.get(x) not in arms or selections.get(y) not in arms:
+                    continue
+                data[c["family"]][f"{x} vs {y}"].append(problem_pairs(arms[selections[x]],arms[selections[y]]))
+    return {family:{comparison:dict(starts=len(samples),**pool_problem_delta(samples))
+                    for comparison,samples in pairs.items()} for family,pairs in data.items()}
+
+
 def pool_problem_delta(samples):
     problems=defaultdict(list)
     for sample in samples:
@@ -155,7 +171,7 @@ def main():
     out=dict(scope="MEASURED_NATIVE_HELD_OUT",sealed_sha256=sha(a.locked),runs_sha256=sha(a.runs),
         cells=rows,missing_starts=sorted(lock["cases"].keys()-groups.keys()),
         summaries={k:aggregate(rows,k) for k in rows[0]["results"]} if rows else {},
-        repeated_quality=repeated_quality(groups,lock,rows),
+        repeated_quality=repeated_quality(groups,lock,rows),paired_selected_quality=selected_quality(groups,rows),
         caveat="Restricted measured layouts only. Treat correlated starts and small tail samples with caution. "
                "Eligible uses registered raw quality floor; formal -3pp non-inferiority is separate. "
                "Common observation includes the submission span and deadline; registered throughput includes drain.")

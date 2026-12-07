@@ -127,6 +127,7 @@ def development(root, destination):
             for i,r in enumerate(rr):
                 ax.annotate(r["name"],(r["cold_equivalent_gpu_s"],100*r["relative_error"]),
                             xytext=((6,-10) if i!=3 else (6,7)),textcoords="offset points",fontsize=8)
+    ax.margins(x=.095,y=.13)
     ax.axhline(0,color="#4f5258",lw=1)
     axis(ax,"Cold-equivalent scouting cost on one M3 development workload",
          "Signed demand error (%)","GPU-seconds including shared start, warm-up and stop")
@@ -251,6 +252,65 @@ def profiles(destination, portfolio):
     artifact(destination,"06_measured_profile_budget",fig,rows)
 
 
+def sustained_development(root, destination):
+    name="m1_dev_pdvu_4gbeam_p1_after_motivation1"
+    receipt=root/"leases"/(name+".json")
+    if not receipt.is_file() or read(receipt)["status"]!="COLLECTED":
+        return {}
+    import gzip
+    rows=[]
+    fig,axes=plt.subplots(1,2,figsize=(10.1,3.8))
+    sources={}
+    for i,p in enumerate(sorted((root/name).glob("*/measured.json.gz"))):
+        digest=sha(p)
+        sources[str(p)]=digest
+        with gzip.open(p,"rt") as f:
+            raw=json.load(f)
+        cohort=[c for c in raw["profile_receipt"]["checkpoints"] if c["matured"]]
+        out=[dict(layout=p.parent.name,qps=raw["settings"]["qps"],submitted=c["rung"],cut_s=c["cut_s"],
+                  matured=c["matured"],on_time=c["on_time_matured"],
+                  deadline_pass=c["on_time_matured"]/c["matured"],
+                  user_rpc_outstanding=c["outstanding"],d_rpc_outstanding=c["d_outstanding"],
+                  v_rpc_outstanding=c["v_outstanding"],raw_sha256=digest,
+                  evidence="MEASURED_NATIVE_DEVELOPMENT_CONTINUATION") for c in cohort]
+        rows.extend(out)
+        for ax,k,scale in zip(axes,("deadline_pass","v_rpc_outstanding"),(100,1),strict=True):
+            ax.plot([x["submitted"] for x in out],[x[k]*scale for x in out],
+                    label=p.parent.name, color=PALETTE[i], marker="o")
+    axes[0].axhline(90,color="#515760",lw=1,ls="--")
+    axis(axes[0],"Matured request deadline rate","Finished within 30 s (%)","Requests already submitted")
+    axis(axes[1],"Verification work awaiting completion","Outstanding V RPCs (host)","Requests already submitted")
+    axes[1].legend(frameon=False,ncols=2)
+    fig.suptitle("Same execution continued at 4.65 requests/s on 4 GPUs — development",fontsize=11)
+    artifact(destination,"09_sustained_development_queue",fig,rows)
+    return sources
+
+
+def oracle_decomposition(root, destination):
+    sources={}
+    full=[]
+    fig,axes=plt.subplots(1,2,figsize=(11.2,3.8),sharey=True)
+    names=("A0","A1","O1","O2","O3","O4","O2_O3_O4","O5")
+    labels=("A0","A1","O1","O2","O3","O4","O2+3+4","O5")
+    for ax,tag in zip(axes,("core","broad"),strict=True):
+        p=root/"historical"/f"{tag}_oracles.json"
+        sources[str(p)]=sha(p)
+        data=read(p)["results"]["2"]["summary"]
+        observed=[data[k] for k in names]
+        ax.bar(range(len(names)),[100*r["regret_p95"] for r in observed],
+               color=[PALETTE[0] if k.startswith("A") else PALETTE[2] for k in names],zorder=3)
+        n=observed[0]["eligible"]
+        ax.set_xticks(range(len(names)),labels,rotation=25)
+        ax.set_ylim(0,106)
+        axis(ax,f"{tag.capitalize()}: {n} eligible archived starts", ylabel="p95 regret (%)")
+        full.extend(dict(table=tag,model=k,regret_p95=r["regret_p95"],regret_median=r["regret_median"],
+                         regret_worst=r["regret_worst"],eligible=r["eligible"],missed=r["missed"],
+                         scope="OFFLINE_ORACLE_OR_ARCHIVED_BASELINE") for k,r in zip(names,observed,strict=True))
+    fig.suptitle("Archived oracle decomposition — not deployable prediction",fontsize=11)
+    artifact(destination,"10_offline_oracle_decomposition",fig,full)
+    return sources
+
+
 def native(destination, data):
     all_cells = [c for s in data for c in s["cells"] if not c["missing_layouts"]]
     if not all_cells:
@@ -299,6 +359,8 @@ def native(destination, data):
 def render(root, out, studies, heldout):
     out.mkdir(parents=True,exist_ok=True)
     sources=development(root,out)
+    sources.update(sustained_development(root,out))
+    sources.update(oracle_decomposition(root,out))
     locks=[read(path) for path in heldout]
     if any(v["scope"]!="MEASURED_NATIVE_HELD_OUT" for v in locks):
         raise ValueError("Native figures require locked held-out reports.")

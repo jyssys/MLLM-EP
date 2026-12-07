@@ -21,6 +21,8 @@
 6. `confirm_study`로 배치 선택, 소스, Receiver와 Final 분할을 고정한다.
 7. `launch --final-lock`으로 새 문제의 각 배치를 실행한다.
 8. 이전 `measure`로 Native Metric을 모은 뒤 `evaluate`로 선택과 실측을 비교한다.
+9. `compare_profiles`, `budget_receipts`, `forecast_eval`로 실제 비용과 잠근 선택을 감사한다.
+10. `evidence_figures`로 영어 PNG·PDF·CSV 및 외부 의존성이 없는 HTML을 생성한다.
 
 각 모듈의 `--help`에 입력 경로와 선택지가 있다.
 기본 Candidate는 기존 Native TP1 Worker를 사용한다.
@@ -37,4 +39,10 @@ GPU 없이 시간 순서 검사를 실행할 수 있다.
 
 ```sh
 python -B -m poc_flashvep.pdv_uncertainty_aware_placement.test_protocol
+```
+
+Viewer는 Node와 실제 생성 HTML을 사용해 모든 등록 Filter를 검사할 수 있다.
+
+```sh
+node poc_flashvep/pdv_uncertainty_aware_placement/test_viewer.cjs /absolute/path/pdv_adaptive_placement_interactive.html
 ```

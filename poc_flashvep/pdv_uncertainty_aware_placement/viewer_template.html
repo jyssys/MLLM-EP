@@ -80,7 +80,8 @@ const clean=arr=>[...new Set(arr)].sort((a,b)=>String(a).localeCompare(String(b)
 const filters={};
 const fields=[
   ["model","Model pair",s=>s.design.pair.toUpperCase()],
-  ["search","Search",s=>s.design.mix ? "Beam / BoN mixture" : (s.design.search||"Beam")],
+  ["search","Search",s=>s.design.mix ? "Beam / BoN mixture" :
+    (s.design.search||"Beam")+" "+(s.design.width||4)+" / interval "+(s.design.interval||1)],
   ["data","Dataset",s=>s.design.data==="omni"?"Omni-MATH":"MATH"],
   ["rate","Offered requests/s",s=>s.design.qps],
   ["gpus","Physical GPUs",s=>s.design.gpus.split(",").length],
