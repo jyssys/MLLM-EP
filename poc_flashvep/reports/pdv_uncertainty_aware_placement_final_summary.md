@@ -63,6 +63,16 @@ D4는 34.08%, 22.77%, 28.01%였다.
 이 비용은 Scout 사용 정책의 1,860 GPU-s 총 상한에 포함했다.
 내부 데이터의 길이 보정과 유료 Profile 뒤의 Placement 선택을 별도로 평가한다.
 
+M3 Omni-MATH의 새 Final 세 번에서 D6의 D 출력 오차는 −2.62%∼−1.71%였다.
+V 입력 오차는 −1.82%∼−1.45%였다.
+A1의 같은 오차는 각각 −42.21%∼−41.67% 및 −27.69%∼−27.42%였다.
+예측 정확도는 개선됐다.
+그러나 고정한 유료 Profile은 1,378.892 GPU-s를 썼고 첫 순위 Agg를 직접 시험하지 않았다.
+선택한 PD/V의 Regret은 세 번 모두 100%였다.
+세 번 모두 Agg만 적격이었다.
+B6와 일반 Queue는 Agg를 선택했다.
+[Scouting과 실제 선택](pdv_uncertainty_aware_scouting_summary.md).
+
 ## B. Adaptive Profiling과 C. Burst
 
 짧은 Probe 뒤 Drain을 하고 새 서버를 켜는 측정은 계속된 Search가 아니다.
