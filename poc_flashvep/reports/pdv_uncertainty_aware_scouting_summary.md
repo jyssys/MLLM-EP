@@ -73,3 +73,11 @@ Scout 비용이 남은 Probe의 유효 순서를 바꾼 것이다.
 순위와 Scout 비용을 그대로 두고 동시에 고려할 후보를 두 개로 줄인 개발 대조를 등록했다.
 최초 독립 Final의 선택 또는 문제 집합에는 이 새 대조를 넣지 않았다.
 개발 자료는 `m3_profile_core2b_scout_joint_scout/choice.json` 및 별도 등록 대조 `m3_profile_core2b_scout_rankfirst`다.
+
+두 후보 대조에서 첫 Agg Probe가 실행됐다.
+유효 검증은 128/128개였고 Final p95는 49.090초였다.
+Scout 683.568 GPU-s를 포함한 실제 예약 청구는 1,368.280 GPU-s였다.
+이 Probe는 Agg를 선택했다.
+같은 순위와 비용 상한의 세 후보 계획은 PD/V를 선택했다.
+순위를 바꾸지 않아도 예산 배정이 선택을 바꾼 실측 반례다.
+어느 배치가 최종 부하에서 더 좋은지는 이 개발 Profile만으로 결정하지 않는다.

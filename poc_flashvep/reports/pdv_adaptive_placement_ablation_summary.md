@@ -113,5 +113,33 @@ N64 예측과 N512 측정의 지평은 다르다.
 이 비교는 정밀 용량을 새로 피팅한 결과가 아니다.
 이는 `MEASURED_NATIVE_DEVELOPMENT_TRANSFER`다. 새로운 Optimizer의 독립 우위를 입증하지 않는다.
 
+D4가 사용한 Native 단독 Profile의 최대 제출 폭은 4였다.
+Critique Decode의 실측 Client 처리율은 332.92 tokens/s였다.
+N512의 단일 전용 V는 같은 실행의 내부 세 창에서 860.35, 806.00, 786.98 Critique tokens/s를 완료했다.
+이 값은 해당 부하의 관측 처리율이다. 최대 처리 용량 또는 물리 Kernel 처리율이 아니다.
+전용 V에서 Native Iteration Token 수의 76.19%는 8개 초과 16개 이하였다.
+이 카운터는 Prefill 및 Decode Token을 포함한다.
+동시 Sequence 수의 직접 계측은 아니다.
+따라서 폭 4 단독 Probe의 처리율을 실제 배치의 상한처럼 적용하기 어렵다.
+수요 예측 오차만으로 두 배치의 False-infeasible을 설명할 수는 없다.
+
 원본 Index는 `review/m2_sustained_index/runs.json`이다.
 SHA-256은 `36e1cab3beca142411f11d042d6d93df9841891f057d1800d9a5880591f87c3a`다.
+
+## M4 retune: 실제 두 배치 실행
+
+Qwen3-14B와 ThinkPRM-14B에서 두 배치의 V 메모리 설정을 모두 0.47로 고정했다.
+GPU 0–1, 0.24 req/s, BoN2, 64개를 사용했다.
+별도 고정 설정에서 Warm-up 32개를 실제로 실행했다.
+두 배치는 Warm-up 및 측정 JIT Gate를 통과했다.
+이 결과는 앞선 0.52 Startup 실패를 구조의 영구적 메모리 불가능으로 보지 않을 근거다.
+
+Agg와 PD/V 각각 64/64개가 180초 내 유효 검증을 완료했다.
+Final p95는 147.145초와 68.417초였다.
+정답 수는 54개와 51개였다.
+paired 정확도 차이는 −4.69%p [95% CI −12.50, +1.56]%p다.
+비열등성을 확인하지 못했다.
+평균 V Critique도 요청당 2,990.33 → 2,700.19토큰으로 달랐다.
+동일 예산을 사용했지만 실제 작업량까지 같지는 않았다.
+64개 단일 시작이 증명하는 범위는 실행 가능성과 진단용 지연 차이다.
+M4의 품질 보존 및 장기 용량은 판정하지 않는다.
