@@ -50,6 +50,24 @@ M1 Beam4 간격 1과 4.10 req/s의 Core3a에서 Burst 정책을 실행했다.
 원본 감사 파일은 `review/core3a_burst_actual_actions.json`이다.
 SHA-256은 `9c5b1de2a8a688f156b448153d2dcdc5cc725f231e2830962fd553941d326258`다.
 
+## Bursty 도착과 혼합 Search의 새 Native Profile
+
+Beam4에 Best-of-4 25%를 섞은 등록 부하를 사용했다.
+GPU 세 대와 계획 평균 3.85 req/s의 Bursty 도착선이다.
+Burst 정책은 2,440 GPU-s 상한 중 1,602.144 GPU-s를 예약했다.
+세 후보를 각각 N128까지 관측했다.
+세 후보의 Drain 포함 30초 검증은 각각 128/128개였다.
+정책은 2PD/1V를 골랐다.
+사용자 Queue와 V Queue 추가의 실제 Scope도 같은 2PD/1V를 골랐다.
+
+이 Scope의 실제 관측 시점은 9개다.
+위 일정 도착 대조와 합한 22개 관측 시점에서 Burst를 뺀 규칙과 정지·연장이 모두 같았다.
+이는 관측한 Prefix에서의 행동 대조다.
+추가 비용이나 새 배치 선택을 Burst 항목의 독립 이득으로 계산하지 않는다.
+
+두 Scope의 감사 파일은 `review/core3_and_mixed_burst_native_audit.json`이다.
+SHA-256은 `7b38e84f43c33914abce243151aa58e2d339f64d478376ef9274057e0d26b537`다.
+
 ## 재현
 
 기존 원본 출처와 Native Receipt는 `historical/burst_audit.json`에 있다.

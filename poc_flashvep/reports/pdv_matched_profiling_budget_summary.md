@@ -159,7 +159,7 @@ V 신호는 어느 시점의 연장과 중단도 독립적으로 바꾸지 않�
 
 추가 대조는 가장 긴 관측을 실제로 요청한 후보만 최종 선택에 남긴다.
 마지막 관측에 적격 후보가 없으면 보류한다.
-이 규칙을 두 Family의 Final 잠금 및 측정 전에 기록했다.
+이 규칙을 각 Family의 Final 잠금 및 측정 전에 기록했다.
 처음 등록한 선택과 실제 Profile은 보존했다.
 추가 Native Profile을 실행하지 않았다.
 
@@ -167,12 +167,20 @@ V 신호는 어느 시점의 연장과 중단도 독립적으로 바꾸지 않�
 |---|---|---|---:|
 | M1 3GPU, 4.10 req/s | 1PD/2V | 2PD/1V | 2,348.012 GPU-s |
 | M1 4GPU, 4.65 req/s | 3PD/1V | 2PD/2V | 2,898.901 GPU-s |
+| M1 혼합 3GPU, 3.85 req/s | Agg DP3 | 2PD/1V | 2,303.258 GPU-s |
 
-두 선택은 이미 완료한 Native Profile만 사용한다.
-이 값은 Final 성능 비교가 아니다.
-후보별 긴 Native 결과로 두 선택을 대조한다.
+선택은 이미 완료한 Native Profile만 사용한다.
+3GPU 4.10 req/s의 Final 세 시작에서는 두 선택 모두 부적격이었다.
+해당 네 후보에 적격이 없어 Regret은 정의하지 않았다.
+4GPU 세 시작에서 원래 선택은 적격을 놓쳤다.
+마지막 Rung만 유지한 선택은 세 시작 모두 2PD/2V를 골랐다.
+해당 Scope에서 Regret은 0%였다.
+같은 Probe의 결정 규칙 차이다. Verification 신호의 이득이 아니다.
+
 등록은 `design/core3a_strict_halving_prelock.json` 및 `design/core4a_strict_halving_prelock.json`이다.
 두 SHA-256은 각각 `9c18afa99b92f7180879c659f7ee502915b0cc020fd02f63e947bc0e2f008ede`, `ab65f7cafaf0d0bcdb21495a7020c282118d473e16b5db23bc0511a0e0be7da8`다.
+혼합 부하의 등록 파일은 `design/mixed3a_strict_halving_prelock.json`이다.
+SHA-256은 `6e8859872133454b3881a950c5a7eada3512443327ac3e7723f2495fd9fadf40`다.
 
 ## 4GPU: 먼저 끝난 독립 Profile
 
