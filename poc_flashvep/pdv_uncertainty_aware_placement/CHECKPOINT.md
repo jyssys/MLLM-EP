@@ -238,3 +238,28 @@ Hidden Demand 요청을 독립 Ablation으로 추가했다.
 새 MATH 확인 분할은 기존 최종 문제와 별개다.
 3GPU D/V Capacity 축 대조 뒤 해당 추가 Profile을 실행한다.
 현재 관련 대기와 확인 Scope는 독립적으로 등록돼 있다.
+
+## 2026-12-08 00:55 KST
+
+일부 등록 후 수집을 기다리던 Terminal Session이 Exit 143으로 종료됐다.
+독립 GPU Scope의 Process는 유지됐다.
+진행 중인 실험을 중단하거나 다시 제출하지 않았다.
+`analysis.durable_release`로 기다리던 수집기만 복구했다.
+이 수집기는 원래 Study, Profile 완료 Receipt 및 선택 잠금을 사용한다.
+이미 등록한 Scope는 다시 제출하지 않는다.
+살아 있는 기존 수집기를 기다린 뒤 필요한 경우에만 인계한다.
+실제 GPU 예약 정책과 최종 시간 제한은 바꾸지 않았다.
+복구 Receipt는 `controller_release_resume_0054/spawn.json`이다.
+
+기존 Hold-out 잠금 네 개의 Source 지문 152개를 검사했다.
+불일치가 없었다.
+원래 Checkout의 HEAD와 Index SHA-256도 그대로다.
+GPU Scope가 반환한 빈 장치의 승인 Burner를 다시 올리는 보조 감시를 넣었다.
+기존 GPU Lock을 얻고 비어 있음을 확인한 경우에만 동작한다.
+실행 중인 Process에 신호를 보내지 않는다.
+
+같은 과거 Arm 151개에서 위험 점수의 변화가 조기 종료를 바꾸는지 확인했다.
+일반 사용자 Queue는 잘못된 조기 성공을 7개에서 1개로 줄였다.
+예상 제출량 차이를 더해도 그 한 개는 남았다.
+이때 실제 장기 통과 Arm 두 개를 더 관측하도록 제안했다.
+이는 회고 대조다. Native 선택 및 추가 비용을 측정한 결과가 아니다.
