@@ -10,8 +10,10 @@ from .extended_viewer import profile
 
 
 MODES=("ready","cadence","search")
-CONTROLS=("profile_tri","profile_emp","profile_halving","profile_queue","profile_phase",
-          "profile_incumbent_generic","B1_FixedHybrid","B7_Empirical")
+CONTROLS=("profile_tri","profile_emp","profile_halving","profile_generic",
+          "profile_queue","profile_phase","profile_a1_phase","profile_long",
+          "profile_incumbent_generic","profile_incumbent_phase",
+          "B1_FixedHybrid","B7_Empirical")
 
 
 def audit(root,registry,heldout):
@@ -28,17 +30,21 @@ def audit(root,registry,heldout):
                  for a,c in log if c["action"]["reason"]=="EXTEND_FROZEN_RELEASE_RISK"]
         durations=[c["decision_overhead_s"]*1000 for _,c in log]
         total=r["reserved_gpu_s"]+r["scout_gpu_s"]
-        results[mode]=dict(scope=r["scope"],chosen=r["chosen"],reservation_gpu_s=r["reserved_gpu_s"],
+        results[mode]=dict(scope=r["scope"],status=r["state"],chosen=r["chosen"],
+            reservation_gpu_s=r["reserved_gpu_s"],
             scout_gpu_s=r["scout_gpu_s"],cap_gpu_s=r["cap_gpu_s"],within_cap=total<=r["cap_gpu_s"],
             raw_sources={k:r[k] for k in ("plan_sha256","lease_sha256","choice_sha256")},
-            measured_attempts=[dict({k:a[k] for k in ("candidate","rung","count","status","reason")})
+            measured_attempts=[{k:a[k] for k in ("candidate","rung","count","status","reason","cost")}
                                for a in r["attempts"]],
-            checkpoints=len(log),risk_evaluated=len(signals),
+            checkpoints=len(log),risk_evaluated=len(signals),attempt_cost_gpu_s=sum(
+                a["cost"] for a in r["attempts"]),
             fallbacks=sum(s["fallback"] for s in signals),
             extended_by_risk=effects,decision_overhead_ms=summarize(durations))
     paired=[]
     missing=[]
     proof=None
+    confirms=[]
+    tracked=(*CONTROLS,*(f"profile_hidden_{m}" for m in MODES))
     if heldout:
         truth=read(heldout)
         if truth["scope"]!="MEASURED_NATIVE_HELD_OUT" or any(
@@ -47,6 +53,22 @@ def audit(root,registry,heldout):
             raise ValueError("Use the separately locked Hidden Demand confirmation.")
         proof=sha(heldout)
         missing=truth["missing_starts"]
+        for cell in truth["cells"]:
+            obj=cell["results"][OBJECTIVE]
+            comparison={}
+            for policy in tracked:
+                if policy not in obj["methods"]:
+                    continue
+                r=obj["methods"][policy]
+                cost=cell["profiling"].get(policy.removeprefix("profile_"))
+                comparison[policy]=dict(**{k:r[k] for k in
+                    ("key","eligible","observed","regret","p95_ms","goodput","missed","false_feasible")},
+                    profiling_gpu_s=cost["total_gpu_s"] if cost else None,
+                    profiling_cap_gpu_s=cost["budget_gpu_s"] if cost else None)
+            confirms.append(dict(experiment=cell["experiment"], restricted_best=obj["restricted_best"],
+                missing_layouts=cell["missing_layouts"], methods=comparison,
+                diagnostic_layouts=sorted(k for k,m in cell["metrics"].items()
+                                          if not m["qualified_warm"])))
         groups=cells_by_family([(heldout,truth)])
         for mode in MODES:
             for base in (*CONTROLS,*(f"profile_hidden_{m}" for m in MODES if m!=mode)):
@@ -55,7 +77,7 @@ def audit(root,registry,heldout):
                     paired.append(result)
     return dict(scope="ACTUAL_NATIVE_PROFILE_ABLATION_AND_SEPARATE_CONFIRMATION",
                 registry_sha256=sha(registry),profiles=results,comparison=paired,
-                heldout_sha256=proof,missing_confirmation_starts=missing,
+                heldout_sha256=proof,missing_confirmation_starts=missing,confirmation=confirms,
                 boundary="The registered cap is not an equal actual expense. Preserve each reservation. "
                          "A checkpoint prediction does not imply the policy changed. Reused prior "
                          "baseline receipts were charged at original cost; the hold-out is independent.")

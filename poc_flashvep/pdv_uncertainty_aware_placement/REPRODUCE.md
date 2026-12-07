@@ -141,4 +141,14 @@ Native HTTP에 추가 Warm 요청을 제출한 뒤 기존 Warm-up과 측정을 �
   --root "$PDVU_ROOT" --receipt "$PDVU_ROOT/design/m1_dev_hidden_capacity_axes.control.json" \
   --index "$PDVU_ROOT/review/hidden_capacity_axes/runs.json" \
   --out "$PDVU_ROOT/review/example_hidden_axes"
+
+"$PDVU_CTL" -B -m "$PDVU_MODULE.analysis.hidden_native_audit" \
+  --root "$PDVU_ROOT" --registry "$PDVU_ROOT/design/hidden_matched_native_reg_v1.json" \
+  --heldout "$PDVU_ROOT/review/hidden_matched_heldout/heldout.json" \
+  --out "$PDVU_ROOT/review/example_hidden_native.json"
 ```
+
+세 번째 명령은 실제 예약 비용과 관측 시점의 정지 또는 연장 사유를 추출한다.
+동일한 상한은 동일한 지출을 뜻하지 않는다.
+새 정책이 직접 발생시킨 연장과 기존 Queue 규칙의 연장을 분리한다.
+이전 Profile을 재사용한 기준선에는 기존 실제 Profile 비용을 적용한다.

@@ -87,20 +87,87 @@ def native_axes(path, out, tag):
     artifact(out,"15_hidden_native_release_"+tag,fig,rows)
 
 
+def matched_policies(path, out):
+    data=read(path)
+    if data["scope"]!="ACTUAL_NATIVE_PROFILE_ABLATION_AND_SEPARATE_CONFIRMATION":
+        raise ValueError("Use the actual profiling and independent confirmation audit.")
+    valid=[c for c in data["confirmation"] if not c["missing_layouts"]]
+    if not valid:
+        return
+    policies=(
+        ("B1_FixedHybrid","Fixed hybrid"),
+        ("profile_tri","TriInfer-style"),
+        ("profile_emp","Empirical replay"),
+        ("profile_halving","Successive halving"),
+        ("profile_queue","User queue"),
+        ("profile_phase","User + V queue"),
+        ("profile_incumbent_generic","Incumbent first"),
+        ("profile_hidden_ready","Observed D/V + ready"),
+        ("profile_hidden_cadence","+ expected release"),
+        ("profile_hidden_search","+ recurrent path"),
+    )
+    rows=[]
+    labels=[]
+    caps=set()
+    fig, axes=plt.subplots(1,2,figsize=(10.0,4.9),sharey=True)
+    for key,label in policies:
+        matches=[(c["experiment"],c["restricted_best"],c["diagnostic_layouts"],c["methods"][key])
+                 for c in valid if key in c["methods"]]
+        if not matches:
+            continue
+        amounts={(r["profiling_gpu_s"],r["profiling_cap_gpu_s"]) for _,_,_,r in matches}
+        if len(amounts)!=1:
+            raise ValueError("Each reserved profiling decision is charged once.")
+        cost,cap=amounts.pop()
+        y=len(labels)
+        labels.append(label)
+        color=PALETTE[2] if key.startswith("profile_hidden_") else PALETTE[0]
+        if cost is not None:
+            axes[0].barh(y,cost,color=color,alpha=.82,height=.63)
+            caps.add(cap)
+        else:
+            axes[0].text(20,y,"Prior calibration; no new probe",va="center",fontsize=8)
+        observed=False
+        for j,(exp,best,diagnostic,r) in enumerate(matches):
+            rows.append(dict(policy=key, label=label, experiment=exp,
+                restricted_best=best, runtime_diagnostic=r["key"] in diagnostic, **r))
+            if r["regret"] is not None:
+                observed=True
+                axes[1].scatter(100*r["regret"],y+.16*(j-(len(matches)-1)/2),
+                                color=color,marker="x" if r["key"] in diagnostic else
+                                ("o" if j==0 else "s"),s=34)
+        if not observed:
+            axes[1].text(2,y,"No eligible measured reference",va="center",fontsize=8)
+    if len(caps)==1 and None not in caps:
+        axes[0].axvline(next(iter(caps)),color="#666666",lw=1,ls="--",label="Registered cap")
+        axes[0].legend(frameon=False,fontsize=8,loc="lower right")
+    axes[0].set_yticks(range(len(labels)),labels)
+    axes[0].invert_yaxis()
+    axes[1].set_xlim(-5,105)
+    axis(axes[0],"Actual profiling reservation",xlabel="GPU-seconds (not kernel time)")
+    axis(axes[1],"Independent confirmation",xlabel="Restricted placement regret (%)")
+    fig.suptitle(f"Matched-cap profile ablation · {len(valid)} complete Native starts",fontsize=11)
+    artifact(out,"16_hidden_policy_native_profile_vs_regret",fig,rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ablation", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--axes",type=Path,action="append",default=[])
+    parser.add_argument("--matched",type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     render(args.ablation, args.out)
     for source in args.axes:
         native_axes(source,args.out,source.parent.parent.name)
+    if args.matched:
+        matched_policies(args.matched,args.out)
     save(args.out/"hidden_figure_sources.json", dict(input_sha256=sha(args.ablation),
         generator_sha256=sha(Path(__file__)), source=str(args.ablation),
         axes_inputs={str(p):sha(p) for p in args.axes},
-        outputs={p.name:sha(p) for p in args.out.iterdir() if p.name.startswith(("13_","15_"))}))
+        matched_input={str(args.matched):sha(args.matched)} if args.matched else {},
+        outputs={p.name:sha(p) for p in args.out.iterdir() if p.name.startswith(("13_","15_","16_"))}))
 
 
 if __name__ == "__main__":
