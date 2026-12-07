@@ -31,9 +31,29 @@ Burst는 Average Capacity만으로 Verification Tail을 설명하기 어려운 �
 이 관측으로 Method C의 독립 이득을 입증할 수 없다.
 실제 신규 Burst Traffic과 동일 비용 대조는 Native Held-out 보고서에서 별도로 판단한다.
 
+## 3GPU의 새 Native Profile
+
+M1 Beam4 간격 1과 4.10 req/s의 Core3a에서 Burst 정책을 실행했다.
+실제 Profile 예약은 2,301.738 GPU-s였다. 상한은 2,480 GPU-s다.
+정책은 Agg와 2PD/1V를 각각 N512까지 관측했다.
+마지막 1PD/2V는 잔여 예산으로 N128까지만 관측했다.
+마지막 시점에 마감이 지난 요청은 5개였다.
+정책은 제출 종료 후의 128/128 마감 완료를 반영해 1PD/2V를 골랐다.
+이것은 N1,024 지속 부하에서 검증한 결과가 아니다.
+
+실제로 수집한 13개 시점에서 같은 Queue 규칙을 다시 적용했다.
+전체 사용자 Queue, V Queue 추가, Burst 추가의 정지·연장 행동은 모두 같았다.
+실제 로그의 Burst 행동도 이 계산과 모두 일치했다.
+따라서 이 Scope의 선택을 Burst 신호에 귀속할 수 없다.
+다른 규칙의 반사실 예약 비용이나 이후 Queue는 측정하지 않았다.
+
+원본 감사 파일은 `review/core3a_burst_actual_actions.json`이다.
+SHA-256은 `9c5b1de2a8a688f156b448153d2dcdc5cc725f231e2830962fd553941d326258`다.
+
 ## 재현
 
 기존 원본 출처와 Native Receipt는 `historical/burst_audit.json`에 있다.
 `burst_audit.py`는 같은 입력과 점수 차이를 검사한다.
 `trace_facts.py`는 50ms, 100ms, 500ms 및 1s의 V 도착을 별도로 기록한다.
 `queue_ablation.py`는 기존 Trace의 특성 비교를 재현한다.
+`analysis.burst_native_attribution`은 이미 끝난 Native Profile에서 같은 관측 시점의 행동을 대조한다.
