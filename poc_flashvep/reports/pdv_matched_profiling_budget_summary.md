@@ -173,3 +173,30 @@ V 신호는 어느 시점의 연장과 중단도 독립적으로 바꾸지 않�
 후보별 긴 Native 결과로 두 선택을 대조한다.
 등록은 `design/core3a_strict_halving_prelock.json` 및 `design/core4a_strict_halving_prelock.json`이다.
 두 SHA-256은 각각 `9c18afa99b92f7180879c659f7ee502915b0cc020fd02f63e947bc0e2f008ede`, `ab65f7cafaf0d0bcdb21495a7020c282118d473e16b5db23bc0511a0e0be7da8`다.
+
+## 4GPU: 먼저 끝난 독립 Profile
+
+M1, Beam4 간격 1, 4.65 req/s 및 GPU 4–7이다.
+동일 상한은 3,220 GPU-s다.
+아래 비용은 각 실제 Scope의 예약이다.
+
+| 정책 | 선택 | 예약 GPU-s | 3PD/1V의 실제 관측 건수 |
+|---|---|---:|---:|
+| TriInfer-style | Agg | 2,459.224 | 64 |
+| 경험적 균등 | 2PD/2V | 2,920.530 | 시험하지 않음 |
+| 등록 Halving | 3PD/1V | 2,898.901 | 64 |
+| 일반 마감 기반 적응 | 2PD/2V | 2,454.648 | 256 |
+| 사용자 Queue | 2PD/2V | 2,825.026 | 512 |
+| 사용자 및 V Queue | 2PD/2V | 2,834.237 | 512 |
+
+두 Queue 정책이 3PD/1V를 N512까지 관측했다.
+사용자 Queue만 쓰는 실행의 N512에서 264/512개가 마감 안에 완료됐다.
+V Queue를 함께 쓰는 실행의 3PD/1V는 측정 중 JIT가 있었다.
+이 JIT Arm을 적격 장기 성능으로 사용하지 않는다.
+일반 마감 기반 정책도 이 조건에서는 같은 2PD/2V를 골랐다.
+추가 V 신호가 더 좋은 배치를 골랐다는 근거는 아니다.
+
+TriInfer-style과 일반 적응은 예약 차이가 4.576 GPU-s였다.
+그러나 첫 후보 목록이 달랐다.
+선택 차이를 관측 길이나 Queue 신호의 단독 효과로 해석하지 않는다.
+이 표의 선택을 같은 독립 Final 문제에서 확인한다.
