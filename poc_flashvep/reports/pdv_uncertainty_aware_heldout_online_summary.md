@@ -141,6 +141,35 @@ Agg에서 이전의 JIT 기반 Regret 100%는 이번 확인에서 재현되지 �
 원본 결과는 `review/core4a_first_start_0215/heldout.json`이다.
 SHA-256은 `babfcbabb42f940d87cc550f359e862ad61b613929e438449cdc97c0f53bafb7`이다.
 
+## M3 Omni-MATH 간격 1: 첫 장기 시작
+
+Qwen3-14B, Scoring PRM 7B, Beam4 간격 1, 1.25 req/s 및 GPU 2–3이다.
+고유 문제는 192개고, 전체 제출은 512건이다.
+네 배치 모두 Warm/JIT 관문을 통과했다.
+Agg만 60초 유한 코호트 및 관측 지속 부하 기준에서 적격이었다.
+
+| 배치 | 60초 검증 / 512 | 전체 검증 / 512 | 관측 Final p95 | 정답 / 512 |
+|---|---:|---:|---:|---:|
+| Agg DP2 | 510 | 512 | 52.150초 | 116 |
+| PD/V | 171 | 512 | 129.137초 | 103 |
+| PV/D | 181 | 510 | 108.333초 | 110 |
+| P/DV | 29 | 307 | 294.515초 | 62 |
+
+지연 분포는 완료가 관측된 요청에 해당한다.
+P/DV의 검증 미완료 결과는 마감과 정확도 분모 512개에서 제외하지 않았다.
+세 Hybrid의 지속 관측은 불안정이었다.
+모든 배치의 엄격한 Decode 통과율은 0%였다.
+
+B6, B7과 일반 및 V 위험 Profile은 Agg를 골랐다.
+고정 PD/V와 이 Family의 유료 Scout 통합 정책은 PD/V를 골랐다.
+첫 시작의 이 두 선택은 적격 배치를 놓쳤다.
+Scouting 자체의 Joint Demand 예측은 전보다 정확했다.
+하지만 유료 Scout 뒤의 Profile 예산 할당은 첫 순위 Agg를 시험하지 않았다.
+모델의 점 예측과 실제 배치 선택 문제를 구분한다.
+
+원본은 `review/core2b_first_start_0226/heldout.json`이다.
+SHA-256은 `5e7b50aaaa55a9297fdb5c70b0c83cf7eba80921403da73189df694ccce33a72`다.
+
 ## 원본
 
 원본은 `/home/esjung/external/pdv-uncertainty-aware-20261207` 아래다.

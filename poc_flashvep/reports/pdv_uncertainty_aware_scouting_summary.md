@@ -55,6 +55,7 @@ Source는 `review/m3_cold_scout_audit.json`에 있다.
 실행 Root에는 `m3_dev_pdvu_scout_p1`과 `m3_dev_pdvu_early_p1_after_motivation1` 원자료가 있다.
 독립 Cold Scope는 `m3_dev_pdvu_solosc32_p1`과 같은 ID의 Lease를 참조한다.
 최초 선택과 순위는 `design/core2b_scout.forecast.json`에 있다.
+
 ## 유료 Scout 뒤의 Probe 배정 반례
 
 M3 Omni-MATH Beam 4 간격 1에서 D6의 첫 순위는 Agg DP2였다.
@@ -81,3 +82,18 @@ Scout 683.568 GPU-s를 포함한 실제 예약 청구는 1,368.280 GPU-s였다.
 같은 순위와 비용 상한의 세 후보 계획은 PD/V를 선택했다.
 순위를 바꾸지 않아도 예산 배정이 선택을 바꾼 실측 반례다.
 어느 배치가 최종 부하에서 더 좋은지는 이 개발 Profile만으로 결정하지 않는다.
+
+### 첫 잠근 새 문제에서의 예측과 선택
+
+동일 M3 Family의 첫 Native Final에서 Agg는 512/512개 검증을 완료했다.
+동일하게 정한 Agg 기준의 실제 요청당 D 출력 및 V 입력은 2,921.78개 및 16,983.11개였다.
+A1의 상대 오차는 각각 −41.67% 및 −27.42%였다.
+D4는 −31.48% 및 −19.80%였다.
+유료 N32 Scout를 사용한 D6은 −1.71% 및 −1.45%였다.
+Scout와 Final의 고유 문제는 겹치지 않았다.
+
+D6 점 예측은 Agg를 선택했다.
+그러나 같은 비용 상한에서 실제 통합 Profile은 Agg를 시도하지 못했고 PD/V를 선택했다.
+첫 Final 시작에서 60초 검증은 Agg 510/512 및 PD/V 171/512개였다.
+길이 추정 개선이 실제 선택 개선을 보장하지 않는 반례다.
+다른 순서의 Rank-first 비용 대조를 원래 잠근 Final 정책으로 소급하지 않았다.
