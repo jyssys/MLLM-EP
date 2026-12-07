@@ -1,0 +1,9 @@
+{
+ "pid": 1393386,
+ "started_epoch": 1796551380.1707678,
+ "argv": [
+  "/bin/bash",
+  "-lc",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_fit=\"$pdvc_raw/review/auto_core_solver\"\npdvc_edge=$((SECONDS + 35500))\nwhile [[ ! -s \"$pdvc_raw/design/core/m1_final_aime26_2g.json\" && ! -s \"$pdvc_raw/design/core/m3_final_aime26_2g.json\" ]]; do\n  if (( SECONDS >= pdvc_edge )); then\n    printf 'Final design not yet frozen.\\n'\n    exit 26\n  fi\n  sleep 22\ndone\n\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --bundle \"$pdvc_fit/deployment_bundle.json\" --root \"$pdvc_raw\" --shared-base '/home/esjung/MLLM-EP-github' --native-python '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' --snapshot-map \"$pdvc_raw/snapshot_map.json\" --replay --gpu-wait 25000 --replay-wait 4500 --out \"$pdvc_raw/freeze/core_3g_launcher.json\" --after m1_final_sustain_2g_r1 --after m3_final_sustain_2g_r1 --after m1_dev_scale_matched_3g --cell \"$pdvc_raw/design/core/m1_final_sustain_3g.json\" --cell \"$pdvc_raw/design/core/m1_final_beam_g4_3g.json\" --cell \"$pdvc_raw/design/core/m3_final_beam_3g.json\"\n"
+ ]
+}

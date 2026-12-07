@@ -1,0 +1,9 @@
+{
+ "pid": 1397291,
+ "started_epoch": 1796551472.267718,
+ "argv": [
+  "/bin/bash",
+  "-lc",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_fit=\"$pdvc_raw/review/auto_core_solver\"\npdvc_edge=$((SECONDS + 35500))\nwhile [[ ! -s \"$pdvc_fit/solver_receipt.json\" ]]; do\n  if (( SECONDS >= pdvc_edge )); then\n    printf 'Core model qualification did not produce a decision.\\n'\n    exit 25\n  fi\n  sleep 25\ndone\npdvc_level=$(jq -er '.level | select(type==\"number\" and .>=0 and .<=13)' \"$pdvc_fit/solver_receipt.json\")\n'/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.protocol_grid --out \"$pdvc_raw/design/core\" --proposed-level \"$pdvc_level\"\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --bundle \"$pdvc_fit/deployment_bundle.json\" --root \"$pdvc_raw\" --shared-base '/home/esjung/MLLM-EP-github' --native-python '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' --snapshot-map '/home/esjung/external/pdv-capacity-aware-20261206/snapshot_map.json' --out \"$pdvc_raw/freeze/core_2g_launcher.json\" --replay --gpu-wait 20000 --replay-wait 3600 --cell \"$pdvc_raw/design/core/m1_final_beam_2g.json\" --cell \"$pdvc_raw/design/core/m1_final_bon_2g.json\" --cell \"$pdvc_raw/design/core/m1_final_sustain_2g.json\" --cell \"$pdvc_raw/design/core/m3_final_beam_2g.json\" --cell \"$pdvc_raw/design/core/m3_final_bon_2g_tuned.json\" --cell \"$pdvc_raw/design/core/m3_final_sustain_2g.json\"\n\n"
+ ]
+}

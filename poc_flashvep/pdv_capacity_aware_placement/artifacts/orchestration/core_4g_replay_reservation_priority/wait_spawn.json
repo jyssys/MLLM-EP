@@ -1,0 +1,9 @@
+{
+ "pid": 1821451,
+ "started_epoch": 1796573551.0618017,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_start=$SECONDS\nwhile [[ ! -s '/home/esjung/external/pdv-capacity-aware-20261206/leases/m1_final_sustain_4g_replay.json' ]]; do\n  if (( SECONDS - pdvc_start >= 4500 )); then\n    printf '%s\\n' 'Released after the scheduling grace period.'\n    break\n  fi\n  sleep 18\ndone\nif [[ -r /proc/1227537/cmdline ]] &&\n   [[ \"$(stat -c %u /proc/1227537)\" == \"$(id -u)\" ]] &&\n   tr '\\0' '\\n' < /proc/1227537/cmdline | rg -qx '/home/esjung/external/pdv-capacity-aware-20261206/leases/m4_dev_gen_reservation_2g.json'; then\n  kill -CONT 1227537\n  printf '%s\\n' 'Resumed m4_dev_gen_reservation_2g.'\nfi\nif [[ -r /proc/1262987/cmdline ]] &&\n   [[ \"$(stat -c %u /proc/1262987)\" == \"$(id -u)\" ]] &&\n   tr '\\0' '\\n' < /proc/1262987/cmdline | rg -qx '/home/esjung/external/pdv-capacity-aware-20261206/leases/m5_dev_spex_native_4g.json'; then\n  kill -CONT 1262987\n  printf '%s\\n' 'Resumed m5_dev_spex_native_4g.'\nfi"
+ ]
+}

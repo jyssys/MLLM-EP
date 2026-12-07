@@ -1,0 +1,9 @@
+{
+ "pid": 2071649,
+ "started_epoch": 1796586830.7100651,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_edge=$(TZ=Asia/Seoul date -d '2026-12-07 05:45:00' +%s)\nuntil [[ -s \"$pdvc_raw/leases/m1_cal_pressure_6g.json\" ]]; do\n  if (( $(date +%s) >= pdvc_edge )); then\n    printf '6GPU pressure did not close before the analysis cutoff.\\n'\n    exit 40\n  fi\n  sleep 15\ndone\ntaskset -c 44-47,92-95 '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.measure --include m1_cal_pressure_6g --root \"$pdvc_raw\" --workers 4 --out \"$pdvc_raw/review/auto_pressure6\""
+ ]
+}

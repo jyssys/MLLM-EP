@@ -1,0 +1,9 @@
+{
+ "pid": 2042528,
+ "started_epoch": 1796584987.7924647,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_start_limit=$(TZ=Asia/Seoul date -d '2026-12-07 05:20:00' +%s)\npdvc_pressure_limit=$(TZ=Asia/Seoul date -d '2026-12-07 06:00:00' +%s)\nuntil rg -q '^RESERVED ' \"$pdvc_raw/jobs/m1_dev_scale_matched_8g/transcript.log\" ||\n      [[ -s \"$pdvc_raw/leases/m1_dev_scale_matched_8g.json\" ]]; do\n  if (( $(date +%s) >= pdvc_start_limit )); then\n    printf 'Matched 8GPU start cutoff elapsed.\\n'\n    break\n  fi\n  sleep 13\ndone\nif rg -q '^RESERVED ' \"$pdvc_raw/jobs/m1_dev_scale_matched_8g/transcript.log\"; then\n  until rg -q '^RESERVED ' \"$pdvc_raw/jobs/m1_cal_pressure_8g/transcript.log\" ||\n        [[ -s \"$pdvc_raw/leases/m1_cal_pressure_8g.json\" ]]; do\n    if (( $(date +%s) >= pdvc_pressure_limit )); then\n      printf '8GPU pressure start cutoff elapsed.\\n'\n      break\n    fi\n    sleep 13\n  done\nfi\nfor pdvc_case in m1_final_sustain_3g_replay m1_final_sustain_4g_r1; do\n  pdvc_pid=$(jq -er .pid \"$pdvc_raw/jobs/$pdvc_case/spawn.json\")\n  if ps -p \"$pdvc_pid\" -o args= | rg -q \"/leases/$pdvc_case.json\"; then\n    kill -CONT \"$pdvc_pid\"\n    printf 'Resumed %s.\\n' \"$pdvc_case\"\n  fi\ndone"
+ ]
+}

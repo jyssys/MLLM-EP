@@ -1,0 +1,9 @@
+{
+ "pid": 2290889,
+ "started_epoch": 1796599441.339101,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_by=$(TZ=Asia/Seoul date -d '2026-12-07 10:20:00' +%s)\nfor pdvc_required in m1_confirm_sustain_4g_r3 m3_final_beam_3g_r1 m3_final_beam_g2_4g_r1; do\n  until jq -e '.ended_epoch != null' \"$pdvc_raw/leases/$pdvc_required.json\" >/dev/null 2>&1; do\n    if (( $(date +%s) >= pdvc_by )); then printf 'Diagnostic not run: primary %s still open.\\n' \"$pdvc_required\"; exit 24; fi\n    sleep 23\n  done\n  if ! jq -e '.started_epoch != null' \"$pdvc_raw/leases/$pdvc_required.json\" >/dev/null; then\n    printf 'Diagnostic not submitted: primary %s never reserved.\\n' \"$pdvc_required\"; exit 24\n  fi\ndone\nif (( $(date +%s) >= pdvc_by )); then printf 'Diagnostic not submitted at the late reservation cutoff.\\n'; exit 24; fi\n\"/home/esjung/.venvs/looped-pd-abc/bin/python\" -B -m poc_flashvep.pdv_capacity_aware_placement.launch_frozen --name \"m1_recheck_8g_sampler_warm_r1\" --pair m1 --root \"/home/esjung/external/pdv-capacity-aware-20261206\" --shared-base \"/home/esjung/MLLM-EP-github\" --native-python \"/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python\" --model \"/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218\" --verifier-model \"/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen2.5-Math-PRM-7B/snapshots/0610740060112df12585d00a1c5f4624d2f59051\" --gpus 0,1,2,3,4,5,6,7 --affinity 0-92,96-188 --wait 600 --suite \"/home/esjung/external/pdv-capacity-aware-20261206/design/sampler_warm_recheck_8g/m1_recheck_8g_sampler_warm_r1.json\" --seal \"/home/esjung/external/pdv-capacity-aware-20261206/design/sampler_warm_recheck_8g/confirmation.json\" --after m1_confirm_sustain_4g_r3 --after m3_final_beam_3g_r1 --after m3_final_beam_g2_4g_r1"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "pid": 1393380,
+ "started_epoch": 1796551380.1152005,
+ "argv": [
+  "/bin/bash",
+  "-lc",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_design=\"$pdvc_raw/design/core\"\npdvc_edge=$((SECONDS + 39600))\nwhile [[ ! -s \"$pdvc_design/m1_final_boundary_2g.json\" || ! -s \"$pdvc_design/m3_final_boundary_2g.json\" ]]; do\n  if (( SECONDS >= pdvc_edge )); then\n    printf 'No frozen boundary design.\\n'\n    exit 29\n  fi\n  sleep 29\ndone\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --bundle \"$pdvc_raw/review/auto_core_solver/deployment_bundle.json\" --root \"$pdvc_raw\" --shared-base '/home/esjung/MLLM-EP-github' --native-python '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' --snapshot-map \"$pdvc_raw/snapshot_map.json\" --out \"$pdvc_raw/freeze/boundary_2g_launcher.json\" --gpu-wait 20000 --replay --after m1_final_math500_2g_r1 --after m3_final_beam_g4_2g_r1 --cell \"$pdvc_design/m1_final_boundary_2g.json\" --cell \"$pdvc_design/m3_final_boundary_2g.json\""
+ ]
+}

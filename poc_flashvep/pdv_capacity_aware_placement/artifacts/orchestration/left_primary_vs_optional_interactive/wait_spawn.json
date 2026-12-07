@@ -1,0 +1,9 @@
+{
+ "pid": 2295954,
+ "started_epoch": 1796599646.169677,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_aux=m1_final_interactive_3g_replay\npdvc_primary=m1_final_beam_g4_3g_r1\npdvc_pid=$(jq -er .pid \"$pdvc_raw/jobs/$pdvc_aux/spawn.json\")\npdvc_cut=$(TZ=Asia/Seoul date -d '2026-12-07 09:04:00' +%s)\npdvc_exact() {\n  [[ -r \"/proc/$pdvc_pid/cmdline\" ]] &&\n  [[ $(stat -c %u \"/proc/$pdvc_pid\") == \"$(id -u)\" ]] &&\n  tr '\\0' '\\n' < \"/proc/$pdvc_pid/cmdline\" |\n    rg -Fxq \"$pdvc_raw/leases/$pdvc_aux.json\"\n}\nif ! pdvc_exact || [[ -e \"$pdvc_raw/leases/$pdvc_aux.json\" || -e \"$pdvc_raw/$pdvc_aux\" ]]; then\n  printf 'Optional scope already changed; no signal.\\n'; exit 0\nfi\nif lslocks -n -o PID,PATH | awk -v p=\"$pdvc_pid\" -v r=\"$pdvc_raw/\" '$1==p && index($2,r)==1 {f=1} END {exit !f}'; then\n  printf 'Optional scope can already have a reservation; no signal.\\n'; exit 0\nfi\nif [[ $(ps -o stat= -p \"$pdvc_pid\") == *T* ]]; then\n  printf 'Optional wait is already stopped by another guard; no signal.\\n'; exit 0\nfi\npdvc_resume() {\n  if pdvc_exact; then kill -CONT \"$pdvc_pid\"; printf 'Resumed optional wait %s.\\n' \"$pdvc_pid\"; fi\n}\ntrap pdvc_resume EXIT\nkill -STOP \"$pdvc_pid\"\nprintf 'Paused only the unreserved optional Interactive replay %s.\\n' \"$pdvc_pid\"\nwhile (( $(date +%s) < pdvc_cut )); do\n  if [[ -s \"$pdvc_raw/leases/$pdvc_primary.json\" ]] ||\n     grep -q '^RESERVED' \"$pdvc_raw/jobs/$pdvc_primary/transcript.log\" 2>/dev/null; then break; fi\n  sleep 18\ndone"
+ ]
+}

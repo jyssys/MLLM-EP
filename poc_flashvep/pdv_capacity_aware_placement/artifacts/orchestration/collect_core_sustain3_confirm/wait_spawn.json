@@ -1,0 +1,9 @@
+{
+ "pid": 2134675,
+ "started_epoch": 1796590306.7021008,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_limit=$(TZ=Asia/Seoul date -d '2026-12-07 08:25:00' +%s)\npdvc_seals=()\nfor pdvc_cell in m1_final_sustain_3g; do pdvc_seals+=(--seal \"$pdvc_raw/freeze/$pdvc_cell/frozen_receipt.json\"); done\nfor pdvc_scope in m1_final_sustain_3g_r1; do\n    while [[ ! -s \"$pdvc_raw/leases/$pdvc_scope.json\" ]]; do\n        if (( $(date +%s) >= pdvc_limit )); then printf 'No closed receipt for %s.\\n' \"$pdvc_scope\"; exit 28; fi\n        sleep 27\n    done\ndone\ntaskset -c 84-89 '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_evidence --root \"$pdvc_raw\" --bundle \"$pdvc_raw/review/auto_core_solver/deployment_bundle.json\" \"${pdvc_seals[@]}\" --workers 3 --out \"$pdvc_raw/review/collect_core_sustain3_confirm\"\ntaskset -c 84-89 '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.analysis_tables --runs \"$pdvc_raw/review/collect_core_sustain3_confirm/native/runs.json\" --resource-root \"$pdvc_raw\" --out \"$pdvc_raw/review/collect_core_sustain3_confirm/tables\"\n"
+ ]
+}

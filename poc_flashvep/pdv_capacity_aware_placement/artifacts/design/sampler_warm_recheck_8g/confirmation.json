@@ -1,0 +1,230 @@
+{
+ "scope": "DIAGNOSTIC_WARM_PROTOCOL_RECHECK_NOT_PRIMARY",
+ "original": "/home/esjung/external/pdv-capacity-aware-20261206/freeze/m1_final_beam_8g/frozen_receipt.json",
+ "original_sha256": "d18e2177fe9cd329995365ece90eac318b256c2d132a8f99bfd03bc83b173bdd",
+ "original_start": "m1_final_beam_8g_r1",
+ "cell": {
+  "name": "m1_final_beam_8g",
+  "workload": {
+   "pair": "m1",
+   "algorithm": "beam",
+   "width": 4,
+   "interval": 1,
+   "rounds": 8,
+   "fanout": 2,
+   "qps": 6.25,
+   "offered": 1024,
+   "deadline": 30,
+   "budget": 8,
+   "arrival": "poisson",
+   "bon_share": 0.0,
+   "initial_tokens": null,
+   "slo": "reasoning",
+   "configuration": "controlled"
+  },
+  "gpus": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "port": 17030,
+  "replay_port": 18000,
+  "manifest": "cap_extended_final_load1024",
+  "seeds": [
+   927301
+  ],
+  "replay_seed": 927124,
+  "top_k": 3,
+  "replay_n": 64,
+  "proposed_level": 0,
+  "oracle": [
+   "pdv/pdv/pdv/pdv/pdv/pdv/pdv/pdv:g1v1",
+   "pd/pd/pd/pd/pd/pd/v/v:g1v1",
+   "pd/pd/pd/pd/pd/v/v/v:g1v1",
+   "p/p/d/d/d/d/v/v:g1v1"
+  ],
+  "warm": 64,
+  "warm_open_loop": true,
+  "warm_manifest": "cap_warm_load64"
+ },
+ "input_sha256": {
+  "cell": "2e275b47779b319663651299adbd327014e25361bd04eeee76bbdb65fdd05345",
+  "bundle": "30acf5758d1501d00266cd58b22eafd5d88ee4a390e6fd5ece569d0e238dd4ea",
+  "manifest": "06a0acf1a01a6764f206a0f7f32541d1690c965f20e4905de9026e1012cd0e3f",
+  "warm": "3ff417064f125d6a4a800df2141f6c56645eb2f3569738b02df1ab571f8a8942"
+ },
+ "code_sha256": {
+  "protocol.py": "885fe7502d20f39342a8529a348f7afd5979d8092696e47410825308d2dfe2b9",
+  "optimizer.py": "0f33c8112d2885118eb89e390660d7b8592df790e07b54da1888ecbe016adeaa",
+  "cost.py": "1d957cfec0c1cc9eb7c8ab6bb4214fdcd8169f3fd22834dcbe38e209cdcd9f2c",
+  "capacity.py": "426a925e52d77424fb5ae57a73a1726c86d909066e5db01338e2f9cbbfe72153",
+  "baselines.py": "4a35cc6fd01c9a5f2453fe316aed7dcca6c026d7cf826e52eda07625e57c9af0",
+  "demand.py": "fe2170ed4230f0096f13251178db5648bbcb3be6ca26bbdbd18054029f5c315a",
+  "placement.py": "d54297334d87f53fb4bcb42c049072c9f4780ffe23431db81b5c610e78a71439",
+  "online.py": "f311e44e60d95110b2c3462233ec3e97ab6cf02b4f63138ca5efd3d6359a0cf2",
+  "suite.py": "69cfdaa19f671ba61d51c04fbf1e68b0ffae6b56fa3ca3a1e92978d5dddda97e",
+  "tp_suite.py": "d56c095246f264e5b4e23f0a3cc976f6903be8cdeb1c37f5150c80b05aa77813",
+  "launch_frozen.py": "1a58383ff7cc802d71d7467515ea5a190f98785de9a7e87681da2e87fa52e5d0"
+ },
+ "native_starts": {
+  "m1_recheck_8g_sampler_warm_r1": {
+   "tp_launcher": false,
+   "cases": [
+    {
+     "name": "pdv_pdv_pdv_pdv_pdv_pdv_pdv_pdv_g1v1",
+     "layout": "pdv,pdv,pdv,pdv,pdv,pdv,pdv,pdv",
+     "worker": [
+      "--verifier",
+      "prm",
+      "--gen-kv",
+      "16",
+      "--v-kv",
+      "8",
+      "--gen-seqs",
+      "64",
+      "--v-seqs",
+      "48",
+      "--gen-batch",
+      "4096",
+      "--v-batch",
+      "4096",
+      "--v-context",
+      "4096",
+      "--jit-monitor-verbose"
+     ],
+     "arms": [
+      {
+       "name": "matched_online",
+       "manifest": "cap_extended_final_load1024",
+       "args": [
+        "--algorithm",
+        "beam",
+        "--width",
+        "4",
+        "--verify-every",
+        "1",
+        "--qps",
+        "6.25",
+        "--count",
+        "1024",
+        "--rounds",
+        "8",
+        "--fanout",
+        "2",
+        "--max-tokens",
+        "1536",
+        "--step-tokens",
+        "512",
+        "--context",
+        "16384",
+        "--warm",
+        "64",
+        "--warm-wave",
+        "8",
+        "--warm-manifest",
+        "@runroot/workloads/cap_warm_load64.json",
+        "--verifier",
+        "prm",
+        "--v-context",
+        "4096",
+        "--request-timeout",
+        "300",
+        "--arrival-seed",
+        "927301",
+        "--semantic-steps",
+        "--rounds",
+        "8",
+        "--fanout",
+        "2",
+        "--warm-open-loop"
+       ]
+      }
+     ],
+     "suite_base_port": 17030
+    },
+    {
+     "name": "pd_pd_pd_pd_pd_v_v_v_g1v1",
+     "layout": "pd,pd,pd,pd,pd,v,v,v",
+     "worker": [
+      "--verifier",
+      "prm",
+      "--gen-kv",
+      "16",
+      "--v-kv",
+      "8",
+      "--gen-seqs",
+      "64",
+      "--v-seqs",
+      "48",
+      "--gen-batch",
+      "4096",
+      "--v-batch",
+      "4096",
+      "--v-context",
+      "4096",
+      "--jit-monitor-verbose"
+     ],
+     "arms": [
+      {
+       "name": "matched_online",
+       "manifest": "cap_extended_final_load1024",
+       "args": [
+        "--algorithm",
+        "beam",
+        "--width",
+        "4",
+        "--verify-every",
+        "1",
+        "--qps",
+        "6.25",
+        "--count",
+        "1024",
+        "--rounds",
+        "8",
+        "--fanout",
+        "2",
+        "--max-tokens",
+        "1536",
+        "--step-tokens",
+        "512",
+        "--context",
+        "16384",
+        "--warm",
+        "64",
+        "--warm-wave",
+        "8",
+        "--warm-manifest",
+        "@runroot/workloads/cap_warm_load64.json",
+        "--verifier",
+        "prm",
+        "--v-context",
+        "4096",
+        "--request-timeout",
+        "300",
+        "--arrival-seed",
+        "927301",
+        "--semantic-steps",
+        "--rounds",
+        "8",
+        "--fanout",
+        "2",
+        "--warm-open-loop"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "choices": {
+  "a0": "pdv/pdv/pdv/pdv/pdv/pdv/pdv/pdv:g1v1",
+  "b6_b7": "pd/pd/pd/pd/pd/v/v/v:g1v1"
+ },
+ "sealed_epoch": 1796599412.502384,
+ "limit": "A second, disjoint warm protocol for both previously chosen layouts. Same scored trace, policy, runtime and physical GPUs. Does not replace original eligibility, establish a clean 8-GPU oracle, or add an independent problem set."
+}

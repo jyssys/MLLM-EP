@@ -1,0 +1,9 @@
+{
+ "pid": 1393385,
+ "started_epoch": 1796551380.166318,
+ "argv": [
+  "/bin/bash",
+  "-lc",
+  "set -euo pipefail\npdvc_root='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_bundle=\"$pdvc_root/review/auto_core_solver/deployment_bundle.json\"\npdvc_d=\"$pdvc_root/design/core\"\npdvc_until=$((SECONDS + 35500))\nwhile [[ ! -s \"$pdvc_d/m3_final_beam_g2_4g.json\" ]]; do\n  if (( SECONDS >= pdvc_until )); then\n    printf 'No registered four-GPU design.\\n'\n    exit 26\n  fi\n  sleep 30\ndone\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --bundle \"$pdvc_bundle\" --root \"$pdvc_root\" --shared-base '/home/esjung/MLLM-EP-github' --native-python '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' --snapshot-map \"$pdvc_root/snapshot_map.json\" --out \"$pdvc_root/freeze/core_4g_launcher.json\" --replay --gpu-wait 24200 --replay-wait 4400 --after m1_dev_scale_matched_4g --cell \"$pdvc_d/m1_final_sustain_4g.json\" --cell \"$pdvc_d/m1_final_mixed_4g.json\" --cell \"$pdvc_d/m3_final_beam_g2_4g.json\""
+ ]
+}

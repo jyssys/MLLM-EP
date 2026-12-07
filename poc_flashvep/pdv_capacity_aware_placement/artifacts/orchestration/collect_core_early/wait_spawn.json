@@ -1,0 +1,9 @@
+{
+ "pid": 1393381,
+ "started_epoch": 1796551380.1165845,
+ "argv": [
+  "/bin/bash",
+  "-lc",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_until=$((SECONDS + 49000))\nwhile [[ ! -s \"$pdvc_raw/leases/m1_final_beam_2g_r3.json\" || ! -s \"$pdvc_raw/leases/m3_final_beam_2g_r3.json\" ]]; do\n  if (( SECONDS >= pdvc_until )); then\n    printf 'The preregistered 2GPU starts have not all settled.\\n'\n    exit 30\n  fi\n  sleep 28\ndone\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_evidence --bundle \"$pdvc_raw/review/auto_core_solver/deployment_bundle.json\" --root \"$pdvc_raw\" --seal \"$pdvc_raw/freeze/m1_final_beam_2g/frozen_receipt.json\" --seal \"$pdvc_raw/freeze/m3_final_beam_2g/frozen_receipt.json\" --out \"$pdvc_raw/review/auto_core_early\""
+ ]
+}

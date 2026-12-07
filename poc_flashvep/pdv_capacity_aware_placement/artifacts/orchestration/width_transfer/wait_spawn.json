@@ -1,0 +1,9 @@
+{
+ "pid": 1481384,
+ "started_epoch": 1796554761.8694649,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw=\"/home/esjung/external/pdv-capacity-aware-20261206\"\npdvc_deadline=$((SECONDS + 39600))\npdvc_solver=\"$pdvc_raw/review/auto_core_solver\"\nwhile [[ ! -s \"$pdvc_solver/solver_receipt.json\" || ! -s \"$pdvc_raw/leases/m1_final_boundary_2g_r1.json\" ]]; do\n  if (( SECONDS >= pdvc_deadline )); then\n    printf 'Missing prerequisite for the width transfer control.\\n'\n    exit 24\n  fi\n  sleep 25\ndone\npdvc_level=\"$(jq -er .level \"$pdvc_solver/solver_receipt.json\")\"\n\"/home/esjung/.venvs/looped-pd-abc/bin/python\" -B -m poc_flashvep.pdv_capacity_aware_placement.protocol_grid --out \"$pdvc_raw/design/width_transfer\" --proposed-level \"$pdvc_level\" --only m1_final_unseen_width6_2g\ntaskset -c 44-47,92-95 \"/home/esjung/.venvs/looped-pd-abc/bin/python\" -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --bundle \"$pdvc_solver/deployment_bundle.json\" --root \"$pdvc_raw\" --shared-base \"/home/esjung/MLLM-EP-github\" --native-python \"/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python\" --snapshot-map \"$pdvc_raw/snapshot_map.json\" --out \"$pdvc_raw/freeze/width_transfer_launcher.json\" --gpu-wait 3960 --replay --after m1_final_boundary_2g_r1 --cell \"$pdvc_raw/design/width_transfer/m1_final_unseen_width6_2g.json\""
+ ]
+}

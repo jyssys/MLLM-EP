@@ -1,0 +1,9 @@
+{
+ "pid": 1819966,
+ "started_epoch": 1796573461.9437878,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_start=$SECONDS\nwhile [[ ! -s '/home/esjung/external/pdv-capacity-aware-20261206/leases/m1_final_beam_2g_replay.json' || ! -s '/home/esjung/external/pdv-capacity-aware-20261206/leases/m3_final_beam_2g_replay.json' ]]; do\n  if (( SECONDS - pdvc_start >= 4200 )); then\n    printf '%s\\n' 'Released after the scheduling grace period.'\n    break\n  fi\n  sleep 18\ndone\nif [[ -r /proc/1371853/cmdline ]] &&\n   [[ \"$(stat -c %u /proc/1371853)\" == \"$(id -u)\" ]] &&\n   tr '\\0' '\\n' < /proc/1371853/cmdline | rg -qx '/home/esjung/external/pdv-capacity-aware-20261206/leases/m1_cal_pressure_6g.json'; then\n  kill -CONT 1371853\n  printf '%s\\n' 'Resumed the existing 6-GPU calibration waiter.'\nfi"
+ ]
+}

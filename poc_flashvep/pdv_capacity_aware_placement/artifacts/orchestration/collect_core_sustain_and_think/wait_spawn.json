@@ -1,0 +1,9 @@
+{
+ "pid": 2006213,
+ "started_epoch": 1796582642.301863,
+ "argv": [
+  "bash",
+  "-c",
+  "set -u\npdvc_limit=$(TZ=Asia/Seoul date -d '2026-12-07 06:15:00' +%s)\npdvc_root='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_pending=('m1_final_sustain_2g:m1_final_sustain_2g_r1:auto_m1_sustain_2g' 'm3_final_sustain_2g:m3_final_sustain_2g_r1:auto_m3_sustain_2g' 'm2_final_think_2g:m2_final_think_2g_r1:auto_m2_think_2g')\nwhile (( ${#pdvc_pending[@]} )) && (( $(date +%s) < pdvc_limit )); do\n  pdvc_next=()\n  for pdvc_rule in \"${pdvc_pending[@]}\"; do\n    IFS=: read -r pdvc_cell pdvc_run pdvc_out <<< \"$pdvc_rule\"\n    if [[ -s \"$pdvc_root/leases/$pdvc_run.json\" ]]; then\n      taskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m 'poc_flashvep.pdv_capacity_aware_placement.final_evidence' --bundle \"$pdvc_root/review/auto_core_solver/deployment_bundle.json\" --root \"$pdvc_root\" --seal \"$pdvc_root/freeze/$pdvc_cell/frozen_receipt.json\" --out \"$pdvc_root/review/$pdvc_out\" || printf 'Evaluation failed for %s.\\n' \"$pdvc_run\"\n    else\n      pdvc_next+=(\"$pdvc_rule\")\n    fi\n  done\n  pdvc_pending=(\"${pdvc_next[@]}\")\n  if (( ${#pdvc_pending[@]} )); then sleep 15; fi\ndone\nif (( ${#pdvc_pending[@]} )); then\n  printf 'Unresolved at analysis cutoff: %s\\n' \"${pdvc_pending[*]}\"\n  exit 43\nfi"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "pid": 2349542,
+ "started_epoch": 1796602605.3347406,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_cut=$(TZ=Asia/Seoul date -d '2026-12-07 09:52:00' +%s)\npdvc_names=(m4_final_science_2g_r1 m5_dev_spex_native_4g_after_scale)\npdvc_paused=()\npdvc_exact() {\n  local pdvc_pid=\"$1\" pdvc_scope=\"$2\"\n  [[ -r \"/proc/$pdvc_pid/cmdline\" ]] && [[ $(stat -c %u \"/proc/$pdvc_pid\") == \"$(id -u)\" ]] &&\n    tr '\\0' '\\n' < \"/proc/$pdvc_pid/cmdline\" | rg -Fxq \"$pdvc_raw/leases/$pdvc_scope.json\"\n}\npdvc_resume() {\n  local pdvc_item\n  for pdvc_item in \"${pdvc_paused[@]}\"; do\n    if pdvc_exact \"${pdvc_item%%:*}\" \"${pdvc_item#*:}\"; then\n      kill -CONT \"${pdvc_item%%:*}\"; printf 'Resumed %s.\\n' \"${pdvc_item#*:}\"\n    fi\n  done\n}\ntrap pdvc_resume EXIT\nif ! grep -q '^RESERVED' \"$pdvc_raw/jobs/m1_confirm_sustain_4g_r3/transcript.log\" ||\n   [[ -s \"$pdvc_raw/leases/m1_confirm_sustain_4g_r3.json\" ]]; then exit 24; fi\nfor pdvc_scope in \"${pdvc_names[@]}\"; do\n  pdvc_pid=$(jq -er .pid \"$pdvc_raw/jobs/$pdvc_scope/spawn.json\")\n  if [[ -e \"$pdvc_raw/leases/$pdvc_scope.json\" || -e \"$pdvc_raw/$pdvc_scope\" ]] ||\n     ! pdvc_exact \"$pdvc_pid\" \"$pdvc_scope\" ||\n     lslocks -n -o PID,PATH | awk -v p=\"$pdvc_pid\" -v r=\"$pdvc_raw/\" '$1==p && index($2,r)==1 {f=1} END {exit !f}'; then\n     continue\n  fi\n  if [[ $(ps -o stat= -p \"$pdvc_pid\") == *T* ]]; then continue; fi\n  kill -STOP \"$pdvc_pid\"\n  pdvc_paused+=(\"$pdvc_pid:$pdvc_scope\")\n  printf 'Paused unreserved %s until the priority mixed load reserves or the cutoff.\\n' \"$pdvc_scope\"\ndone\nwhile (( ${#pdvc_paused[@]} > 0 && $(date +%s) < pdvc_cut )); do\n  if [[ -s \"$pdvc_raw/leases/m1_final_mixed_4g_r1.json\" ]] ||\n     grep -q '^RESERVED' \"$pdvc_raw/jobs/m1_final_mixed_4g_r1/transcript.log\" 2>/dev/null; then break; fi\n  sleep 18\ndone"
+ ]
+}

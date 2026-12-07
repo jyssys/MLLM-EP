@@ -1,0 +1,9 @@
+{
+ "pid": 2216316,
+ "started_epoch": 1796595309.9369085,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_d=\"$pdvc_raw/design/m2_a1_new_math_confirmation_v2\"\npdvc_end=$(TZ=Asia/Seoul date -d '2026-12-07 09:56:00' +%s)\nis_actual() {\n    [[ -s \"$pdvc_raw/leases/$1.json\" ]] &&\n        jq -e '.started_epoch != null and .status==\"COLLECTED\"' \"$pdvc_raw/leases/$1.json\" >/dev/null\n}\nwhile (( $(date +%s) < pdvc_end )); do\n    if is_actual m1_confirm_sustain_4g_r2 && is_actual m1_confirm_sustain_4g_r3; then\n        for pdvc_m5 in m5_final_large_v_4g_r1 m5_final_large_v_4g_wait_retry_r1; do\n            if is_actual \"$pdvc_m5\"; then\n                '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.launch_frozen --root \"$pdvc_raw\" --shared-base '/home/esjung/MLLM-EP-github' --native-python '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' --model '/home/esjung/.cache/huggingface/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218' --verifier-model '/home/esjung/.cache/huggingface/hub/models--launch--ThinkPRM-14B/snapshots/1d1b415037cccf826fab6cc1b02c1dac199c0c0f' --gpus 4,5 --affinity 96-139 --pair m2 --name m2_confirm_new_math_2g_r1 --suite \"$pdvc_d/m2_confirm_new_math_2g_r1.json\" --seal \"$pdvc_d/frozen_receipt.json\" --wait 170 --after \"$pdvc_m5\" --after m1_confirm_sustain_4g_r3\n                exit 0\n            fi\n        done\n    fi\n    sleep 22\ndone\nprintf 'No safe post-confirmation GPU window for the separately registered A1 check.\\n'\nexit 24"
+ ]
+}

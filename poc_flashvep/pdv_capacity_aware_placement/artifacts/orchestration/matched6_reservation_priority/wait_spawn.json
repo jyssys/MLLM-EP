@@ -1,0 +1,9 @@
+{
+ "pid": 1974927,
+ "started_epoch": 1796581171.9990833,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_end=$(TZ=Asia/Seoul date -d '2026-12-07 04:45:00' +%s)\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\nwhile [[ ! -s \"$pdvc_raw/leases/m1_dev_scale_matched_6g.json\" ]] &&\n      ! rg -q '^RESERVED ' \"$pdvc_raw/jobs/m1_dev_scale_matched_6g/transcript.log\"; do\n  if (( $(date +%s) >= pdvc_end )); then\n    printf 'Matched 6GPU priority window elapsed.\\n'\n    break\n  fi\n  sleep 13\ndone\nif ps -p 1817847 -o args= | rg -q '/leases/m1_final_sustain_3g_replay.json'; then\n  kill -CONT 1817847\n  printf 'Resumed registered 3GPU waiter.\\n'\nfi"
+ ]
+}

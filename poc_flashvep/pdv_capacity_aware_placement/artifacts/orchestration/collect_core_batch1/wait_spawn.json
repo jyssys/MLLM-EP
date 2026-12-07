@@ -1,0 +1,9 @@
+{
+ "pid": 2208489,
+ "started_epoch": 1796594647.276858,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_until=$(TZ=Asia/Seoul date -d '2026-12-07 08:05:00' +%s)\nfor pdvc_stage in m1_final_sustain_3g_r1 m1_final_sustain_4g_r1; do\n  while [[ ! -s \"$pdvc_raw/leases/$pdvc_stage.json\" ]]; do\n    (( $(date +%s) < pdvc_until )) || exit 24\n    sleep 24\n  done\ndone\ntaskset -c 53-60 '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_evidence --root \"$pdvc_raw\" --bundle \"$pdvc_raw/review/auto_core_solver/deployment_bundle.json\" --workers 4 --out \"$pdvc_raw/review/core_batch1_snapshot\"\n"
+ ]
+}

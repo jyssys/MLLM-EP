@@ -1,0 +1,9 @@
+{
+ "pid": 1491248,
+ "started_epoch": 1796555310.433366,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw=\"/home/esjung/external/pdv-capacity-aware-20261206\"\npdvc_deadline=$((SECONDS + 45000))\npdvc_solver=\"$pdvc_raw/review/auto_core_solver\"\nwhile [[ ! -s \"$pdvc_solver/solver_receipt.json\" || ! -s \"$pdvc_raw/leases/m1_final_beam_8g_r1.json\" ]]; do\n  if (( SECONDS >= pdvc_deadline )); then\n    printf 'No reserved time left for the supplemental Interactive control.\\n'\n    exit 24\n  fi\n  sleep 25\ndone\npdvc_level=\"$(jq -er .level \"$pdvc_solver/solver_receipt.json\")\"\n\"/home/esjung/.venvs/looped-pd-abc/bin/python\" -B -m poc_flashvep.pdv_capacity_aware_placement.protocol_grid --out \"$pdvc_raw/design/interactive_3g\" --proposed-level \"$pdvc_level\" --only m1_final_interactive_3g\ntaskset -c 44-47,92-95 \"/home/esjung/.venvs/looped-pd-abc/bin/python\" -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --bundle \"$pdvc_solver/deployment_bundle.json\" --root \"$pdvc_raw\" --shared-base \"/home/esjung/MLLM-EP-github\" --native-python \"/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python\" --snapshot-map \"$pdvc_raw/snapshot_map.json\" --out \"$pdvc_raw/freeze/interactive_3g_launcher.json\" --gpu-wait 3000 --replay --after m1_final_beam_8g_r1 --cell \"$pdvc_raw/design/interactive_3g/m1_final_interactive_3g.json\""
+ ]
+}

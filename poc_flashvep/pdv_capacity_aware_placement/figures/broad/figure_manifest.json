@@ -1,0 +1,275 @@
+{
+ "fig01_search_demand": {
+  "evidence": "MEASURED_ONLINE",
+  "rows": 68,
+  "source_table": "fig01_search_demand.csv",
+  "table_sha256": "e3d5c7808335e5a16899b8d5d6c288ebbdf3b738b2d946443fcc762928afed47",
+  "caption": "Gross P context includes repeated prompts. D counts discarded branches. Work counts are not physical GPU-seconds."
+ },
+ "fig02_verifier_execution": {
+  "evidence": "MEASURED_ONLINE / MEASURED_HOST_TRACE",
+  "rows": 30,
+  "source_table": "fig02_verifier_execution.csv",
+  "table_sha256": "03b8c9ea2f27071e50566a38095060b9a47b2e0bbed595dac32cf4a4743d1c30",
+  "caption": "Native search policies and offered QPS vary across pairs. The exposed host path contains queueing and RPC; it is not GPU demand."
+ },
+ "fig02b_native_verifier_kernel": {
+  "evidence": "MEASURED_MICROBENCHMARK / DIAGNOSTIC CSV",
+  "rows": 16,
+  "source_table": "fig02b_native_verifier_kernel.csv",
+  "table_sha256": "b3141fbbd0cf92fc2c4ea1825feff92fa354bf49725aa56b24b20c037c6a5337",
+  "caption": "Only Clean/Profile/Clean-qualified points are plotted. Scoring input lengths differ by model and wave. ThinkPRM critique is fixed at 512 output tokens. Two waves at width 4; this p95 is descriptive. No integrated P/D/V utilization or serving capacity is inferred."
+ },
+ "fig04_horizon_reversal": {
+  "evidence": "MEASURED_ONLINE",
+  "rows": 32,
+  "source_table": "fig04_horizon_reversal.csv",
+  "table_sha256": "606f51ee2a803cbc4e615ca522a16ff5f6998473c09f5ec3e6c022959d899b60",
+  "caption": "Same pair, placement, offered QPS, search and source load sequence within each line. A finite drain does not establish stable capacity."
+ },
+ "fig04b_m3_matched_reversal": {
+  "evidence": "MEASURED_ONLINE / CALIBRATION",
+  "rows": 16,
+  "source_table": "fig04b_m3_matched_reversal.csv",
+  "table_sha256": "5d31eae82d67d4d097ca449c3b5959c42fe3796899995c42cec35cbca56f9536",
+  "caption": "Qwen3-14B, 7B scoring PRM, 2 H100s, and 1.75 offered requests/s. Beam width 4, interval 1. The short trace is the exact prefix of the long trace. First and last subsets use different arrival positions. Only marked points were measured. One startup per placement."
+ },
+ "fig05_batch_capacity": {
+  "evidence": "MEASURED_MICROBENCHMARK",
+  "rows": 307,
+  "source_table": "fig05_batch_capacity.csv",
+  "table_sha256": "e762625271e18ebaa5945577376510f8d6b97874dba2e827f17a388a04450586",
+  "caption": "Client-clock throughput per native wave. Submitted batch is not necessarily the engine batch."
+ },
+ "fig07_joint_capacity": {
+  "evidence": "MEASURED_MICROBENCHMARK",
+  "rows": 72,
+  "source_table": "fig07_joint_capacity.csv",
+  "table_sha256": "43a31bf998952f5d3dd15bbb28cf6bbd5fc03b659248e19b3f40a625e4ef0d0f",
+  "caption": "Circle: observed finite-window gate passed. Cross: failed. Blue: M1; orange: M3. No untested region is imputed."
+ },
+ "fig06_colocation": {
+  "evidence": "MEASURED_MICROBENCHMARK",
+  "rows": 72,
+  "source_table": "fig06_colocation.csv",
+  "table_sha256": "43a31bf998952f5d3dd15bbb28cf6bbd5fc03b659248e19b3f40a625e4ef0d0f",
+  "caption": "Minimum completion/offered work among tested pressure >1.2 mixtures, not a kernel slowdown or a long-horizon capacity guarantee."
+ },
+ "fig05b_native_iteration_shape": {
+  "evidence": "MEASURED_ONLINE / NATIVE_COUNTERS",
+  "rows": 84,
+  "source_table": "fig05b_native_iteration_shape.csv",
+  "table_sha256": "95de1e9035430620058cdffd776cde730646f58f369bc5b0565a31fa8e856ddf",
+  "caption": "M1 Beam4 interval 1, QPS 5.85, 512 offered requests on the same four H100s. Warm-up excluded. These are iteration-token counters, not sequence batch size or kernel occupancy. Lines use logged bucket edges."
+ },
+ "fig06b_fixed_residency_v_count": {
+  "evidence": "MEASURED_ONLINE / NATIVE_COUNTERS",
+  "rows": 4,
+  "source_table": "fig06b_fixed_residency_v_count.csv",
+  "table_sha256": "d4e75e9ec5a48c613e6a1dd50a96c3c4424d7c34dd2950e18d9b61efee402fb6",
+  "caption": "The same four H100s keep two G and two V workers resident. Only V routing changes across four 512-request arms in one server start. Computed tokens include prompt and output tokens, not native sequence count or kernel occupancy."
+ },
+ "fig22b_same_trace_scaling": {
+  "evidence": "MEASURED_ONLINE / CONTROL",
+  "rows": 11,
+  "source_table": "fig22b_same_trace_scaling.csv",
+  "table_sha256": "f9964efe323b5531f43a543a621cd602b462a2d628fe8d69e94a8090f412b5bd",
+  "caption": "The same offered workload is used across GPU budgets. Each marker is measured. Changes across budgets measure scaling, not same-budget placement effects."
+ },
+ "fig23b_search_mix_capacity": {
+  "evidence": "MEASURED_ONLINE / DEVELOPMENT",
+  "rows": 16,
+  "source_table": "fig23b_search_mix_capacity.csv",
+  "table_sha256": "23b29bf30aaa01f571d8d019e36aa4f156ce1b641489e87ef380bd05ecb8182b",
+  "caption": "Qwen3-8B + 7B PRM, physical GPUs 4,5,6,7, offered 4.50 requests/s, 512 requests per arm. Four sequential arms within one start per layout. Arrivals and questions match within each panel. This is not a quality or sustainable capacity result."
+ },
+ "fig23c_search_mix_capacity_3g": {
+  "evidence": "MEASURED_ONLINE / DEVELOPMENT",
+  "rows": 16,
+  "source_table": "fig23c_search_mix_capacity_3g.csv",
+  "table_sha256": "a4172a4a1c4e71b0b0957399e59580563d24f97f29c255fcb971d16776a57cae",
+  "caption": "Qwen3-8B + 7B PRM, physical GPUs 0,1,2, offered 3.50 requests/s, 512 requests per arm. Four sequential arms within one start per layout. Arrivals and questions match within each panel. This is not a quality or sustainable capacity result."
+ },
+ "fig09_capacity_boundary": {
+  "evidence": "MODELED PREDICTION vs MEASURED_ONLINE",
+  "rows": 12,
+  "source_table": "fig09_capacity_boundary.csv",
+  "table_sha256": "09bbf5223b32ba0563ae0c709f8fdae207655e60903e0e191381e7bedf586666",
+  "caption": "A0. Only joined, observed arms. The diagonal is a reference; a measured stable window is not a maximum capacity."
+ },
+ "fig10_queue_growth": {
+  "evidence": "MODELED PREDICTION vs MEASURED_ONLINE",
+  "rows": 19,
+  "source_table": "fig10_queue_growth.csv",
+  "table_sha256": "79f8cdcd14db4c845054c8928d47064dec1bafd37994c2fa5af7419b6fbecb7e",
+  "caption": "A0. Only joined, observed arms. The diagonal is a reference; a measured stable window is not a maximum capacity."
+ },
+ "fig15_model_predictions": {
+  "evidence": "MODELED PREDICTION vs MEASURED_ONLINE",
+  "rows": 20,
+  "source_table": "fig15_model_predictions.csv",
+  "table_sha256": "3a32835b807d5d56f95375ac202d3cf417852653640099484d12f334e56a7716",
+  "caption": "A0. Only joined, observed arms. The diagonal is a reference; a measured stable window is not a maximum capacity."
+ },
+ "fig15b_goodput_predictions": {
+  "evidence": "MODELED PREDICTION vs MEASURED_ONLINE",
+  "rows": 20,
+  "source_table": "fig15b_goodput_predictions.csv",
+  "table_sha256": "3a32835b807d5d56f95375ac202d3cf417852653640099484d12f334e56a7716",
+  "caption": "A0. Only joined, observed arms. The diagonal is a reference; a measured stable window is not a maximum capacity."
+ },
+ "fig08_demand_prediction": {
+  "evidence": "MODELED PREDICTION vs MEASURED_ONLINE",
+  "rows": 220,
+  "source_table": "fig08_demand_prediction.csv",
+  "table_sha256": "41dd419fe6ca40ed9f8abe4bac48f2f3441abdc175e738d531289e4051dba37c",
+  "caption": "Measurements condition on completed verification and can censor work under overload."
+ },
+ "fig16_regret_cdf": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 28,
+  "source_table": "fig16_regret_cdf.csv",
+  "table_sha256": "5cc4cfaabea00bf9626f429771524d2660b193d9568a0c252ab077b473ba0ba6",
+  "caption": "An abstention with a measured eligible alternative is 100% regret. Unmeasured choices and cells with no eligible layout are reported separately."
+ },
+ "fig13_24_rank_and_ablation": {
+  "evidence": "FINAL_HELD_OUT",
+  "rows": 24,
+  "source_table": "fig13_24_rank_and_ablation.csv",
+  "table_sha256": "8e1969e560526e3602922080f4fcd60193ba8f77f44139d1f4c78632facf7c1f",
+  "caption": "A0–A7 add the declared features. A8–A14 test the guard, measured floor, batch, launch shape and sustained-rate proxies."
+ },
+ "fig17_feasibility": {
+  "evidence": "FINAL_HELD_OUT / MODELED PREDICTION",
+  "rows": 20,
+  "source_table": "fig17_feasibility.csv",
+  "table_sha256": "77ce5d243bb79dfda07e2e187e2de360250904a09a2e72e59798b8391dd7f300",
+  "caption": "Counts include measured candidates. This matrix does not give unmeasured placements a guessed label."
+ },
+ "fig03_phase_model_case": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 4,
+  "source_table": "fig03_phase_model_case.csv",
+  "table_sha256": "c57f53406c5b5ce711538a71bbc02d8f349ef21ac96a370a3acaffb6c9db9613",
+  "caption": "M1, 6 GPUs, 5.20 offered req/s, N=512, deadline 30 s. One selected placement failure. Warm-up failures remain in the all-attempt analysis. A blank bar is not zero latency."
+ },
+ "fig19_20_online_outcomes": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 20,
+  "source_table": "fig19_20_online_outcomes.csv",
+  "table_sha256": "cc2a730c6e2716421962d4a387d41e8398bad39791f988cf4239fe167b2a495b",
+  "caption": "Points show individual native starts. Hollow rings mark a frozen selection. GPU count, model and policy are in the source table."
+ },
+ "fig22_25_scaling_efficiency": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 20,
+  "source_table": "fig22_25_scaling_efficiency.csv",
+  "table_sha256": "cc2a730c6e2716421962d4a387d41e8398bad39791f988cf4239fe167b2a495b",
+  "caption": "M1 sustained points have different offered load; this is not a claim of linear scaling. Cost uses physical GPUs × cohort duration."
+ },
+ "fig21_sustained_queue": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 18,
+  "source_table": "fig21_sustained_queue.csv",
+  "table_sha256": "da94bcd2756e1d481ef8a3e4f97d9e843c86bc50cb49d227282880c8eab147d7",
+  "caption": "Three preregistered interior windows. Outstanding includes active requests. This is not an engine queue or a GPU trace."
+ },
+ "fig26_quality": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 6,
+  "source_table": "fig26_quality.csv",
+  "table_sha256": "a9aa284885824756ae5414aadde450cea11ef437ebf34b92145e72a99f0dab56",
+  "caption": "Both arms must pass the warm-up check. Repeated load prompts are grouped by source problem. Dashed margin is −3 percentage points. All-attempt failures remain in the placement decision summary."
+ },
+ "fig23_verifier_generalization": {
+  "evidence": "FINAL_HELD_OUT / MEASURED_ONLINE",
+  "rows": 20,
+  "source_table": "fig23_verifier_generalization.csv",
+  "table_sha256": "cc2a730c6e2716421962d4a387d41e8398bad39791f988cf4239fe167b2a495b",
+  "caption": "Panels compare actual starts; pair-specific arrivals and calibration are not zero-shot generalization."
+ },
+ "fig26b_completion_denominator": {
+  "evidence": "MEASURED_ONLINE / DIAGNOSTIC SENSITIVITY",
+  "rows": 12,
+  "source_table": "fig26b_completion_denominator.csv",
+  "table_sha256": "26b51af7523f79a744adcc0930c89a57cd3565ca7a5432911e53641ab506cf1f",
+  "caption": "The number of verified answers completed by the request deadline is the same in both rates. The registered rate ends at final settlement. The diagnostic uses the last planned arrival plus the deadline for all layouts. An asterisk marks a layout that did not qualify. The rates are not capacity estimates."
+ },
+ "fig11_27_architecture": {
+  "evidence": "CONCEPTUAL",
+  "rows": 6,
+  "source_table": "fig11_27_architecture.csv",
+  "table_sha256": "2ce36f7ea36c8db15cac37b78a0afdb1ab18a68fa801fad13040447218c2756f",
+  "caption": "A service-design diagram, not a claim of capacity or speedup. Both arms execute native model code and count coordinator costs."
+ },
+ "fig12_candidate_reduction": {
+  "evidence": "FROZEN_PLANS / MEASURED_REPLAY",
+  "rows": 4,
+  "source_table": "fig12_candidate_reduction.csv",
+  "table_sha256": "e8d7a603b0a85d936261a047a4ec429560db1580fe6c53fe15673e6790701ae4",
+  "caption": "Candidate counts include actual TP group constraints. The final comparison also runs baseline and oracle anchors."
+ },
+ "fig05b_qualified_kernel_controls": {
+  "evidence": "MEASURED_MICROBENCHMARK / DIAGNOSTIC OBSERVER FAILURES",
+  "rows": 44,
+  "source_table": "fig05b_qualified_kernel_controls.csv",
+  "table_sha256": "ffa0a58941e52a393e25bc189e01a02a59d711b0f01b2fccd8d07d0c86c85c5c",
+  "caption": "Dots are qualified isolated captures only. Failed captures are kept in the source table, not promoted to online GPU demand."
+ },
+ "fig05c_native_device_activity": {
+  "evidence": "MEASURED_ONLINE / QUALIFIED DEVICE COUNTERS",
+  "rows": 12,
+  "source_table": "fig05c_native_device_activity.csv",
+  "table_sha256": "2533888f837ebc0b18a4c14386f73f27d86cb0a3f9cf9e07f53258177382fc37",
+  "caption": "M1 Full PDV, Beam4 scored every four steps, offered 2.25 requests/s, 512 requests. Clean/Profile/Clean observer guard passed. The counters are sampled on exclusive role GPUs, not per-request kernel times or physical idle windows."
+ },
+ "fig06c_verifier_gate_residency": {
+  "evidence": "MEASURED_HOST_TRACE / CONTROL",
+  "rows": 4,
+  "source_table": "fig06c_verifier_gate_residency.csv",
+  "table_sha256": "670a5da48671a466c4075bfd8f38875c49307c8035e3766d7b5d3b6095bf76d4",
+  "caption": "Four matched arms in one Native server start. Gate requires a later generation descendant and no overlapping own generation. At least one generation stream remained open in every observed window. This is not GPU idle or physical service demand."
+ },
+ "fig10b_feedback_bottleneck_counterexample": {
+  "evidence": "MEASURED_HOST_TRACE / MATCHED PLACEMENT",
+  "rows": 12,
+  "source_table": "fig10b_feedback_bottleneck_counterexample.csv",
+  "table_sha256": "f4ba1d2560cecc677a8d89da94e49ba68ef144e1ebdaa8fa05e7c5ec73056fe8",
+  "caption": "M1 Beam4 on the same three H100s and offered trace, QPS 4.65, N=512. All shown arms were unstable. Left: user-level blocking in the matched arrival windows. Right: Native queue means over each run. Replicas differ by placement. Neither panel measures GPU idle."
+ },
+ "fig10c_verifier_backlog_8g": {
+  "evidence": "MEASURED_ONLINE / CALIBRATION",
+  "rows": 16,
+  "source_table": "fig10c_verifier_backlog_8g.csv",
+  "table_sha256": "c9a4a7e0349b2b46e70fb85ea9c56093a97a25c27e7f128800c9c51f54edb834",
+  "caption": "M1 Beam4, verify every step, one start per placement, identical 1,024 requests and eight H100s. Offered 6.75 and realized 7.112 requests/s. Labels on the right show valid completion within 30 s. Generator and verifier replica counts change together. Queue counts are not GPU kernel demand."
+ },
+ "fig09b_prospective_8g_transfer": {
+  "evidence": "SEALED PREDICTION / MEASURED CALIBRATION",
+  "rows": 5,
+  "source_table": "fig09b_prospective_8g_transfer.csv",
+  "table_sha256": "24287bd8d8b1f8587023f0a4f04f1781430ebef9fb3b0438f5a08eb535a6d51f",
+  "caption": "Each model selected Agg DP8 in this test. True best within the four measured layouts was 5PD / 3V. The prediction preceded the 8-GPU run. This is one calibration test, not the later Broad held-out suite."
+ },
+ "fig10d_fixed_verifier_burst": {
+  "evidence": "MEASURED_MICROBENCHMARK / FIXED_REPLAY",
+  "rows": 8,
+  "source_table": "fig10d_fixed_verifier_burst.csv",
+  "table_sha256": "920173be32c833702b681e386c6508623b1e54bd25f42082999531f21838dddd",
+  "caption": "Identical PRM candidates, HTTP group size and 30-second offered rate within each pair. Bursts align release to 500-ms boundaries. All groups finished before the horizon. One Native start with a resident but inactive generator; no Live Search or GPU timing."
+ },
+ "fig10e_verifier_colocation_timing": {
+  "evidence": "MEASURED_MICROBENCHMARK / FIXED_REPLAY",
+  "rows": 16,
+  "source_table": "fig10e_verifier_colocation_timing.csv",
+  "table_sha256": "e4e4e852ef45e680cde78ea0d4ed1f4bdfdda9bf06e63d18513362c827552ce9",
+  "caption": "One H100, resident weights fixed. Every arm offers 3,600 identical verifier candidates. D-on arms add 240 matched fixed length generation requests. Failed groups remain in the right denominator. One start per plotted transport; no Live Search or GPU interference attribution."
+ },
+ "fig10f_fixed_colocation_load_boundary": {
+  "evidence": "MEASURED_MICROBENCHMARK / FIXED_REPLAY",
+  "rows": 16,
+  "source_table": "fig10f_fixed_colocation_load_boundary.csv",
+  "table_sha256": "8a03d95b28fcd81bb30e7479afbf0b01009f65bfc24b199e44380fe706fe3d45",
+  "caption": "Each load is a separate start with the same H100 and model residency. Active D offers 240 fixed length generation calls in 30 s. The two points do not locate the maximum capacity or a continuous-load threshold. Native HTTP connections are not reused."
+ }
+}

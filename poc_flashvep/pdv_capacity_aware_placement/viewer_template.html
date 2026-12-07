@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verification Capacity-aware PDV | Placement Explorer</title>
+<style>
+:root{color-scheme:light;--ink:#142b37;--slate:#456474;--line:#cedbe2;--page:#f2f7fa;--accent:#076e70;--warm:#a64b25}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif;margin:0}
+main{max-width:1310px;margin:0 auto;padding:38px 26px 45px}
+header{margin:0 0 26px}
+.overline{text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:750;font-size:.7rem}
+h1{font-weight:680;font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.04em;margin:5px 0 8px}
+h2{font-weight:650;font-size:1.05rem;margin:0 0 12px}
+header p,.note{color:var(--slate);margin:0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(154px,1fr))}
+.card{background:white;border:1px solid var(--line);border-radius:11px;padding:18px;margin:14px 0}
+.filters{position:relative}
+label{display:block;font-size:.76rem;font-weight:720;color:var(--slate);margin-bottom:4px}
+select,button{border:1px solid #a6bac6;padding:8px;border-radius:5px;min-width:0;background:#fff;color:var(--ink);
+font:inherit;width:100%}
+select:focus,button:focus{outline:2px solid var(--accent);outline-offset:1px}
+.readout{display:grid;gap:13px;grid-template-columns:repeat(auto-fit,minmax(205px,1fr))}
+.readout div{border-left:3px solid #b7cece;padding-left:9px;min-width:0}
+.readout strong{font-size:1rem;overflow-wrap:anywhere}
+.readout small{display:block;letter-spacing:.025em;color:var(--slate)}
+.pill{display:inline-block;padding:2px 7px;font-size:.68rem;font-weight:730;border-radius:4px;margin:0 4px 5px 0;
+color:#0d5257;background:#d8efed;letter-spacing:.04em}
+.pill.actual{background:#d8eaf5;color:#15506e}
+.pill.bad{background:#fff0df;color:#90431d}
+.cols{display:grid;gap:16px;grid-template-columns:1fr .67fr}
+.wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;border-bottom:1px solid #e2ebef;padding:8px 9px;vertical-align:top;white-space:nowrap}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--slate)}
+td{font-size:.83rem}
+tr.chosen{background:#e8f5f2}
+tbody tr:hover{background:#f3f7fa}
+td button{width:auto;text-align:left;border:0;background:transparent;font-size:.83rem;padding:0;
+text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:11px}
+.metrics div{padding:8px;background:#f3f7fa;border-radius:4px}
+.metrics dt{color:var(--slate);font-size:.74rem}
+.metrics dd{margin:0;font:600 .92rem/1.3 system-ui}
+.note{font-size:.81rem}
+code{white-space:normal;overflow-wrap:anywhere}
+#detail{scroll-margin-top:16px}
+@media(max-width:850px){.cols{grid-template-columns:1fr} main{padding:26px 13px}}
+</style>
+</head>
+<body><main>
+<header>
+  <div class="overline">Native online serving · Experiment companion</div>
+  <h1>Verification Capacity-aware PDV</h1>
+  <p>Explore a frozen placement recommendation. Check which comparisons were actually run.</p>
+</header>
+<section class="card filters" aria-label="Workload selectors">
+  <div id="filters" class="grid"></div>
+</section>
+<section class="card" aria-labelledby="result-heading">
+  <h2 id="result-heading">Deployment recommendation</h2>
+  <div id="evidence"></div>
+  <div id="summary" class="readout"></div>
+</section>
+<section class="card">
+  <h2>Candidate capacity and outcomes</h2>
+  <p class="note">Model rates are effective service estimates, not GPU utilization. Observations are marked separately. A blank indicates missing evidence, not zero.</p>
+  <div class="wrap"><table id="candidates">
+    <thead><tr><th>Placement</th><th>Model status</th><th>Bottleneck</th><th>Est. cap. req/s</th>
+      <th>Est. final p95</th><th>Est. goodput</th><th>Measured final p95</th><th>Measured goodput</th><th>Measured SLO</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+<div class="cols">
+  <section class="card" id="detail"><h2>Candidate detail</h2><div id="candidate-detail"></div></section>
+  <section class="card"><h2>Trace and objective</h2><div id="trace-detail"></div></section>
+</div>
+</main>
+<script id="pdv-data" type="application/json">/*__PDV_DATA__*/</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("pdv-data").textContent);
+const byId=id=>document.getElementById(id);
+const fmt=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):"—";
+const sec=v=>Number.isFinite(v)?fmt(v/1000)+" s":"—";
+const percent=v=>Number.isFinite(v)?fmt(100*v,1)+"%":"—";
+const or=(v,s="—")=>v ?? s;
+const policy=c=>c.work.algorithm.toUpperCase()+" "+c.work.width+"/g"+c.work.interval+(c.work.bon_share?" + BoN "+percent(c.work.bon_share):"");
+const profile=c=>c.work.slo+" · "+c.work.deadline+" s";
+const filters=[
+ ["pair","Model pair",c=>c.work.pair.toUpperCase()],["search","Search policy",policy],
+ ["qps","Offered QPS",c=>c.work.qps],["budget","Physical GPUs",c=>c.work.budget],
+ ["slo","SLO profile",profile],["replays","Replay budget",c=>c.k]
+];
+const controls={}; let active=null, choice=null, trial=null;
+function add(node,tag,value,cls){
+  const child=document.createElement(tag);
+  if(value!==undefined) child.textContent=value;
+  if(cls) child.className=cls;
+  node.append(child);
+  return child;
+}
+function pill(node,content,cls=""){return add(node,"span",content,"pill "+cls)}
+function gridValue(node,label,value){
+  const d=add(node,"div");
+  add(d,"small",label);
+  add(d,"strong",value);
+}
+function clean(node){node.replaceChildren()}
+function setOpts(s,values,chosen){
+  clean(s);
+  for(const val of values){const opt=add(s,"option",val);opt.value=String(val)}
+  if(chosen!==undefined && [...s.options].some(o=>o.value===String(chosen))) s.value=String(chosen);
+}
+for(const [id,label] of filters){
+  const wrap=add(byId("filters"),"div");
+  const l=add(wrap,"label",label); l.htmlFor=id;
+  const s=add(wrap,"select");s.id=id;controls[id]=s;
+  s.addEventListener("change",()=>refresh());
+}
+for(const [id,label] of [["name","Cohort"],["trial","Independent start"]]){
+  const wrap=add(byId("filters"),"div");
+  const l=add(wrap,"label",label); l.htmlFor=id;
+  const s=add(wrap,"select");s.id=id;controls[id]=s;
+  s.addEventListener("change",()=>refresh(id==="trial"));
+}
+function refresh(keep){
+  let available=[...data.cases];
+  for(const [id,,value] of filters){
+    const choices=[...new Set(available.map(value))].sort((a,b)=>typeof a==="number"?a-b:String(a).localeCompare(String(b)));
+    const selected=controls[id].value;
+    setOpts(controls[id],choices,selected);
+    available=available.filter(x=>String(value(x))===controls[id].value);
+  }
+  const previous=controls.name.value, previousTrial=controls.trial.value;
+  setOpts(controls.name,[...new Set(available.map(x=>x.name))],previous);
+  active=available.find(x=>x.name===controls.name.value) ?? available[0];
+  if(!active)return;
+  const trials=active.reports.map(r=>r.name);
+  setOpts(controls.trial,trials.length?trials:["No measured start"],previousTrial);
+  trial=active.reports.find(x=>x.name===controls.trial.value) || null;
+  if(!keep || !choice || !(choice in active.candidates)) choice=active.primary??active.replayed??Object.keys(active.candidates)[0];
+  render();
+}
+function render(){
+  const c=active;
+  const m=trial;
+  const summary=byId("summary"),e=byId("evidence"),tbody=document.querySelector("#candidates tbody");
+  clean(summary);clean(e);clean(tbody);
+  pill(e,c.model_sha?"FROZEN PREDICTION":"MODEL PREDICTION");
+  pill(e,m?"MEASURED_ONLINE · "+m.scope.replaceAll("_"," "):"NOT_MEASURED",m?"actual":"bad");
+  gridValue(summary,"No-replay recommendation",or(c.primary,"Abstain"));
+  gridValue(summary,"Short-replay recommendation",or(c.replayed,"No qualified choice"));
+  gridValue(summary,"TriInfer-style control",or(c.baseline?.choice,"Abstain"));
+  gridValue(summary,"Empirical calibration control",or(c.empirical,"Abstain"));
+  if(c.empirical_guard)gridValue(summary,"Empirical + capacity guard",or(c.empirical_guard.key,"Abstain"));
+  gridValue(summary,"Restricted empirical best",or(m?.best,m?"No eligible measured layout":"Not measured"));
+  gridValue(summary,"Measured regret (no replay / with replay)",percent(m?.regret)+" / "+percent(m?.replay_regret));
+  if(c.empirical_guard)gridValue(summary,"Measured empirical-guard regret",percent(m?.empirical_guard_regret));
+  gridValue(summary,"Enumerated / memory-possible / shortlist",
+            [c.counts.enumerated,c.counts.memory_possible,c.shortlist.length].join(" / "));
+  const rows=[...new Set([...c.model_rank,...Object.keys(c.candidates)])];
+  for(const k of rows){
+    const r=c.candidates[k], t=m?.truth[k];const tr=add(tbody,"tr");
+    if(k===c.primary)tr.className="chosen";
+    const a=add(add(tr,"td"),"button",k);
+    a.addEventListener("click",()=>{choice=k;detail();byId("detail").scrollIntoView({behavior:"smooth",block:"nearest"});});
+    let state=r.reason;
+    if(!state) state=!r.estimate_available?"Insufficient profile":r.model_pruned?"Risk-pruned":
+          r.guarded_capacity_warning?"Capacity warning":r.feasible?"Forecast eligible":"Forecast ineligible";
+    add(tr,"td",state);
+    add(tr,"td",or(r.predicted_bottleneck?.toUpperCase()));
+    add(tr,"td",fmt(r.effective_capacity_req_s??r.structural_capacity_req_s,3));
+    add(tr,"td",sec(r.p95_ms));add(tr,"td",fmt(r.goodput,3));
+    add(tr,"td",sec(t?.p95_ms));add(tr,"td",fmt(t?.goodput,3));
+    add(tr,"td",t?(t.eligible?"Eligible":"Ineligible")+" · "+percent(t.pass_rate)+
+        (t.stability?" · "+t.stability.replaceAll("_"," "):""):"—");
+  }
+  const trace=byId("trace-detail");clean(trace);
+  add(trace,"p",c.work.offered+" offered requests · "+profile(c)+" · "+c.work.arrival+" arrivals");
+  add(trace,"p","Fixed controller settings: "+c.work.configuration.replaceAll("_"," ")+
+      " · "+c.work.rounds+" rounds · fan-out "+c.work.fanout,"note");
+  if(c.warm_open_loop)add(trace,"p","Same burst + open-loop warm-up across all compared arms.","note");
+  if(c.replay_kind)add(trace,"p","Proposed replay: "+c.replay_kind.replaceAll("_"," ")+
+      " ("+c.replay_used+" qualified arms used).","note");
+  if(c.baseline?.replay_kind)add(trace,"p","TriInfer-style replay: "+c.baseline.replay_kind.replaceAll("_"," ")+
+      " ("+c.baseline.replay_used+" qualified arms used).","note");
+  if(m) {
+    add(trace,"p","Arrival seed "+m.seed+" · "+m.missing.length+" planned arms absent","note");
+    add(add(trace,"p"),"code",m.trace);
+  }
+  if(c.decision_receipt)add(add(trace,"p","Decision receipt: "),"code",c.decision_receipt);
+  if(c.model_sha)add(add(trace,"p","Model SHA-256: "),"code",c.model_sha);
+  detail();
+}
+function detail(){
+  const c=active, node=byId("candidate-detail"),r=c.candidates[choice];clean(node);
+  if(!r)return;
+  add(node,"div",choice);
+  if(r.reason)pill(node,r.reason,"bad");
+  const facts=add(node,"dl",undefined,"metrics");
+  const fact=(label,value)=>{const p=add(facts,"div"); add(p,"dt",label);add(p,"dd",value)};
+  if(r.slot_roles)fact("GPU slots",r.slot_roles.map(x=>x.toUpperCase()).join(" · "));
+  if(r.assignment)for(const role of Object.keys(r.assignment))if(r.assignment[role].length)
+    fact(role.toUpperCase()+" worker GPUs",r.assignment[role].map(x=>x.join("+")).join(", "));
+  if(r.demand)for(const [key,label] of [["p_input","Gross P context"],["d_tokens","D output tokens"],["v_candidates","V scorings"],
+                                        ["v_input","V input tokens"],["v_critique","Critique output"],["v_verdict_input","Verdict input"]])
+    fact(label+" / request",fmt(r.demand[key],1));
+  if(r.stage_pressure)for(const k of Object.keys(r.stage_pressure))
+    fact(k.toUpperCase()+" modeled pressure",fmt(r.stage_pressure[k],3));
+  if(r.capacity_floor)fact("Earlier observed rate floor",fmt(r.capacity_floor.rate,3)+" req/s");
+  if(r.saturated_proxy)fact("Earlier overloaded-rate proxy",fmt(r.saturated_proxy.rate,3)+" verified/s · "+r.saturated_proxy.source);
+  if(r.calibration_bracket && (r.calibration_bracket.lower_qps!==null || r.calibration_bracket.upper_qps!==null)){
+    fact("Earlier stable / unstable offered QPS",fmt(r.calibration_bracket.lower_qps,3)+" / "+fmt(r.calibration_bracket.upper_qps,3));
+  }
+  if(r.queue)fact("Predicted queue p95",fmt(r.queue.wait_p95_s)+" s");
+  const risk=c.empirical_guard?.risk_evidence?.[choice];
+  if(risk){
+    fact("Empirical capacity guard",(risk.warn?"Blocked empirical choice":"No warning")+
+         " · predicted wait p90 "+fmt(risk.estimated_wait_p90_s)+" s");
+    fact("Optimistic past-rate proxy",fmt(risk.optimistic_rate_req_s,3)+" req/s"+
+         (risk.arrival_transfer?" · cross-arrival margin":""));
+    add(node,"p","Guard evidence is a past observation with modeled risk, not a capacity bound.","note");
+    for(const source of risk.overload_sources)add(add(node,"p","Earlier overload receipt: "),"code",source);
+  }
+  const t=trial?.truth[choice];
+  if(t){
+    fact("Measured accuracy",percent(t.accuracy));fact("Measured decode pass",percent(t.decode_pass_rate));
+    if(trial.arms[choice])add(add(node,"p","Measured trace: "),"code",trial.arms[choice].path);
+  }
+  add(node,"p","Demand is a forecast from calibration; a phase pressure is not an SM or HBM measurement.","note");
+}
+refresh();
+</script></body></html>

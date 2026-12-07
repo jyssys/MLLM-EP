@@ -1,0 +1,9 @@
+{
+ "pid": 2356534,
+ "started_epoch": 1796603104.0564048,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_aux=m1_final_interactive_3g_r1\npdvc_primary=m3_final_beam_3g_r1\npdvc_pid=$(jq -er .pid \"$pdvc_raw/jobs/$pdvc_aux/spawn.json\")\npdvc_cut=$(TZ=Asia/Seoul date -d '2026-12-07 09:56:00' +%s)\npdvc_exact() {\n  [[ -r \"/proc/$pdvc_pid/cmdline\" ]] &&\n  [[ $(stat -c %u \"/proc/$pdvc_pid\") == \"$(id -u)\" ]] &&\n  tr '\\0' '\\n' < \"/proc/$pdvc_pid/cmdline\" |\n    rg -Fxq \"$pdvc_raw/leases/$pdvc_aux.json\"\n}\nif ! pdvc_exact || [[ -e \"$pdvc_raw/leases/$pdvc_aux.json\" || -e \"$pdvc_raw/$pdvc_aux\" ]]; then exit 0; fi\nif lslocks -n -o PID,PATH | awk -v p=\"$pdvc_pid\" -v r=\"$pdvc_raw/\" '$1==p && index($2,r)==1 {f=1} END {exit !f}'; then exit 0; fi\nif [[ $(ps -o stat= -p \"$pdvc_pid\") == *T* ]]; then exit 0; fi\nif ! grep -q '^RESERVED' \"$pdvc_raw/jobs/m1_final_beam_g4_3g_r1/transcript.log\" ||\n   [[ -s \"$pdvc_raw/leases/m1_final_beam_g4_3g_r1.json\" ]]; then exit 24; fi\npdvc_resume() {\n  if pdvc_exact; then kill -CONT \"$pdvc_pid\"; printf 'Resumed optional final wait %s.\\n' \"$pdvc_pid\"; fi\n}\ntrap pdvc_resume EXIT\nkill -STOP \"$pdvc_pid\"\nprintf 'Paused the unreserved optional Interactive final %s for M3 priority.\\n' \"$pdvc_pid\"\nwhile (( $(date +%s) < pdvc_cut )); do\n  if [[ -s \"$pdvc_raw/leases/$pdvc_primary.json\" ]] ||\n     grep -q '^RESERVED' \"$pdvc_raw/jobs/$pdvc_primary/transcript.log\" 2>/dev/null; then break; fi\n  sleep 18\ndone"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "pid": 2019937,
+ "started_epoch": 1796583586.7064395,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_limit=$(TZ=Asia/Seoul date -d '2026-12-07 05:45:00' +%s)\nuntil [[ -s \"$pdvc_raw/leases/m1_repeat_beam_2g_jit.json\" ]]; do\n  if (( $(date +%s) >= pdvc_limit )); then\n    printf 'Qualification repeat has no receipt at the analysis cutoff.\\n'\n    exit 40\n  fi\n  sleep 16\ndone\ntaskset -c 44-47,92-95 '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.measure --include m1_repeat_beam_2g_jit --root \"$pdvc_raw\" --workers 4 --out \"$pdvc_raw/review/auto_m1_repeat_beam\"\n'/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.repeat_audit --root \"$pdvc_raw\" --registered \"$pdvc_raw/design/qualification_repeats/m1_repeat_beam_2g_jit.json\" --original \"$pdvc_raw/review/core_2g_formal_0300/native/runs.json\" --repeat \"$pdvc_raw/review/auto_m1_repeat_beam/runs.json\" --out \"$pdvc_raw/review/auto_m1_repeat_beam/qualification_repeat.json\""
+ ]
+}

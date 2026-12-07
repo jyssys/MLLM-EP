@@ -1,0 +1,9 @@
+{
+ "pid": 2056871,
+ "started_epoch": 1796585757.6390133,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_end=$(TZ=Asia/Seoul date -d '2026-12-07 06:02:00' +%s)\nuntil [[ -s '/home/esjung/external/pdv-capacity-aware-20261206/orchestration/scale_pressure_reservation_priority/wait_closed.json' ]]; do\n  if (( $(date +%s) >= pdvc_end )); then break; fi\n  sleep 14\ndone\nif ps -p 1276568 -o args= | rg -q '/leases/m1_dev_scale_matched_4g.json'; then\n  kill -CONT 1276568\n  printf 'Resumed the registered 4GPU matched workload.\\n'\nfi"
+ ]
+}

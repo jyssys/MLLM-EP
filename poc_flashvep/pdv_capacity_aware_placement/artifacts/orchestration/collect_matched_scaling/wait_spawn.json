@@ -1,0 +1,9 @@
+{
+ "pid": 2047550,
+ "started_epoch": 1796585324.9812784,
+ "argv": [
+  "bash",
+  "-c",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_edge=$(TZ=Asia/Seoul date -d '2026-12-07 06:05:00' +%s)\nwhile [[ ! -s \"$pdvc_raw/leases/m1_dev_scale_matched_8g.json\" ]]; do\n  if (( $(date +%s) >= pdvc_edge )); then\n    printf '8GPU matching did not complete at the interim collection cutoff.\\n'\n    exit 40\n  fi\n  sleep 20\ndone\ntaskset -c 44-47,92-95 '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.measure --include 'm1_dev_scale_matched_*' --root \"$pdvc_raw\" --workers 4 --out \"$pdvc_raw/review/auto_same_trace_scaling\"\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -c 'import sys\nfrom pathlib import Path\nfrom json import loads\nfrom poc_flashvep.pdv_capacity_aware_placement.figures import Series, matched_scaling\nroot=Path(sys.argv[1])\nout=root/\"scaling_preview\"\nout.mkdir(exist_ok=False)\nmatched_scaling(Series(out),loads((root/\"runs.json\").read_text())[\"runs\"])' \"$pdvc_raw/review/auto_same_trace_scaling\""
+ ]
+}

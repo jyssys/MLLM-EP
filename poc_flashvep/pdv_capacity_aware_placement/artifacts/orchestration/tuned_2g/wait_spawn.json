@@ -1,0 +1,9 @@
+{
+ "pid": 1418689,
+ "started_epoch": 1796552390.6057904,
+ "argv": [
+  "/bin/bash",
+  "-lc",
+  "set -euo pipefail\npdvc_raw='/home/esjung/external/pdv-capacity-aware-20261206'\npdvc_cell=\"$pdvc_raw/design/core/m1_final_beam_2g_tuned.json\"\npdvc_edge=$((SECONDS + 35200))\nwhile [[ ! -s \"$pdvc_cell\" ]]; do\n  if (( SECONDS >= pdvc_edge )); then\n    printf 'No preregistered tuned comparison.\\n'\n    exit 31\n  fi\n  sleep 30\ndone\ntaskset -c 44-47,92-95 '/home/esjung/.venvs/looped-pd-abc/bin/python' -B -m poc_flashvep.pdv_capacity_aware_placement.final_runner --root \"$pdvc_raw\" --bundle \"$pdvc_raw/review/auto_core_solver/deployment_bundle.json\" --shared-base '/home/esjung/MLLM-EP-github' --native-python '/home/esjung/external/pd-prefill-composability-20261203/vllm032cu129/bin/python' --snapshot-map \"$pdvc_raw/snapshot_map.json\" --out \"$pdvc_raw/freeze/tuned_2g_launcher.json\" --gpu-wait 25000 --replay --after m1_final_sustain_2g_r1 --cell \"$pdvc_cell\""
+ ]
+}
