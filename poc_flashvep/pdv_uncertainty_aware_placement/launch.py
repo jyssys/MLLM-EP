@@ -69,6 +69,8 @@ def main():
             if "post_motivation_audit" in lock and sha(Path(lock["post_motivation_audit"]))!=lock["post_motivation_audit_sha256"]:
                 p.error("The Motivation-to-Method split audit changed after sealing.")
             files=Path(__file__).parent
+            if "final_frames_sha256" in lock and sha(files/"final_frames.json")!=lock["final_frames_sha256"]:
+                p.error("The declared final family file changed after sealing.")
             if any(sha(files/k)!=v for k,v in lock["source_sha256"].items()):
                 p.error("Implementation changed after sealing; use a separate confirmatory frame.")
         base=[str(a.native_python),"-B","-m",__package__+".prefix_suite"]

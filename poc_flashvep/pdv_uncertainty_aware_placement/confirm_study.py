@@ -77,11 +77,17 @@ def main():
     p.add_argument("--starts",type=int,choices=(1,2,3),default=3)
     p.add_argument("--split",choices=("final","confirm"),default="final")
     p.add_argument("--seed",type=int,default=742233)
+    p.add_argument("--final-warm",type=int,
+                   help="Use a common predeclared warm-up count for all final layouts.")
     a=p.parse_args()
     definition=json.loads(a.study.read_text())
     spec=definition["design"]
+    warm=a.final_warm if a.final_warm is not None else spec.get("warm",48)
+    if warm<=0 or warm>len(json.loads((a.root/"workloads"/f"pdvu_{spec['data']}_cal.json").read_text())["rows"]):
+        p.error("Use a complete, disjoint warm-up cohort for every final layout.")
     receipt=selection(a.root,definition)
     receipt["design_sha256"]=sha(a.study)
+    receipt["final_warm_count"]=warm
     receipt["supplement_sha256"]={}
     for path in a.supplement:
         extra=json.loads(path.read_text())
@@ -100,7 +106,7 @@ def main():
     prefix=spec["pair"]+"_"+a.split+"_"+a.name
     choices=output/(prefix+".choices.json")
     save(choices,receipt)
-    common=[x for k in ("pair","data","gpus","qps","search","width","interval","warm") if k in spec
+    common=[x for k in ("pair","data","gpus","qps","search","width","interval") if k in spec
             for x in ("--"+k,spec[k])]
     layouts=[x for k in spec["layouts"] for x in ("--layout",k)]
     cases={}
@@ -109,7 +115,7 @@ def main():
         suite=output/(name+".json")
         runmod("register",["--root",a.root,"--out",suite,*common,*layouts,
                           "--split",a.split,"--count",spec["target"],"--port",a.port,
-                          "--seed",a.seed+i,"--arrival",spec.get("arrival","constant"),
+                          "--seed",a.seed+i,"--warm",warm,"--arrival",spec.get("arrival","constant"),
                           "--bon-fraction",spec.get("mix",0.),
                           "--record-prefix","--decision-file",choices])
         cases[name]=dict(family=a.name,choices=receipt["choices"],profile_charges=receipt["profile_charges"],

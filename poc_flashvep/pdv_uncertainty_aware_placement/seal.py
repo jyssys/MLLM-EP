@@ -37,11 +37,14 @@ def main():
     split_sha=sha(a.root/"workloads/pdvu_split_receipt.json")
     audit=a.root/"review/post_motivation_split_audit.json"
     audited={}
+    frames=module/"final_frames.json"
+    if frames.is_file():
+        audited["final_frames_sha256"]=sha(frames)
     if audit.is_file():
         evidence=json.loads(audit.read_text())
         if evidence["split_sha256"]!=split_sha or evidence["method_overlap"]:
             raise ValueError("The resumed protocol must use the audited, disjoint cohort.")
-        audited=dict(post_motivation_audit=str(audit),post_motivation_audit_sha256=sha(audit))
+        audited.update(post_motivation_audit=str(audit),post_motivation_audit_sha256=sha(audit))
     save(a.out,dict(epoch=time(),cases=cases,source_sha256=source,design_sha256=sha(a.cases),
                     split_sha256=split_sha,**audited))
 
