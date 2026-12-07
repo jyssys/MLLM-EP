@@ -60,6 +60,14 @@ def main():
             lock=json.loads(a.final_lock.read_text())
             if a.name not in lock["cases"] or lock["cases"][a.name]["suite_sha256"]!=sha(a.suite):
                 p.error("The suite does not match its pre-measurement decision lock.")
+            identity=lock["cases"][a.name]
+            manifests={x["manifest"] for c in config for x in c["arms"]}
+            if (len(manifests)!=1 or sha(a.root/"workloads"/(next(iter(manifests))+".json"))!=identity["manifest_sha256"]
+                    or sha(Path(identity["registration"]))!=identity["registration_sha256"]
+                    or sha(a.root/"workloads/pdvu_split_receipt.json")!=lock["split_sha256"]):
+                p.error("The planned final manifest, registration, or split changed after sealing.")
+            if "post_motivation_audit" in lock and sha(Path(lock["post_motivation_audit"]))!=lock["post_motivation_audit_sha256"]:
+                p.error("The Motivation-to-Method split audit changed after sealing.")
             files=Path(__file__).parent
             if any(sha(files/k)!=v for k,v in lock["source_sha256"].items()):
                 p.error("Implementation changed after sealing; use a separate confirmatory frame.")

@@ -75,3 +75,27 @@ M1 Core의 한 Halving N128 재시작에서 D RPC가 밀리고 13개 전송 오�
 별도 N64 Probe에서 64/64가 30초 이내 완료된 결과와 구분한다.
 이 N128 재시작 비용과 실패를 제외하지 않았다.
 더 긴 동일 실행의 내생 지연이나 GPU Kernel 간섭으로 단정하지 않는다.
+
+## 2026-12-07 21:53 KST
+
+4GPU 개발 N1,024 및 3GPU 혼합 개발 N512의 Native Scope가 끝났다.
+4GPU 3PD/1V의 마감이 지난 요청은 N256에서 116/117개, N512에서 202/373개, N1,024에서 203/884개가 30초 안에 끝났다.
+같은 실행의 미완료 V RPC는 75, 168, 345개였다.
+N256의 이전 일반 조기 승인 규칙만 재적용하면 이 배치는 통과한다.
+전체 Queue 규칙과 V 추가 규칙은 모두 연장한다.
+이 분석은 양쪽 규칙을 같은 비용으로 실행한 결과가 아니다.
+
+3GPU 혼합 개발에서는 2PD/1V와 Agg의 Final p95가 19.879초 및 26.419초였다.
+30초 안에 각각 512/512 및 501/512개가 완료했다.
+두 배치의 지속 가능성은 CAPACITY_UNCERTAIN이다.
+
+독립 관측으로서 Method base cohort 12개와 Motivation Manifest 32개를 정규화 지문으로 비교했다.
+교집합은 없었다.
+Source는 `review/post_motivation_split_audit.json`이다.
+Final 실행 전 Seal에 해당 SHA-256을 저장한다.
+독립 Method Final은 아직 실행하지 않았다.
+
+GPU 0–1의 M3 간격 4, 2–3의 M3 Core, 4–5의 M2 Generative V, 6–7의 M1 Core Profile이 실행 중이다.
+대형 M5 TP 개발과 3/4GPU Core 및 3GPU 혼합 Profile은 선행 Scope 완료를 기다린다.
+6/8GPU는 비교 예산과 후보를 등록했으나 아직 실행하지 않았다.
+원래 Checkout HEAD와 Index SHA-256이 그대로임을 확인했다.

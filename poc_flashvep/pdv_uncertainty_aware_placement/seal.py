@@ -34,8 +34,16 @@ def main():
     cases={name:validate_case(a.root,name,x) for name,x in declared.items()}
     module=Path(__file__).parent
     source={q.name:sha(q) for q in module.glob("*.py")}
+    split_sha=sha(a.root/"workloads/pdvu_split_receipt.json")
+    audit=a.root/"review/post_motivation_split_audit.json"
+    audited={}
+    if audit.is_file():
+        evidence=json.loads(audit.read_text())
+        if evidence["split_sha256"]!=split_sha or evidence["method_overlap"]:
+            raise ValueError("The resumed protocol must use the audited, disjoint cohort.")
+        audited=dict(post_motivation_audit=str(audit),post_motivation_audit_sha256=sha(audit))
     save(a.out,dict(epoch=time(),cases=cases,source_sha256=source,design_sha256=sha(a.cases),
-                    split_sha256=sha(a.root/"workloads/pdvu_split_receipt.json")))
+                    split_sha256=split_sha,**audited))
 
 
 if __name__=="__main__":
