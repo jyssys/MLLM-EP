@@ -133,3 +133,27 @@ N256에서는 마감이 지난 182/182개가 제때 끝났다.
 Replay가 없는 B7도 Agg를 골랐다.
 별도 V 신호의 비용 이득을 주장하기 위해서는 전체 Queue만 쓰는 같은 첫 후보 정책과 대조해야 한다.
 해당 개발 대조는 원래 Final 선택을 변경하지 않는다.
+
+## 3/4GPU: 같은 Halving 관측의 더 엄격한 기준선
+
+등록한 Halving 구현은 첫 관측 뒤 상위 후보 하나를 다시 실행했다.
+그러나 마지막 Ranking에서 이미 제외한 N64 후보도 다시 비교했다.
+이때 다른 부하 길이의 경험 마감률과 p95가 최종 순위에 함께 들어갔다.
+따라서 그 구현을 강한 Successive Halving의 유일한 대조로 쓰지 않는다.
+
+추가 대조는 가장 긴 관측을 실제로 요청한 후보만 최종 선택에 남긴다.
+마지막 관측에 적격 후보가 없으면 보류한다.
+이 규칙을 두 Family의 Final 잠금 및 측정 전에 기록했다.
+처음 등록한 선택과 실제 Profile은 보존했다.
+추가 Native Profile을 실행하지 않았다.
+
+| Family | 원래 Halving 선택 | 실제 N512 관측을 유지한 선택 | 동일 예약 비용 |
+|---|---|---|---:|
+| M1 3GPU, 4.10 req/s | 1PD/2V | 2PD/1V | 2,348.012 GPU-s |
+| M1 4GPU, 4.65 req/s | 3PD/1V | 2PD/2V | 2,898.901 GPU-s |
+
+두 선택은 이미 완료한 Native Profile만 사용한다.
+이 값은 Final 성능 비교가 아니다.
+후보별 긴 Native 결과로 두 선택을 대조한다.
+등록은 `design/core3a_strict_halving_prelock.json` 및 `design/core4a_strict_halving_prelock.json`이다.
+두 SHA-256은 각각 `9c18afa99b92f7180879c659f7ee502915b0cc020fd02f63e947bc0e2f008ede`, `ab65f7cafaf0d0bcdb21495a7020c282118d473e16b5db23bc0511a0e0be7da8`다.
