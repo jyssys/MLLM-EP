@@ -146,3 +146,28 @@ Measured Client는 24개보다 작은 Open-loop Warm-up을 거부했다.
 Warm-up만 32개로 고친 대조를 M3 간격 4 뒤에 등록했다.
 6/8GPU 각 세 정책은 등록한 Plan의 Preflight를 통과했다.
 이 검사는 실제 Weight 적재나 Native 결과가 아니다.
+
+## 2026-12-07 23:10 KST
+
+4GPU Core의 원래 대기 창은 동시 2GPU 실험이 끝나기 전에 만료될 수 있었다.
+물리 GPU를 예약하지 않은 확인된 Guard 9개만 갱신했다.
+기존 실험이나 Worker에 신호를 보내지 않았다.
+동일한 Profile Plan, Forecast, 문제 분할, 선행 Scope와 GPU 집합을 유지했다.
+새 Study는 `core4a_wait2.study.json`과 `core4a_incumbent_wait2.study.json`이다.
+갱신 내역은 `review/core4a_wait_renewal_2305.json`에 있다.
+이 취소는 GPU를 사용한 실패 실험이 아니다.
+
+잠근 M1 N512 첫 시작의 PD/V는 512개를 모두 검증했다.
+473개가 30초 안에 완료됐다. Final p95는 33.671초다.
+같은 실행의 중간 세 창에서 V RPC는 6 → 8 → 4 → 7개였다.
+전체 미완료 요청은 30 → 44 → 59 → 76개였다.
+등록된 안정성 판정은 UNSTABLE_OBSERVED다.
+이것은 단일 배치의 첫 시작이다. 같은 가족의 다른 배치와 반복을 아직 판정하지 않았다.
+
+M3 Omni 간격 4 첫 시작의 Agg에서 Startup과 64개 Warm-up은 끝났다.
+측정 중 첫 `S=2` Split-row Top-p Kernel의 JIT 경고를 확인했다.
+이 Arm은 같은 지표로 수집하되 일반 성능 판정에서 적격으로 사용하지 않는다.
+별도 개발 집합에서 Native HTTP Sampler Warm 대조를 등록했다.
+Sampler 설정, 역할 및 측정 Search 동작은 그대로다.
+제출할 Warm 폭을 바꾼다. 실제 Native Batch 폭은 추정하지 않는다.
+기존 잠금이나 실행 코드는 바꾸지 않았다.
