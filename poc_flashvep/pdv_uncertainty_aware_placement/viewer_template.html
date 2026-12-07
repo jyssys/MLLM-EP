@@ -57,6 +57,7 @@ code{font-size:.8rem;overflow-wrap:anywhere}
 <section class="card" id="forecast"></section>
 <section class="card" id="profile"></section>
 <section class="card" id="actual"></section>
+<section class="card" id="release-audit" hidden></section>
 <section class="card"><details><summary>Evidence boundaries and source digests</summary>
 <p>The forecast is not measured performance. The backlog columns are client RPC counts, not native sequence queues or GPU idle time. Cold replay includes startup, warm-up, drainage, shutdown and failed attempts. The restricted best covers only the registered measured candidates.</p>
 <div id="sources"></div></details></section>
@@ -89,7 +90,8 @@ const fields=[
 const policyNames={tri:"TriInfer-style",emp:"Empirical uniform",halving:"Successive Halving",
   generic:"Matured deadline",queue:"User backlog",phase:"User + V backlog",burst:"User + V + burst",
   a1_phase:"A1 + user/V backlog",joint_scout:"Joint + scout",long:"Fixed long",uniform:"A1 uniform",
-  incumbent_generic:"Incumbent first: general",incumbent_phase:"Incumbent first: V"};
+  incumbent_generic:"Incumbent first: general",incumbent_phase:"Incumbent first: V",
+  hidden_ready:"Hidden control: ready queues",hidden_cadence:"Hidden demand: release cadence",hidden_search:"+ recurrent path"};
 function options(e, vals, first) {
   const old=e.value;
   e.replaceChildren();
@@ -145,6 +147,7 @@ function badge(target, label) {target.append(make("span",label,"badge"));}
 function renderForecast(el,s) {
   el.append(make("h2","Search demand and candidate ranking"));
   badge(el,"PREDICTED");
+  if(s.note)el.append(make("p",s.note,"muted"));
   const labels={p_input:"Logical P input tokens",p_append:"Repeat context tokens",d_tokens:"Generator output tokens",
     v_candidates:"V candidates",v_input:"V input tokens",v_critique:"V critique tokens",
     v_verdict_input:"V verdict input tokens"};
@@ -165,6 +168,7 @@ function renderProfile(el,s) {
   const p=s.profiles[filters.policy.value];
   if(!p||!p.attempts) {badge(el,"NOT_MEASURED");el.append(make("p","No completed profiling receipt for this policy."));return;}
   badge(el,p.scope);
+  if(p.reused_control)el.append(make("p","Earlier baseline profile receipt reused at its actual cost.","muted"));
   facts(el,[["Selected placement",p.chosen??"Abstained"],["Profile reservation (GPU-s)",num(p.reserved_gpu_s)],
     ["Charged scout (GPU-s)",num(p.scout_gpu_s)],["Registered budget (GPU-s)",num(p.cap_gpu_s)],["Attempts",p.attempts.length]]);
   const bar=make("div",null,"allocation");
@@ -178,9 +182,17 @@ function renderProfile(el,s) {
   for(const [i,a] of p.attempts.entries()){
     if(!a.checkpoints.length)continue;
     const d=make("details");d.append(make("summary","Attempt "+(i+1)+": "+a.candidate,"detail-title"));el.append(d);
-    table(d,["N","Cut (s)","Matured","On time","Outstanding user","Outstanding D RPC","Outstanding V RPC","Action"],
-      a.checkpoints.map(c=>[c.rung,num(c.cut_s),c.matured,c.on_time_matured,c.outstanding,c.d_outstanding,
-        c.v_outstanding,c.action.reason]),"Observed during continuing arrivals, before drain. RPC counts are host observations.");
+    const hide=a.checkpoints.some(c=>c.action.hidden_risk);
+    const cols=["N","Cut (s)","Matured","On time","Outstanding user","Outstanding D RPC","Outstanding V RPC","Action"];
+    if(hide)cols.push("Predicted risk","Expected D / released","Expected V / released");
+    table(d,cols,a.checkpoints.map(c=>{
+      const hr=c.action.hidden_risk, work=hr?.potential;
+      const row=[c.rung,num(c.cut_s),c.matured,c.on_time_matured,c.outstanding,c.d_outstanding,c.v_outstanding,c.action.reason];
+      if(hide)row.push(hr?num(hr.score,3)+(hr.fallback?" (fallback)":""):"—",
+        work?.expected_d===undefined?"—":num(work.expected_d,0)+" / "+num(work.actual_d,0),
+        work?.expected_v===undefined?"—":num(work.expected_v,0)+" / "+num(work.actual_v,0));
+      return row;
+    }),"Observed during continuing arrivals, before drain. Expected work and client RPC counts are not GPU activity.");
   }
 }
 function renderActual(el,s) {
@@ -204,9 +216,21 @@ function renderActual(el,s) {
 }
 function render() {
   const s=evidence.studies.find(x=>x.tag===filters.study.value);
-  for(const id of ["forecast","profile","actual"])root(id).replaceChildren();
+  for(const id of ["forecast","profile","actual","release-audit"])root(id).replaceChildren();
+  const audit=root("release-audit");
+  audit.hidden=true;
   if(!s){root("forecast").append(make("p","NOT_MEASURED: the exact filter combination was not registered.","warn"));return;}
   renderForecast(root("forecast"),s);renderProfile(root("profile"),s);renderActual(root("actual"),s);
+  if(s.release_audit){
+    audit.hidden=false;
+    audit.append(make("h2","Does the risk score change when profiling stops?"));
+    badge(audit,"RETROSPECTIVE AS-OF DIAGNOSTIC");
+    const a=s.release_audit;
+    table(audit,["Rule","Long failures accepted early","Long passes accepted early","Long passes additionally prolonged"],
+      Object.entries(a.stop_summaries).map(([k,v])=>[k,v["MATURED_DEADLINE_SUCCESS:long_fails"]||0,
+        v["MATURED_DEADLINE_SUCCESS:long_passes"]||0,v["EXTENDED:long_passes"]||0]),
+      a.arms+" historical arms; "+a.failed+" failed the long-window deadline. No counterfactual GPU cost is inferred.");
+  }
 }
 for (const [name,hash] of Object.entries(evidence.sources)) {
   const p=make("p");p.append(make("span",name+" · "),make("code",hash));root("sources").append(p);

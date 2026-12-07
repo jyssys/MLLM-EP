@@ -25,7 +25,7 @@ class Element {
   replaceChildren() {this.children=[];this.selected=undefined;}
   text() {return this.textContent+" "+this.children.map(x=>x.text()).join(" ");}
 }
-const nodes=new Map(["filters","forecast","profile","actual","sources","payload"].map(k=>[k,new Element("div")]));
+const nodes=new Map(["filters","forecast","profile","actual","release-audit","sources","payload"].map(k=>[k,new Element("div")]));
 nodes.get("payload").textContent=scripts[0][2];
 const view=vm.createContext({document:{getElementById:k=>nodes.get(k),createElement:tag=>new Element(tag)}});
 vm.runInContext(scripts[1][2],view);
@@ -53,6 +53,8 @@ const verified=vm.runInContext(`
       filters.slo.value="reason";
       checked.heldout++;
     }else if(!root("actual").text().includes("NOT_MEASURED"))throw Error("Displayed unobserved Native evidence");
+    if(s.release_audit&&!root("release-audit").text().includes("RETROSPECTIVE AS-OF DIAGNOSTIC"))
+      throw Error("Missing historical evidence boundary");
   }
   checked;
 `,view);

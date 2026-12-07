@@ -51,8 +51,8 @@ def render(source, out):
     axes[1].axvline(0, color="#555b62", lw=1, ls="--")
     axis(axes[1], "Added information by prefix",
          "Arrival prefix (requests)", "Group mean Brier difference (lower is better)")
-    axes[1].legend(frameon=False, fontsize=8, loc="lower left")
-    fig.suptitle("Historical as-of prediction; not a live placement comparison", fontsize=11)
+    axes[1].legend(frameon=False, fontsize=8, loc="upper left")
+    fig.suptitle("Historical as-of prediction (151 arms; 87 failures); not a live placement comparison", fontsize=11)
     artifact(out, "13_hidden_demand_prefix_ablation", fig, rows + effects)
 
 
