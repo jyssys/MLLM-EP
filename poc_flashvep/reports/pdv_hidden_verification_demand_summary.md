@@ -180,6 +180,23 @@ V Queue는 작아졌지만 사용자 부하의 SLO는 크게 악화됐다.
 분석은 `review/hidden_pv_decode_cap/release_analysis/hidden_axes_demand.json`이다.
 SHA-256은 `6e46e3416f63c4bc96b3cd30227ea3a4b2ed1e223da7b0a3f6a28d57d4d8e943`다.
 
+### Qwen3-14B의 별도 Final에서 관측한 양상
+
+M3 Omni-MATH의 첫 독립 시작은 Beam4 간격 1 및 1.25 req/s였다.
+같은 128 Arrival에서 P/DV의 미완료 D/V RPC는 262/0개였다.
+PV/D는 109/2개였다.
+64–128 Arrival의 V 후보 제출률은 각각 초당 43.477개와 62.441개였다.
+전체 Native D Sequence Queue 평균은 각각 8,973.195ms와 2,201.719ms였다.
+따라서 더 긴 D 대기가 더 큰 관측 V Queue로 나타나지 않았다.
+
+두 배치는 배치 구조가 다르다.
+P/DV의 최종 미검증은 205/512건, PV/D는 2/512건이었다.
+최종 실제 검증 작업이 같다는 대조로 사용하지 않는다.
+이 As-of 비교는 이미 잠근 Final의 설명이다.
+새 입력 특성이나 회귀 모델을 학습하는 데 사용하지 않았다.
+출처는 `review/core2b_first_start_0226/hidden_demand_observation.json`이다.
+SHA-256은 `40b0176187a0eda444407dd8695193773912f1aa42111ad649b05f6fe9d504ce`다.
+
 ### 독립 3GPU 통제와 새 선택 비교
 
 동일 GPU 4–6에서 P, D, V를 분리하고 같은 모델 및 KV를 유지한다.
