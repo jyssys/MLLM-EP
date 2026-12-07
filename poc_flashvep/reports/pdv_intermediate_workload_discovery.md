@@ -58,4 +58,6 @@ Beam4의 Paired 정확도 차이는 BoN4보다 −2.08%p [95% CI −4.25, +0.09]
 
 물리 기준 Intermediate-low를 보인 Scoring Beam8도 품질을 별도로 확인한다. 이전 질문 지문 6,525개를 제외한 새 MATH 문제 256개를 봉인했다. 같은 Qwen3-8B, 서빙 부하 1.65 req/s, 토큰 제한에서 CoT, Self-Consistency 8 및 Scoring BoN8을 비교한다. Beam8은 자격을 통과한 장치 측정과 같은 Search 설정이다. 다른 새 문제의 정확도다. 이 대조로 새 패널의 물리 비율을 다시 측정했다고 해석하지 않는다. 계약은 `design/m1_physical_region_quality_protocol.json`이다.
 
+Beam8은 새 문제 164/256개를 맞혔다. CoT는 149/256개였다. Paired 차이는 +5.86%p [95% CI +1.56, +10.16]%p였다. 모든 Beam8 요청이 30초 안에 검증을 완료했다. 더 높은 정확도를 보인 Self-Consistency 8의 30초 완료는 103/256건이었다. Beam8은 Self-Consistency 8과 Scoring BoN8에 대한 사전 비열등성 기준을 통과하지 못했다. 비용 및 마감의 Trade-off가 관측됐다. 완성도 높은 동일 예산의 다른 Search Deployment를 배제하는 결과는 아니다.
+
 원본 시계열 및 Token 인덱스는 `review/workload_by_round_1758.json`에 있다. 고유 문제 분할과 실제 Native 실행은 외부 Run Root에 보존한다.

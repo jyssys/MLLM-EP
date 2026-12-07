@@ -83,3 +83,15 @@ GPU 0–1의 2.65 req/s 전체 창 CUPTI는 p50 14.00%, p95 8.20% 계측 변화�
 3GPU Full PDV의 25초 CUPTI 창은 자격을 통과했다. P/D/V의 활성 수요 비중은 각각 11.72%, 56.05%, 32.23%다. 같은 시각의 41 Arrival을 비교했다. 최종 p95의 최대 계측 변화는 2.80%다. 기록 누락은 없었다. 이는 2GPU P/D와 V의 33.22% 대조와 별개다.
 
 GPU 0–1의 근포화 PD/V 계측 뒤에는 독립 N512 Beam 반복을 실행한다. GPU 6–7의 다른 반복은 이미 실행 중이다. GPU 4–5에서 같은 GPU의 G/V Kernel 점유를 구분하는 짧은 Agg 대조를 실행한다. GPU 0–3의 독립 4GPU 간격 대조는 장기 반복에서 사용하는 GPU가 반환된 뒤 시작한다. 기존 Method의 GPU는 아직 예약하지 않았다.
+
+## 2026-12-07 20:53 KST
+
+Motivation GPU Scope 57개가 모두 종료됐다. 예약 시간 합계는 27.356 GPU-hours다. 직후 승인 Burner 0–7의 프로세스 소유권을 확인했다. 원래 Checkout의 HEAD 및 Index SHA-256은 보류 때와 같다.
+
+Beam4의 세 N512 시작에서 같은 Pool 대비 PD/V의 p95 개선 중앙값은 42.68%였다. 30초 정답 Goodput은 5.01% 높았다. 192개 고유 문제의 품질 차이는 −0.38%p [−1.56, +0.84]%p였다. `review/beam4_held512_vs_pool_all3_2028.json`을 보존했다. 별도의 256문제에서 장치 측정과 같은 Beam8은 CoT보다 정확도가 5.86%p 높았다. 두 강한 TTS 대조와의 비열등성은 미입증이다. `review/physical_region_quality_2032.json`에 있다.
+
+4GPU 간격 대조에서 원래 정책의 배치 개선은 p95 38.56%였다. 검증 간격을 4로 늘린 정책 내부에서는 2.85%였다. 이 Policy-matched 비교는 품질을 보존했다. 30초 정답 Goodput 차이 0.58%는 목표에 미달했다. `review/scoring_held4g_frequency_verified.json`에 원본 지문, 사전 계약, 실제 Work 및 품질 차이가 있다.
+
+HTML은 실제 22개 Native 추적과 두 장치 Timeline을 포함한다. 실패한 요청도 Host 선택 패널에 남긴다. 로컬 Viewer 제어, 10개 단위 대조와 A4 영문 PDF 1페이지를 확인했다. 40–60% Host 사례는 제시하지만 품질 통과로 변경하지 않는다.
+
+최종 CSV/PDF와 원격 SHA를 확인한 뒤 Method를 재개한다. 기존 두 Study의 Forecast 및 Profile 계획은 그대로 사용한다. 새 ID는 `_after_motivation1`이다.

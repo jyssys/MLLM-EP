@@ -91,6 +91,23 @@ ThinkPRM의 95% Paired CI 하한은 CoT 대비 −2.73%p, Self-Consistency 대�
 
 모든 Arm에서 준비 및 측정 중 JIT 기준을 충족했다. 같은 문제 및 도착 Trace의 검증 정책 비교다. 검증 모델, 정책, 물리 GPU 집합이 다른 Arm의 지연 차이를 배치의 인과 효과로 해석하지 않는다. 최종 비교는 `review/think15_api_quality_vs_all_1951.json`에 있다.
 
+## 물리 Intermediate-low를 보인 Beam8 정책의 독립 품질 확인
+
+Qwen3-8B + Scoring PRM 7B의 PD/V, 1.65 req/s다. 별도로 봉인한 어려운 MATH 256문제를 사용했다. TP1과 토큰 상한을 유지했다. 모두 같은 2GPU를 예약했다. CoT와 Self-Consistency는 V를 사용하지 않았다. 후보 수가 바뀌면 실제 G 및 V 작업도 달라진다.
+
+| 정책 | 정답 | Final p95 (s) | 30초 완료 / 제출 | G 출력 토큰/요청 | V 입력 토큰/요청 |
+|---|---:|---:|---:|---:|---:|
+| CoT | 149/256 | 7.689 | 256/256 | 706.0 | 0 |
+| Self-Consistency 8 | 174/256 | 57.809 | 103/256 | 5,646.9 | 0 |
+| Scoring PRM BoN8 | 162/256 | 56.142 | 108/256 | 5,657.5 | 6,643.7 |
+| Scoring PRM Beam8, 간격 1 | 164/256 | 14.857 | 256/256 | 2,165.5 | 14,492.4 |
+
+CoT 대비 Beam8은 +5.86%p 더 맞혔다. Paired 95% CI는 [+1.56, +10.16]%p다. Verify가 포함된 Search가 단일 CoT보다 정확했고 모든 요청을 30초 안에 검증했다. CoT보다 더 많은 G 계산도 사용했다. 검증 모델만의 인과 효과로 해석하지 않는다.
+
+Self-Consistency 8 대비 차이는 −3.91%p [95% CI −7.81, −0.39]%p였다. Scoring BoN8 대비 차이는 +0.78%p [−3.91, +5.47]%p였다. 사전 기준의 두 강한 대조에 비열등성을 입증하지 못했다. 두 대조는 같은 PD/V 자원 배치에서 Beam8보다 더 많은 G 토큰을 생성했고 30초 통과율도 낮았다. 대체 Search를 다른 적정 배치에 두면 같은 지연이 나온다고 가정하지 않는다.
+
+이 패널의 Beam8 Host V 비중은 9.96%다. 별도의 Native 장치 계측과 같은 정책이다. 새 패널의 물리 GPU 비중은 미측정이다. 독립 패널에서 단일 CoT보다 정확한 실제 TTS라는 근거가 있다. 강한 TTS에 대한 품질 보존과 새 패널의 물리 수요를 동시에 입증하지는 못했다. 원본은 `pdvi_m1_physical_region_quality_s1`이다. 비교는 `review/physical_region_quality_2032.json`에 있다.
+
 ## 재현 근거
 
 외부 실행 루트 `/home/esjung/external/pdv-intermediate-verification-20261207`의 `pdvi_prm_process_held_s1`, `pdvi_think15_process_held_s1`, `pdvi_think15_qual_cal_s1` 및 `pdvi_genprm15_contract_s1`에 원본과 모델 Revision이 있다. `workloads/process_olymp_receipt.json`에 문제 분할 지문이 있다. 최종 정답의 고정 프로토콜은 `design/think15_finalquality_protocol.json`이다. 새 원본은 `pdvi_think15_finalquality_s1` 및 `pdvi_prm_finalquality_s1`에 있다. 비교 결과는 `review/think15_natural256_held_selection.json`이다.

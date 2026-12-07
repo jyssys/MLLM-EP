@@ -45,7 +45,7 @@ details{margin:14px 0}summary{cursor:pointer}
   </section>
   <section class="card">
     <h2>Outstanding user requests and verification groups</h2>
-    <small>Derived from arrival, submit and completion timestamps. This includes in-service work. A coalesced RPC can serve several groups. This is not a Native GPU queue gauge.</small>
+    <small>Derived from arrival, submit and completion timestamps. Counts include in-service work. Unsettled work stops at a request failure. This is not a Native GPU queue gauge.</small>
     <canvas id="queue" class="axis"></canvas>
   </section>
   <section class="card">
@@ -238,8 +238,10 @@ function draw(){
     }
   }
   el("details").textContent=run.name+" · SHA-256 "+run.source_sha256+(active?
-    " · "+active.id+" · "+active.status+" · "+num(active.end-active.arrive)+" s · Host feedback "+
-    num(active.feedback_ms,0)+" ms · "+(active.verified?"Verified":"Not verified"):"");
+    " · "+active.id+" · "+active.status+(active.failure?" ("+active.failure+")":"")+" · "+
+    num(active.end-active.arrive)+" s · Host feedback "+
+    (active.feedback_ms===null?"NOT_MEASURED":num(active.feedback_ms,0)+" ms")+" · "+
+    (active.verified?"Verified":"Not verified"):"");
 }
 el("focus").onclick=()=>{const r=run?.requests[Number(el("request").value)];if(r){el("window").value=Math.ceil(r.end-r.arrive)+2;el("scrubber").max=maxTime;el("scrubber").value=Math.max(0,r.arrive-1);draw();}};
 el("reset").onclick=()=>{el("window").value=Math.ceil(maxTime);el("scrubber").value=0;draw();};

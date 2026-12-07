@@ -39,18 +39,22 @@ def frame(run, root, device, device_state=None):
     requests=[]
     all_events=[]
     for row in x["rows"]:
-        summary=account(row)
+        complete=row["status"]=="OK"
+        summary=account(row) if complete else None
         key=summary["critical_chain"] if summary else []
-        req=dict(id=row["id"],arrive=stamp(row["scheduled"]),end=stamp(row["done"]),correct=row["correct"],
-                 verified=row["verified"],status=row["status"],feedback_ms=round(row["feedback_wait_ms"],2),
+        feedback=row.get("feedback_wait_ms")
+        req=dict(id=row["id"],arrive=stamp(row["scheduled"]),end=stamp(row["done"]),
+                 correct=row.get("correct") if complete else None,verified=bool(row.get("verified")),
+                 status=row["status"],failure=row.get("error","").split(":",1)[0] if not complete else "",
+                 feedback_ms=round(feedback,2) if feedback is not None else None,
                  edges=[],events=[])
-        for event in row["dag"]:
+        for event in row.get("dag",()):
             k=event["id"]
             spans=[]
             if event["phase"]=="generation":
                 if event.get("p_gpu") and "p_ready" in event:
                     spans.append(("P",event["p_gpu"],event["p_submit"],event["p_ready"]))
-                for item in event["emissions"]:
+                for item in event.get("emissions",()):
                     if "d_ready" in item:
                         role="PD" if event.get("local_append") or not event.get("p_gpu") else "D"
                         spans.append((role,item["gpu"],item["d_submit"],item["d_ready"]))
@@ -66,8 +70,11 @@ def frame(run, root, device, device_state=None):
                                           event.get("branches",[]),k in key])
             req["edges"].append([k,event["parents"],stamp(event["started"]),
                                  stamp(event["ended"]) if "ended" in event else None])
-            if event["phase"]=="verification" and "v_ready" in event:
-                all_events.append([stamp(event["v_submit"]),stamp(event["v_ready"]),"V"])
+            if event["phase"]=="verification" and "v_submit" in event:
+                start=event["v_submit"]
+                end=min(event.get("v_ready",row["done"]),row["done"])
+                if end>start:
+                    all_events.append([stamp(start),stamp(end),"V"])
         all_events.append([req["arrive"],req["end"],"User"])
         requests.append(req)
     cfg=run["settings"]

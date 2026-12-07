@@ -2,6 +2,7 @@ from pathlib import Path
 from struct import pack
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -11,6 +12,7 @@ from .device_series import active,merge
 from .queue_bins import by_window
 from .qualification import factorial,placement,quality
 from .trace_audit import sweep
+from .viewer import frame
 
 
 class MeasurementContracts(unittest.TestCase):
@@ -68,6 +70,26 @@ class MeasurementContracts(unittest.TestCase):
         self.assertEqual(result[0,"v"]["native_sequence_completions"], 2)
         self.assertEqual(result[0,"v"]["native_queue_mean_ms"], 500)
         self.assertNotIn((1,"v"),result)
+
+    def test_failed_request_view_preserves_arrival_and_failure(self):
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            ready=root/"ready.json"
+            ready.write_text('{"lanes":[{"role":"v","gpu":[0]}]}')
+            raw_row=dict(id="failure",scheduled=11.,done=20.,status="FAILED",error="TimeoutError: diagnostic details")
+            raw_row["dag"]=[dict(id="verify",phase="verification",parents=[],started=12.,v_submit=12.)]
+            raw=dict(rows=[raw_row],zero=10.,settings=dict(ready=str(ready)))
+            run=dict(path="raw.json.gz",settings={},experiment="case",case="case",arm="arm",sha256="hash",
+                     arrival_input_key="trace",dataset="math",verifier_revision="v",generator_revision="g",
+                     qps=1,offered=1,qualified=True,final_ms={"p95":None},accuracy=0,verified=0,
+                     deadline={"30":{}},interactive={"decode_pass":0})
+            with patch("poc_flashvep.pdv_intermediate_workload_discovery.viewer.raw",return_value=raw):
+                rendered=frame(run,root,None)
+            actual=rendered["requests"][0]
+            self.assertIsNone(actual["correct"])
+            self.assertEqual(actual["failure"],"TimeoutError")
+            self.assertEqual(actual["events"],[])
+            self.assertEqual(rendered["q_v"],[[0,0],[2.,1],[10.,0]])
 
 
 class ComparisonContracts(unittest.TestCase):

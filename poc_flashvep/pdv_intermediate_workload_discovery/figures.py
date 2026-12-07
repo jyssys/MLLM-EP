@@ -18,7 +18,7 @@ C=dict(P="#268b69", D="#0579ae", PD="#506ab7", V="#c45a13", Other="#82919e", Mis
 def write(out,name,fig,rows):
     keys=list(dict.fromkeys(k for r in rows for k in r))
     with (out/(name+".csv")).open("x") as f:
-        table=csv.DictWriter(f,fieldnames=keys)
+        table=csv.DictWriter(f,fieldnames=keys,lineterminator="\n")
         table.writeheader()
         table.writerows(rows)
     fig.savefig(out/(name+".png"),dpi=190,bbox_inches="tight")
@@ -158,8 +158,12 @@ def shares(out,runs,recon,qualified):
             ax.scatter(r[k],i,marker=marker,edgecolors=color,facecolors=color if q else "white",
                        s=52,zorder=3,label=label if label not in seen else None)
             seen.add(label)
+            if k=="host" and "/gen_v/paper" in r.get("trace",""):
+                ax.annotate(f"{100*r[k]:.2f}%",(r[k],i),xytext=(8,0),
+                            textcoords="offset points",va="center",fontsize=8,color=C["PD"])
     ax.set(yticks=range(len(rows)),yticklabels=[r["label"] for r in rows],xlim=(0,1.02),
-           title="Verification cost is a continuum",xlabel="Verification share (solid markers: quality-qualified)")
+           title="Observed verification shares · shaded: 40–60%",
+           xlabel="Verification share (solid markers: quality-qualified)")
     ax.xaxis.set_major_formatter(PercentFormatter(1))
     ax.invert_yaxis()
     ax.legend(frameon=False,loc="lower right")
@@ -639,6 +643,57 @@ def resident_control(out,source):
     write(out,"13_same_residency_active_placement",f,rows)
 
 
+def search_crossover(out,beam,bon):
+    rows=[]
+    for search,source in (("Beam4",beam),("BoN4",bon)):
+        data=json.loads(source.read_text())
+        for place,x in enumerate(data["paired_trials"],1):
+            rows.append(dict(search=search,start=place,requests=x["offered"],
+                final_p95_ratio=x["final_p95_ratio"],
+                correct_goodput_ratio=x["correct_verified_goodput_ratio"],
+                pd_v_verified30=x["deadline"][0]["n"],agg_verified30=x["deadline"][1]["n"],
+                pd_v_path=x["paths"][0],agg_path=x["paths"][1],source=str(source),
+                evidence="MEASURED_PAIRED_NATIVE_START"))
+    f,axes=plt.subplots(1,2,figsize=(9.2,3.1),layout="constrained")
+    for ax,k,title in zip(axes,("final_p95_ratio","correct_goodput_ratio"),
+                           ("Final p95 · lower is better","Correct verified/s · higher is better"),strict=True):
+        for i,(search,color) in enumerate((("Beam4",C["V"]),("BoN4",C["PD"]))):
+            v=[x[k] for x in rows if x["search"]==search and x[k] is not None]
+            n=len(v)
+            ax.scatter(v,[i+(j-(n-1)/2)*.065 for j in range(n)],s=55,color=color,zorder=3)
+        ax.axvline(1,ls="--",color=C["Other"],lw=1)
+        ax.set(yticks=(0,1),yticklabels=("Beam4 · 3 starts","BoN4 · 1 start"),
+               ylim=(1.55,-.55),title=title,xlabel="PD/V ÷ tuned Agg V Pool")
+    f.suptitle("Same 2GPU budget and 2.50 req/s · measured paired starts")
+    write(out,"14_same_gpu_search_crossover",f,rows)
+
+
+def independent_quality(out,source):
+    data=json.loads(source.read_text())
+    names={"cot":"CoT","sc8":"Self-consistency 8","bon8_scoring":"Scoring BoN8","beam8_scoring":"Scoring Beam8"}
+    rows=[dict(policy=names[k],correct=r["correct"],offered=r["offered"],accuracy=r["accuracy"],
+        final_p95_s=r["final_ms"]["p95"]/1000.,generator_tokens=r["summed_work"]["d_output_tokens"]["mean"],
+        v_input_tokens=r["summed_work"]["v_input_tokens"]["mean"],completed30=r["deadline"]["30"]["n"],
+        source=r["path"],evidence=data["scope"]) for k,r in data["arms"].items()]
+    f,axes=plt.subplots(1,2,figsize=(9.5,3.25),layout="constrained")
+    for ax,key,label in zip(axes,("generator_tokens","final_p95_s"),
+                            ("Mean generated tokens/request","Final answer p95 (s)"),strict=True):
+        if key=="final_p95_s":
+            ax.axvline(30,color=C["Other"],ls=":",label="30 s deadline")
+            ax.legend(frameon=False,loc="lower right")
+        for x in rows:
+            beam=x["policy"]=="Scoring Beam8"
+            ax.scatter(x[key],x["accuracy"],s=65,marker="D" if beam else "o",
+                       color=C["V"] if beam else C["PD"],zorder=3)
+            off=(-4,8) if x["policy"].endswith("8") and not beam else (5,6)
+            ax.annotate(x["policy"],(x[key],x["accuracy"]),xytext=off,textcoords="offset points",
+                        ha="right" if off[0]<0 else "left",fontsize=8)
+        ax.set(xlabel=label,ylabel="Final accuracy (256 problems)",ylim=(.53,.73))
+        ax.yaxis.set_major_formatter(PercentFormatter(1))
+    f.suptitle("Independent quality panel · same PD/V deployment · 1.65 req/s")
+    write(out,"15_independent_tts_quality_cost",f,rows)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("summary","audit","out"):
@@ -654,6 +709,9 @@ def main():
     p.add_argument("--timeline-run")
     p.add_argument("--run-root",type=Path)
     p.add_argument("--resident-control",type=Path)
+    p.add_argument("--beam-repeats",type=Path)
+    p.add_argument("--bon-reference",type=Path)
+    p.add_argument("--physical-quality",type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     style()
@@ -678,6 +736,10 @@ def main():
         timeline(a.out,selected[0],a.run_root)
     if a.resident_control:
         resident_control(a.out,a.resident_control)
+    if a.beam_repeats and a.bon_reference:
+        search_crossover(a.out,a.beam_repeats,a.bon_reference)
+    if a.physical_quality:
+        independent_quality(a.out,a.physical_quality)
 
 
 if __name__=="__main__":

@@ -10,15 +10,17 @@ Verification placement matters when the Search, batch shape, and competing GPU w
 
 **Context changes the useful batch range.** Scoring reached 172.3 candidates/s at typical width 64. Long contexts reached about 21 candidates/s at width 4. Raising that width to 64 increased wave p95 from 197.5 to 3,103.4 ms without improving throughput. These Native closed-wave measurements do not establish sustainable capacity.
 
+**Beam8 gains accuracy over CoT.** On 256 different problems, the same Beam8 policy gained 5.86 points [95% CI +1.56, +10.16] over CoT. Beam8 did not meet non-inferiority against self-consistency 8 or scoring BoN8. This panel did not measure physical demand.
+
 ## Controls that limit the claim
 
-**The balanced candidates did not qualify.** Natural ThinkPRM-1.5B BoN2 had a 49.33% Host V share and verified 222/256 requests within 30 seconds. The separate released-API analogue reached 56.87% and verified 231/256 requests within the deadline. That analogue met non-inferiority against self-consistency. It did not meet the −3 point rule against the scoring PRM: −0.39 points [95% CI −3.13, +2.34]. Scoring met the reverse non-inferiority rule. Its p95 was 10.914 s versus 30.921 s for ThinkPRM.
+**The balanced Host cases are real motivation examples.** The native ThinkPRM API cases measured 56.87% and 43.79% Host V share. The 8,192-token case answered 196/256 problems correctly. Scoring answered 197/256. The paired difference was −0.39 points [95% CI −3.13, +2.34]. It did not meet the prespecified −3-point non-inferiority rule. That result does not prove accuracy loss. The 8,192-token case verified 231/256 requests within 30 seconds. The 2,048-token case verified 256/256 but answered 191 correctly. We report these observations without a qualified physical share.
 
 **Decode can limit the work that reaches Verification.** At 1.95 req/s, P/DV showed 3.72% Host V share, while PV/D showed 29.12%. P/DV had a Native D queue of 5,046 ms and a final p95 of 148.26 s. PV/D had 18.98 ms and 18.94 s. This was a 512-request development comparison. A small V queue alone did not identify the bottleneck.
 
-**A dedicated GPU has an opportunity cost.** With BoN4 at 2.50 req/s, both V pooling and PD/V verified 512/512 requests within 30 seconds. PD/V increased final p95 from 14.37 to 15.21 s. Neither arm met the 95% interactive Decode threshold.
+**Placement helps Beam4 but not BoN4 in this latency comparison.** At 2.50 req/s, PD/V reduced Beam4 p95 by 42.7% relative to tuned Agg V Pool across three starts. Correct verified goodput increased 5.0%. Quality passed non-inferiority: −0.38 points [95% CI −1.56, +0.84]. In one BoN4 start, PD/V increased p95 from 14.37 to 15.21 s. Neither search met the 95% interactive Decode threshold in these comparisons.
 
-**Placement is not selector novelty.** Prior live 4GPU work found a 37.9% p95 reduction and a 2.7% correct verified goodput gain. A preselected Hybrid baseline chose that deployment. In the new matched-work replay, changing feedback changed tails but not the best placement.
+**Less verification reduced the placement gain.** In the 4GPU long test, Hybrid reduced p95 by 38.56% at interval 1 and 2.85% at interval 4. At interval 4, placement preserved accuracy and added 0.58% correct verified goodput. This one-start test does not establish selector novelty.
 
 ## Research direction
 

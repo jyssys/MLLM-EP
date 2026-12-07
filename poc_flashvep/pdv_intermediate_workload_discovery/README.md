@@ -29,6 +29,9 @@ python -B -m "$MODULE.collect" --root "$RUN_ROOT" \
 python -B -m "$MODULE.device_series" \
   --receipt "$RUN_ROOT/pdvi_m1_device_s1/result.json" \
   --out "$PDVI_RECON/device_series.json"
+python -B -m "$MODULE.device_series" \
+  --receipt "$RUN_ROOT/pdvi_m1_full_window_device_s2/result.json" \
+  --out "$PDVI_RECON/device_series_full.json"
 python -B -m "$MODULE.feedback_audit" \
   --scope "$RUN_ROOT/pdvi_think15_feedback_replay_s1" \
   --out "$PDVI_RECON/feedback_fixed.json"
@@ -45,11 +48,18 @@ python -B -m "$MODULE.viewer" --root "$RUN_ROOT" \
   --summary "$PDVI_RECON/summary.json" \
   --out "$PDVI_RECON/pdv_intermediate_workload_interactive.html" \
   --run pdvi_m1_device_s1/native/profile --run pdvi_think15_tts_s1/gen_v/bon2 \
-  --device-timeline "$PDVI_RECON/device_series.json"
+  --run pdvi_m1_full_window_device_s2/native/profile \
+  --device-timeline "$PDVI_RECON/device_series.json" \
+  --device-timeline "$PDVI_RECON/device_series_full.json"
+python -B -m "$MODULE.advisor_pdf" \
+  --source poc_flashvep/reports/pdv_intermediate_workload_advisor_summary_en.md \
+  --out "$PDVI_RECON/pdv_intermediate_workload_advisor_1page.pdf"
 python -B -m unittest "$MODULE.test_contracts"
 ```
 
 The visualizations retain their source values as CSV. The viewer is self-contained. It shows the assigned GPU for each Host RPC and a separate CUPTI panel where a qualified kernel trace exists. No browser network request is required.
+
+The figure files in this branch are the advisor release. The commands above generate a minimal reproduction. The evidence index records source paths, GPU scopes and code fingerprints for the full release.
 
 ## Evidence rules
 
