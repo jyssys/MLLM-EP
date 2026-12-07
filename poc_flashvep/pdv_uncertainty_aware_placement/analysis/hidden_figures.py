@@ -98,7 +98,8 @@ def matched_policies(path, out):
         ("B1_FixedHybrid","Fixed hybrid"),
         ("profile_tri","TriInfer-style"),
         ("profile_emp","Empirical replay"),
-        ("profile_halving","Successive halving"),
+        ("profile_halving","Original halving"),
+        ("profile_generic","Generic adaptive"),
         ("profile_queue","User queue"),
         ("profile_phase","User + V queue"),
         ("profile_incumbent_generic","Incumbent first"),
@@ -140,13 +141,14 @@ def matched_policies(path, out):
             axes[1].text(2,y,"No eligible measured reference",va="center",fontsize=8)
     if len(caps)==1 and None not in caps:
         axes[0].axvline(next(iter(caps)),color="#666666",lw=1,ls="--",label="Registered cap")
-        axes[0].legend(frameon=False,fontsize=8,loc="lower right")
+        axes[0].legend(frameon=False,fontsize=8,loc="upper right")
     axes[0].set_yticks(range(len(labels)),labels)
     axes[0].invert_yaxis()
     axes[1].set_xlim(-5,105)
     axis(axes[0],"Actual profiling reservation",xlabel="GPU-seconds (not kernel time)")
     axis(axes[1],"Independent confirmation",xlabel="Restricted placement regret (%)")
-    fig.suptitle(f"Matched-cap profile ablation · {len(valid)} complete Native starts",fontsize=11)
+    noun="start" if len(valid)==1 else "starts"
+    fig.suptitle(f"Matched-cap profile ablation · {len(valid)} complete Native {noun}",fontsize=11)
     artifact(out,"16_hidden_policy_native_profile_vs_regret",fig,rows)
 
 
