@@ -7,7 +7,7 @@ from ..pdv_capacity_aware_placement.optimizer import save
 from ..pdv_capacity_aware_placement.plans import arm, suite
 
 
-def make(port,gpus,n,manifest,control,coalesce=False,long=False,qps=2.5,reverse=False):
+def make(port,gpus,n,manifest,control,coalesce=False,long=False,qps=2.5,reverse=False,beam_only=False):
     n0,n1=gpus
     seed=788159
     common=dict(count=n,warm=40,warm_manifest="pdvi_math_warm",manifest=manifest,arrival_seed=seed)
@@ -35,7 +35,7 @@ def make(port,gpus,n,manifest,control,coalesce=False,long=False,qps=2.5,reverse=
                 jobs.append(one(f"{label}_{mode}",alg,qps,switches))
         return suite("m1",{"agg2":"pdv,pdv"},jobs,port=port)
     if long:
-        policy=[("bon","bon"),("beam","beam")]
+        policy=[("beam","beam")] if beam_only else [("bon","bon"),("beam","beam")]
         if reverse:policy.reverse()
         agg=[one(f"{label}_{mode}",alg,qps,("--verifier-routing",mode))
              for label,alg in policy for mode in (("pool","affinity") if reverse else ("affinity","pool"))]
@@ -67,12 +67,15 @@ def main():
     group.add_argument("--long",action="store_true")
     p.add_argument("--qps",type=float,default=2.5)
     p.add_argument("--reverse",action="store_true")
+    p.add_argument("--beam-only",action="store_true")
     a=p.parse_args()
     if len(set(a.gpus))!=2:
         p.error("Use the same two physical GPUs in all cases.")
     if a.long and (a.count<512 or a.qps<=0):
         p.error("Use a sustained cohort of at least 512 arrivals for the registered comparison.")
-    save(a.out,make(a.port,a.gpus,a.count,a.manifest,a.control,a.coalesce,a.long,a.qps,a.reverse))
+    if a.beam_only and not a.long:
+        p.error("Use the beam-specific repeat only for the locked sustained comparison.")
+    save(a.out,make(a.port,a.gpus,a.count,a.manifest,a.control,a.coalesce,a.long,a.qps,a.reverse,a.beam_only))
 
 
 if __name__=="__main__":

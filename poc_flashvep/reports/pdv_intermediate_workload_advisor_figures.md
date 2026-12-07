@@ -16,5 +16,6 @@
 | 10. Observed Native timeline | “A measured request shows verification feedback across assigned GPUs. The Host RPC trace and device timeline are separate views.” | HTML과 실제 대표 요청의 정적 대조. |
 | 11. Native stage batching | “Closed-wave throughput and latency depend on both phase and context. Submitted wave width does not equal the Native iteration shape.” | 단독 Native Probe. 미자격 JIT 사례는 별도 표시. |
 | 12. Computational characteristics | “Structural BF16 intensity and measured GPU activity are shown in separate panels. The modeled roofline is not a hardware counter.” | 모델 구조 계산 및 GPM. 실제 명령 또는 HBM byte 미측정. |
+| 13. Active placement with identical residency | “Both GPU directions reproduce the latency difference when only the active V placement changes. Each arm uses one G and one V. This is not a comparison against a tuned two-replica deployment.” | 같은 두 GPU와 모델 상주. 같은 64문제. 별도 Native 시작 세 번이 아님. |
 
 Interactive Viewer의 물리 Panel은 동시 실행을 요청에 직접 할당하지 않는다. Host Panel에서 같은 요청의 D→V→D 경로를 강조한다. Native Sequence Queue Sample과 논리 V 그룹 대기도 별도로 표시한다.

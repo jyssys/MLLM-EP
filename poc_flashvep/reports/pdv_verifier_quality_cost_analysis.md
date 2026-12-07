@@ -20,6 +20,12 @@ ProcessBench OlympiadBench에서 이전에 쓰지 않은 고유 문제 196개를
 
 공개 GenPRM-1.5B의 모델 카드 방식도 Native에서 점검했다. 2,048토큰 상한에서 판정을 낸 경로는 20/24건이다. 마지막으로 평가한 Step의 정답은 15/24건이다. 8,192토큰 상한에서는 각각 21/24건과 16/24건이다. 2,048토큰의 출력 중앙값은 400.5토큰이었다. 이 Arm은 오류 직전까지의 경로 또는 정답 경로의 마지막 첨부 Step을 평가했다. 전체 경로에서 최초 오류를 찾는 공식 전체 실행과 다르다. [공식 GenPRM 구현](https://github.com/RyanLiu112/GenPRM/blob/a08da3f6b636be370e0d53f9bdbdc455cdece939/src/prm_evaluation/genprm_inference.py)의 생성 코드는 실행하지 않았다.
 
+## 추가 공개 모델과 알고리즘 확인
+
+[R-PRM-7B-DPO](https://huggingface.co/kevinpro/R-PRM-7B-DPO/tree/4863973e4bdc2ad4938ca8958bc3569a29f46c96)의 가중치를 고정했다. [공개 판정 구현](https://github.com/NJUNLP/R-PRM/blob/e3dd60563264eb250fbe1322956de1df2a991574/src/evaluate/GenPRM/evaluate-PRM-CoT.py)은 Step별 설명 뒤 Yes/No 점수를 계산한다. 본 Native Screening은 Step별 설명을 한 번만 생성한다. 공식 여러 설명의 평균을 사용한 결과와 다르다.
+
+[E-GRM](https://aclanthology.org/2026.findings-acl.1167/)은 불확실할 때만 긴 생성 검증을 사용한다. 학습한 작은 Scorer를 포함한다. [CePRM](https://aclanthology.org/2026.findings-emnlp.1923/)은 4B 기반의 생성형 Step 오류 검출을 보고한다. 공식 논문과 Hugging Face 검색에서는 해당 실행 가중치를 확인하지 못했다. 둘 다 `NOT_RUN`이다. [ThinkPRM의 Short-CoT 학습 대조](https://openreview.net/pdf?id=FPVCb0WMuN#page=10)도 기본 가중치의 출력 제한과 다르다. 별도 공개 가중치가 확인되지 않은 대조는 재현 성공으로 기록하지 않는다.
+
 ## Native 최종 정답 개발 대조
 
 Qwen3-8B + ThinkPRM-1.5B의 자연 BoN2에서 32개 개발 문제의 V 노출 비중은 51.25%였다. 별도 64개 개발 문제에서는 49.60%였다. 각각 31/32건과 52/64건만 검증을 완료했다. 64개 대조에서는 유효 판정이 없는 후보 14개 중 13개가 4,096토큰 상한에 도달했다.

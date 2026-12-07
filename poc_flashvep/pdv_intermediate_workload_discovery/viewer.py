@@ -30,7 +30,7 @@ def series(events,where):
     return points
 
 
-def frame(run, root, device):
+def frame(run, root, device, device_state=None):
     x=raw(root/run["path"])
     ready=json.loads(Path(x["settings"]["ready"]).read_text())
     zero=x["zero"]
@@ -71,6 +71,13 @@ def frame(run, root, device):
         all_events.append([req["arrive"],req["end"],"User"])
         requests.append(req)
     cfg=run["settings"]
+    generator_lane=next((x for x in ready["lanes"] if x["role"]!="v"),{})
+    generator_cmd=generator_lane.get("cmd",[])
+    if "--model" in generator_cmd:
+        p=Path(generator_cmd[generator_cmd.index("--model")+1])
+        generator=p.parent.parent.name.split("--")[-1] if p.parent.name=="snapshots" else p.name
+    else:
+        generator=run["generator_revision"][:12]
     native_queue=[]
     for sample in x.get("capacity_counters",[]):
         values={}
@@ -83,14 +90,16 @@ def frame(run, root, device):
         if values:
             native_queue.append([stamp(sample["time"]),values.get("g"),values.get("v")])
     return dict(name=run["experiment"]+" / "+run["case"]+" / "+run["arm"],
-        source_sha256=run["sha256"],workload=run["dataset"],model=Path(run["verifier_revision"]).name,
+        source_sha256=run["sha256"],arrival_key=run["arrival_input_key"],workload=run["dataset"],
+        model=Path(run["verifier_revision"]).name,generator=generator,
         verifier=cfg.get("verifier"),policy=cfg.get("algorithm"),qps=run["qps"],count=run["offered"],
+        search_width=cfg.get("width"),verify_every=cfg.get("verify_every"),
         qualified=run["qualified"],pc=replica_sets(ready["lanes"]),requests=requests,
         q_user=series(all_events,lambda r:r[2]=="User"),q_v=series(all_events,lambda r:r[2]=="V"),
         native_queue=native_queue,sample_period=cfg.get("counter_period"),
         p95=run["final_ms"]["p95"],accuracy=run["accuracy"],valid=run["verified"],d30=run["deadline"]["30"],
         decode=run["interactive"]["decode_pass"],evidence="MEASURED_NATIVE_HOST_TRACE",
-        physical=device)
+        physical=device,device_state=device_state)
 
 
 def main():
@@ -108,15 +117,19 @@ def main():
         if not any(s in run["path"] for s in a.run):
             continue
         physical=None
+        device_state=None
         for d in receipt["device"]:
-            if run.get("device_receipt")==d["result"] and d["evidence"].startswith("QUALIFIED_DEVICE_"):
+            if run.get("device_receipt")!=d["result"]:
+                continue
+            device_state=d["evidence"]
+            if device_state.startswith("QUALIFIED_DEVICE_"):
                 physical=dict(share=d["qualified_v_service_share"],
                               gpu_seconds=d["activity"]["gpu_seconds"],
                               fractions=d["activity"]["gpu_busy_fraction"],
                               evidence=d["evidence"],
                               qualification=d["observer_qualification"],
                               timeline=traces.get(run["sha256"]))
-        observed.append(frame(run,a.root,physical))
+        observed.append(frame(run,a.root,physical,device_state))
     if not observed:
         p.error("No matching Native traces.")
     html=Path(__file__).with_name("viewer_template.html").read_text()

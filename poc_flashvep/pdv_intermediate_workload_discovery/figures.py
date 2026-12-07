@@ -241,7 +241,9 @@ def curves(out,paths):
         for c in q["cells"]:
             if not c["succeeded"]:
                 continue
-            jit=c.get("known_jit_free") is False
+            historical_p2=(p.parent.name=="pdvi_g8_phase_curve_s1" and
+                           (c["phase"],c["bucket"],c["submitted_batch"])==("P","typical",2))
+            jit=c.get("known_jit_free") is False or historical_p2
             rows.append(dict(series=series,phase=c["phase"],length=c["bucket"],width=c["submitted_batch"],
                 p95_s=c["latency_ms"]["p95"]/1000,rate=c["throughput"]["p50"],
                 iteration_tokens=c["observed_iteration_tokens"]["p50"],
@@ -300,30 +302,37 @@ def queue(out,runs,root):
                     window=j+1,native_role=role,source=r["sha256"],evidence="SAMPLED_NATIVE_SEQUENCE_QUEUE",
                     **window))
     if not rows:return
-    f,axes=plt.subplots(1,3 if native else 2,figsize=(14.2 if native else 10.2,4.0),layout="constrained")
+    shape=(2,2) if native else (1,3)
+    f,grid=plt.subplots(*shape,
+        figsize=(11.2,7.2) if native else (13.2,3.9),layout="constrained")
+    axes=grid.ravel()
     for r in runs:
         take=sorted((a for a in rows if a["run"]==r["path"]),key=lambda a:a["window"])
         if not take:continue
         label=short_name(r)+f" · {r['qps']:g}/s N{r['offered']}"
-        plotted=axes[0].plot([take[0]["elapsed_left_s"]]+[a["elapsed_right_s"] for a in take],
-                     [take[0]["outstanding_v_start"]]+[a["outstanding_v_end"] for a in take],"-o",label=label)
+        edges=[take[0]["elapsed_left_s"]]+[a["elapsed_right_s"] for a in take]
+        plotted=axes[0].plot(edges,[take[0]["outstanding_user_start"]]+[a["outstanding_user_end"] for a in take],
+                             "-o",label=label)
         color=plotted[0].get_color()
-        axes[1].plot([(a["elapsed_left_s"]+a["elapsed_right_s"])/2 for a in take],
+        axes[1].plot(edges,[take[0]["outstanding_v_start"]]+[a["outstanding_v_end"] for a in take],
+                     "-o",color=color)
+        axes[2].plot([(a["elapsed_left_s"]+a["elapsed_right_s"])/2 for a in take],
                      [a["final_p95_s"] for a in take],"-o",color=color)
         if native:
             for role,marker in (("p","^"),("d","s"),("agg","D"),("v","o")):
                 sub=sorted((a for a in native if a["run"]==r["path"] and a["native_role"]==role),
                            key=lambda a:a["window"])
                 if sub:
-                    axes[2].plot([(a["sampled_start_s"]+a["sampled_end_s"])/2 for a in sub],
+                    axes[3].plot([(a["sampled_start_s"]+a["sampled_end_s"])/2 for a in sub],
                         [a["native_queue_mean_ms"] for a in sub],marker=marker,color=color,
                         linestyle="-" if role=="v" else "--",label=short_name(r)+" · "+("PD" if role=="agg" else role.upper()))
-    axes[0].set(ylabel="Unsettled V RPCs (queued or in service)",xlabel="Elapsed time (s)",title="Verification backlog")
-    axes[1].set(ylabel="Final latency p95 (seconds)",xlabel="Elapsed time (s)",title="Arrival-window latency")
+    axes[0].set(ylabel="Unsettled user requests",xlabel="Elapsed time (s)",title="User backlog")
+    axes[1].set(ylabel="Unsettled V RPCs (queued or in service)",xlabel="Elapsed time (s)",title="Verification backlog")
+    axes[2].set(ylabel="Final latency p95 (seconds)",xlabel="Elapsed time (s)",title="Arrival-window latency")
     if native:
-        axes[2].set(ylabel="Mean delay per completed sequence (ms)",xlabel="Sample-window midpoint (s)",
+        axes[3].set(ylabel="Mean delay per completed sequence (ms)",xlabel="Sample-window midpoint (s)",
                     title="Sampled Native queue")
-        axes[2].legend(frameon=False,fontsize=7)
+        axes[3].legend(frameon=False,fontsize=7)
     axes[0].legend(frameon=False)
     f.suptitle("Verification pressure inside active offered load · measured Host traces")
     write(out,"06_queue_accumulation",f,rows+native)
@@ -350,8 +359,13 @@ def placements(out,runs,*,deadline):
     for ax,key,label in zip(axes,("final_p95_s","correct_verified_goodput","decode"),
                            ("Final answer p95 (s)",f"Correct verified/s · {deadline} s deadline","Internal Decode pass"),strict=True):
         j=list(range(len(rows)))
-        ax.barh(j,[x[key] if x[key] is not None else 0 for x in rows],color=C["PD"])
-        labels=[x["case"]+f" · {x['gpu_count']} GPUs · {x['qps']:g}/s · "+x["panel"] for x in rows]
+        measured=[(i,x[key]) for i,x in enumerate(rows) if x[key] is not None]
+        if measured:
+            ax.barh([x[0] for x in measured],[x[1] for x in measured],color=C["PD"])
+        for i,r in enumerate(rows):
+            if r[key] is None:
+                ax.annotate("NOT_MEASURED",(0,i),xytext=(4,0),textcoords="offset points",va="center",fontsize=7)
+        labels=[x["case"]+" ("+x["declared_layout"].upper()+f") · {x['qps']:g}/s · "+x["panel"] for x in rows]
         ax.set(yticks=j,yticklabels=labels if ax is axes[0] else [],xlabel=label)
         ax.invert_yaxis()
     axes[-1].xaxis.set_major_formatter(PercentFormatter(1))
@@ -370,7 +384,9 @@ def factorial(out,specs):
                 accuracy=r["accuracy"],final_p95=r["final_p95_ms"]/1000 if r["final_p95_ms"] is not None else None,
                 correct_verified_goodput=r["deadline"]["correct_completion_goodput"],
                 deadline_pass=r["deadline"]["n"]/r["offered"],verified=r["verified"],
-                offered=r["offered"],eligible=r["eligible"],source=r["path"]))
+                offered=r["offered"],eligible=r["eligible"],source=r["path"],
+                deadline_s=result.get("deadline_s"),offered_qps=result.get("offered_qps"),
+                gpu_count=len(result.get("physical_gpus",[])) or None))
     if not rows:return
     panels=list(dict.fromkeys(r["panel"] for r in rows))
     f,axes=plt.subplots(len(panels),3,squeeze=False,figsize=(10.7,3.5*len(panels)),layout="constrained")
@@ -387,6 +403,13 @@ def factorial(out,specs):
             if j==2:
                 ax.axhline(.9,color="#506070",ls="--")
                 ax.yaxis.set_major_formatter(PercentFormatter(1))
+            if j==0:
+                metadata=[f'{vals[0]["offered"]} requests']
+                if vals[0]["gpu_count"]:
+                    metadata.append(f'{vals[0]["gpu_count"]} GPUs at {vals[0]["offered_qps"]:g}/s')
+                if vals[0]["deadline_s"]:
+                    metadata.append(f'{vals[0]["deadline_s"]} s deadline')
+                ax.set_ylabel(panel.replace("_"," ")+"\n"+" · ".join(metadata),fontsize=8)
     f.suptitle("Verification algorithm vs placement · measured; hatched = deadline / warm gate failed")
     write(out,"08_algorithm_and_system_factorial",f,rows)
 
@@ -539,6 +562,29 @@ def timeline(out,run,root):
     write(out,"10_observed_host_timeline",figure,rows)
 
 
+def resident_control(out,source):
+    data=json.loads(source.read_text())
+    rows=[]
+    for k in ("pre_4_local","pre_4_split","post_5_local","post_5_split"):
+        r=data["runs"][k]
+        g=r["active_gpus"]["g"][0]
+        v=r["active_gpus"]["v"][0]
+        rows.append(dict(generator_gpu=g,verifier_gpu=v,active_placement="Colocated" if g==v else "Split",
+            offered=r["offered"],verified=r["verified"],final_p95_s=r["final_ms"]["p95"]/1000,
+            correct_30_goodput=r["deadline"]["30"]["correct_completion_goodput"],
+            tbt_p99_ms=r["tbt_ms"]["p99"],source=r["sha256"],evidence=data["scope"]))
+    f,axes=plt.subplots(1,3,figsize=(11.5,3.3),layout="constrained")
+    text=[f'G{r["generator_gpu"]} → V{r["verifier_gpu"]}' for r in rows]
+    for ax,(key,xlabel) in zip(axes,(("final_p95_s","Final answer p95 (s)"),
+                ("correct_30_goodput","Correct verified/s within 30 s"),("tbt_p99_ms","Internal TBT p99 (ms)")),strict=True):
+        ax.barh(range(len(rows)),[r[key] for r in rows],
+                 color=[C["PD"] if r["active_placement"]=="Colocated" else C["V"] for r in rows])
+        ax.set(yticks=range(len(rows)),yticklabels=text if ax is axes[0] else [],xlabel=xlabel)
+        ax.invert_yaxis()
+    f.suptitle("Same model residency · one active G and V · measured Native routing control")
+    write(out,"13_same_residency_active_placement",f,rows)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("summary","audit","out"):
@@ -553,6 +599,7 @@ def main():
     p.add_argument("--roofline",type=Path)
     p.add_argument("--timeline-run")
     p.add_argument("--run-root",type=Path)
+    p.add_argument("--resident-control",type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
     style()
@@ -575,6 +622,8 @@ def main():
         if len(selected)!=1 or a.run_root is None:
             p.error("Use one unambiguous observed trace and its actual external run root.")
         timeline(a.out,selected[0],a.run_root)
+    if a.resident_control:
+        resident_control(a.out,a.resident_control)
 
 
 if __name__=="__main__":

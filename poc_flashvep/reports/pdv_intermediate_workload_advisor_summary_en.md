@@ -20,6 +20,8 @@ The most direct motivation is a difference between **time exposed to a request**
 
 **Prior live evidence justifies a placement study, not a selector claim.** A previous three-start 4GPU comparison found that 2PD/2V reduced final p95 by 37.9% against Agg DP4. Deadline completion goodput increased by 10.6%; correct verified goodput increased by 2.7%. The fixed Hybrid baseline selected the same deployment. The placement gain is not an optimizer gain.
 
+**A dedicated V GPU also has an opportunity cost.** At 2.50 req/s on two H100s, a 512-request BoN4 run completed all verification within 30 s on both co-resident V pooling and PD/V. PD/V increased final p95 from 14.37 to 15.21 s. The paired quality lower bound was −2.08 points across 192 unique problems. Decode passed on more requests with PD/V, but neither arm met the 95% interactive threshold. This is a single-start counterexample to a universal dedicated V policy.
+
 ## Research direction
 
 Use online batch and capacity evidence to decide whether to route V independently on the same GPUs or reserve a V GPU. Preserve the same Search and quality contract. Compare against a tuned aggregate and fixed Hybrid. Keep the stronger TriInfer-style baseline. The PDV-specific question is whether repeated Verify → Search feedback and growing verification contexts improve decisions beyond such baselines at the same profiling cost.

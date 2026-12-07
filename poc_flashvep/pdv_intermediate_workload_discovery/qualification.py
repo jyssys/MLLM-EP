@@ -148,6 +148,8 @@ def factorial(a,b,c,d,deadline):
             candidate_eligible=x["eligible"],reference_eligible=y["eligible"])
     x,y=(effect[tag]["final_p95_ratio"] for tag in ("D_B","C_A"))
     return dict(arms=arms,effects=effect,interaction_log_p95=log(x)-log(y) if x and y else None,
+        deadline_s=deadline,offered_qps=a["qps"],physical_gpus=a["physical_gpus"],dataset=a.get("dataset"),
+        generator_revision=a["generator_revision"],verifier_revision=a["verifier_revision"],
         scope="MATCHED_FACTORIAL_NATIVE_SCREEN",
         note="Quality, verification and Deadline outcomes are over all offered requests. A native comparison "
             "with changed protocol plus budget does not identify their separate effects. Do not promote "

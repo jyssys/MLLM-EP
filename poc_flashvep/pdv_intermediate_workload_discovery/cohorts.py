@@ -27,11 +27,14 @@ def rows(path):
     return x.get("rows",[]) if isinstance(x,dict) else x
 
 
-def excluded(roots):
+def excluded(roots, *, omit=()):
     used=set()
     sources={}
+    skip={x.resolve() for x in omit}
     for root in roots:
         for p in sorted(root.glob("*.json")):
+            if p.resolve() in skip:
+                continue
             # Some stems may contain only a manifest hash index.
             records=rows(p)
             questions={key(r["question"]) for r in records if isinstance(r,dict) and isinstance(r.get("question"),str)}
@@ -77,7 +80,7 @@ def processbench(src,out,used,prefix="process"):
     return len(order)
 
 
-def math(src,out,used, *, additional=False):
+def math(src,out,used, *, holdout=None):
     source=read(src)
     bins=defaultdict(list)
     for i,r in enumerate(source):
@@ -94,8 +97,12 @@ def math(src,out,used, *, additional=False):
         item=convert("pdvi_math",dict(r,answer=answer),i)
         item.update(level=level,normalized_question_sha256=q)
         bins[level].append(item)
-    seed=790821 if additional else 785531
-    sizes=(("api_held",256),) if additional else (("warm",64),("screen",80),("cal",128),("held",256),("confirm",192))
+    if holdout:
+        split,n,seed=holdout
+        sizes=((split,n),)
+    else:
+        seed=785531
+        sizes=(("warm",64),("screen",80),("cal",128),("held",256),("confirm",192))
     order=balance(bins,sum(k for _,k in sizes),Random(seed))
     start=0
     for i,(split,n) in enumerate(sizes):
@@ -150,21 +157,26 @@ def main():
     p.add_argument("--process",type=Path)
     p.add_argument("--math",type=Path)
     p.add_argument("--math-api-hold",type=Path,help="Freeze a new panel before observing alternate API results.")
+    p.add_argument("--math-frequency-hold",type=Path,help="Freeze distinct problems for the 4GPU frequency control.")
     p.add_argument("--omni",type=Path)
     p.add_argument("--process-prefix",default="process")
     p.add_argument("--exclude",type=Path,action="append",default=[])
     a=p.parse_args()
-    if sum(map(bool,(a.process,a.omni,a.math_api_hold)))!=1:
+    if sum(map(bool,(a.process,a.omni,a.math_api_hold,a.math_frequency_hold)))!=1:
         p.error("Select exactly one ProcessBench, independent Omni-MATH, or alternate API frame.")
     a.out.mkdir(parents=True,exist_ok=a.math is None)
     used,prior=excluded(a.exclude)
     n_prior=len(used)
-    if a.math_api_hold:
-        math(a.math_api_hold,a.out,used,additional=True)
-        save(a.out/"pdvi_math_api_held_receipt.json",
+    if a.math_api_hold or a.math_frequency_hold:
+        src=a.math_api_hold or a.math_frequency_hold
+        split,n,seed=("api_held",256,790821) if a.math_api_hold else ("frequency_held",512,791850)
+        math(src,a.out,used,holdout=(split,n,seed))
+        stem=f"pdvi_math_{split}"
+        save(a.out/(stem+"_receipt.json"),
              dict(prior_manifests=prior,excluded_unique_questions=n_prior,
-                  source_sha256=sha(a.math_api_hold),file_sha256=sha(a.out/"pdvi_math_api_held.json"),
-                  scope="NEW_LOCKED_ALTERNATE_API_CONFIRMATION_PANEL"))
+                  source_sha256=sha(src),file_sha256=sha(a.out/(stem+".json")),unique_questions=n,
+                  scope="NEW_LOCKED_ALTERNATE_API_CONFIRMATION_PANEL" if a.math_api_hold else
+                  "NEW_LOCKED_FREQUENCY_CONTROL_PANEL"))
         return
     if a.omni:
         omni(a.omni,a.out,used)

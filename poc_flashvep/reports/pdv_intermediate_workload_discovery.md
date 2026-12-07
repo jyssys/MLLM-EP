@@ -41,6 +41,12 @@ Qwen3-8B와 ThinkPRM-1.5B에서 이미 검증이 끝난 답변 경로를 재생�
 
 원본은 `pdvi_think15_feedback_replay_s1`이다. 재현 명령은 `python -m poc_flashvep.pdv_intermediate_workload_discovery.feedback_audit --scope <위 디렉터리> --out <새 JSON>`이다. `review/generative_feedback_fixed_1847.json`은 작업 지문과 실제 Host 중첩을 보존한다.
 
+## Search가 다른 대조의 품질과 비용
+
+같은 MATH 문제 192개, 2.50 req/s, PD/V에서 Beam4와 BoN4의 N512 추적을 비교했다. 요청당 실제 G 생성량은 Beam4 1,812.63토큰, BoN4 2,608.68토큰이었다. V 후보 수는 54.97개와 4개였다. V 입력은 13,362.40토큰과 3,096.53토큰이었다. Beam4는 G 생성량이 더 적었다. 하지만 같은 사용자 부하에서 V가 처리한 입력은 약 4.32배다.
+
+Beam4의 Paired 정확도 차이는 BoN4보다 −2.08%p [95% CI −4.25, +0.09]%p다. 해당 Beam4가 강한 대체 Search보다 품질이 높다는 증거는 없다. −3%p 비열등성도 확보하지 못했다. 같은 Beam4의 배치 효과와 다른 정책 간 품질은 구분한다. 이 대조에서는 Feedback만 바뀐 것이 아니다. 실제 Work 변화가 원인이 될 수 있다.
+
 ## 판정의 범위
 
 1. 같은 Score Model이라도 더 넓은 Beam, 긴 입력, 여러 차례 검증은 후보 수와 실제 토큰 수를 서로 다르게 바꾼다.

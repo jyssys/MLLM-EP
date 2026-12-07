@@ -93,11 +93,20 @@ function loadList(){
   loadRun();
 }
 function loadRun(){
+  const previous=run;
   run=traces.get(el("run").value)||null;
+  const aligned=previous?.arrival_key&&previous.arrival_key===run?.arrival_key;
+  const oldRequest=el("request").value;
   graphRequest=null;
   options(el("request"),[["all","All requests"],...(run?run.requests.map((r,i)=>[String(i),r.id]):[])]);
   maxTime=run?Math.max(1,...run.requests.map(r=>r.end)):1;
-  el("scrubber").value=0;el("window").value=Math.min(25,Math.ceil(maxTime));
+  if(aligned){
+    el("request").value=oldRequest;
+    el("scrubber").value=Math.max(0,Math.min(Number(el("scrubber").value),
+      maxTime-Number(el("window").value)));
+  }else{
+    el("scrubber").value=0;el("window").value=Math.min(25,Math.ceil(maxTime));
+  }
   draw();
 }
 function stat(view,label,value){
@@ -197,18 +206,20 @@ function draw(){
     nc.fillStyle="#f6a65b";nc.fillText("Verifier",1,53);
     nc.fillStyle="#9cafc0";nc.fillText("Peak scale: "+ceiling,1,73);
   }
-  stat(stats,"Status",run.qualified?"Measured":"Diagnostic");
+  stat(stats,"Status",run.qualified?"Measured Host":"Diagnostic Host");
   stat(stats,"Offered load",run.qps+" req/s");
   stat(stats,"Requests",run.count);
-  stat(stats,"Final p95",num(run.p95/1000)+" s");
+  stat(stats,"Final p95",run.p95==null?"NOT_MEASURED":num(run.p95/1000)+" s");
   stat(stats,"Valid verification",run.valid+"/"+run.count);
   stat(stats,"30 s correct verified/s",num(run.d30.correct_completion_goodput,3));
   stat(stats,"Internal Decode SLO",run.decode+"/"+run.count);
-  el("worker").textContent=layout(run)+" · "+label(run)+" · "+run.policy+" · "+run.workload;
+  el("worker").textContent=layout(run)+" · "+run.generator+" + "+label(run)+" · "+run.policy+
+    (run.search_width?" "+run.search_width:"")+(run.policy==="beam"&&run.verify_every?" / interval "+run.verify_every:"")+
+    " · "+run.workload;
   el("device").textContent=run.physical
     ?"QUALIFIED DEVICE SAMPLE · "+(run.physical.share===null?"V share not attributed":"V share "+num(run.physical.share*100,1)+"%")+" · "+
       Object.entries(run.physical.gpu_seconds).map(([g,x])=>"GPU "+g+": "+num(x)+" kernel-active s").join(" · ")
-    :"NOT_MEASURED for this trace.";
+    :(run.device_state?run.device_state+" · No qualified device measure.":"NOT_MEASURED for this trace.");
   const dev=run.physical?.timeline;
   el("physical").hidden=!dev;
   if(dev){

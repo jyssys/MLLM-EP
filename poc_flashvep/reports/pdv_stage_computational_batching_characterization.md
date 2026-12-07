@@ -52,6 +52,16 @@ V의 문맥 길이 분포만 바꾸는 고정 작업 대조도 수행했다. 각
 
 Dense BF16 모델 구조로 계산한 Arithmetic Intensity는 구조적 추정이다. 실제 FLOP과 HBM 트래픽의 비율이 아니다. [H100 자료](https://resources.nvidia.com/en-us-gpu/h100-datasheet-24306)의 Dense BF16 Peak 989.5 TFLOP/s와 SXM HBM 3.35 TB/s를 사용하면 명목상 교차점은 약 295 FLOP/byte다. 실행 중 해당 교차점에 도달했는지는 확인하지 못했다.
 
+| 구조적 계산: Context 512 | 시퀀스 1 (FLOP/byte) | 시퀀스 32 (FLOP/byte) |
+|---|---:|---:|
+| Qwen3-8B G Prefill | 463.54 | 8,455.29 |
+| Qwen3-8B G Decode | 1.02 | 28.01 |
+| 7B PRM Scoring | 506.92 | 10,478.44 |
+| ThinkPRM-1.5B V Prefill | 427.82 | 6,849.75 |
+| ThinkPRM-1.5B V Decode | 1.02 | 28.43 |
+
+선형 투영, Attention, KV 읽기와 쓰기 및 가정한 Activation 트래픽을 사용했다. Kernel Fusion이나 L2 재사용을 실제 계측하지 않았다. Scoring Forward는 구조적으로 Prefill과 비슷하다. Generative V는 그 안에 Prefill과 AR Decode를 모두 가진다. 따라서 하나의 V 실행 상수를 두 Verifier에 그대로 적용할 근거가 없다.
+
 자격을 통과한 표본에서 P 폭 32의 SM Busy는 59.21%, DRAM BW Activity는 23.66%였다. D 폭 32에서는 각각 50.97%, 43.82%였다. Long V Scoring 폭 4에서는 각각 27.63%, 14.82%였다. 모두 해당 구간의 NVML GPM 비율이다. 서로 다른 제출 조건이다. 원시 HBM byte 또는 명령 수로 해석하지 않는다. P 폭 4와 Long V 폭 32의 GPM 샘플은 5% 자격 기준을 통과하지 못했다.
 
 ThinkPRM-1.5B의 생성 비용 Probe는 512토큰 상한을 사용했다. Typical 폭 1에서 중앙 처리량은 390 출력 토큰/s였다. 폭 64에서는 12,450 출력 토큰/s였다. 폭 1에서 관측한 여섯 Critique는 모두 상한에 도달했고 유효 판정은 없었다. 따라서 이 Probe는 생성 커널 비용에 관한 대조다. 실제 TTS 품질을 유지하는 V 정책이 아니다. 폭 32의 GPM 자격 표본에서는 SM Busy 44.96%, Tensor Activity 8.12%, DRAM BW Activity 34.99%였다. 폭 4의 GPM 표본은 Clean Drift가 5%를 넘었다.
@@ -61,6 +71,8 @@ ThinkPRM-1.5B의 생성 비용 Probe는 512토큰 상한을 사용했다. Typica
 ## 신규성 경계
 
 - 단계별 Batch 곡선과 V 분리 자체는 EPD 및 TriInfer의 아이디어를 확장한 대조다. 이것만으로 신규 Method가 되지는 않는다.
+- [TriInfer Algorithm 2](https://proceedings.mlsys.org/paper_files/paper/2026/file/f068c65585985c25c17f221390774ec7-Paper-Conference.pdf#page=7)는 단계 수요에 더해 SLO가 허용하는 배치, 용량, 메모리 및 실제 Trace Replay를 사용한다. 단순 비례 배치와 같지 않다. 종속성이 측정에 들어간 강한 Replay라면 일부 PDV 현상을 이미 반영할 수 있다.
+- [FastTTS](https://arxiv.org/abs/2509.00195v2)는 단일 GPU의 생성·검증 메모리와 Search 실행을 다룬다. [SPEX](https://www.usenix.org/conference/osdi26/presentation/zhong)는 Reward Barrier를 명시하고 Speculative Exploration으로 다룬다. [SpecScale](https://arxiv.org/abs/2609.39334v1)은 Speculative Search의 후보 수와 검증 실행을 최적화한다. Feedback 발견이나 조기 검증 자체를 새로운 개념으로 주장하지 않는다.
 - 이번 계측은 짧은 Host V 경로가 적은 물리 V 수요를 뜻하지 않음을 보인다. 검증 문맥이 다음 Search Round에서 길어질 때는 같은 후보 수의 용량 예측도 달라질 수 있다.
 - 실제 병목의 차이는 같은 Search에서 V Routing, V Batching, 물리 배치를 나눠 비교한다. 이후 고정된 G/V 작업량으로 Feedback Edge만 바꾼 Replay를 별도로 해석한다.
 

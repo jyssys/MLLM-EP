@@ -31,6 +31,17 @@ if(ids.get("run").children.length===0)
   assert.match(ids.get("stats").textContent,/No measured trace/);
 ids.get("length").value="all";ids.get("length").onchange();
 assert(ids.get("run").children.length>=1);
+const data=JSON.parse(inline.match(/^const runs=(.*);$/m)[1]);
+const first=data.findIndex((r,i)=>r.arrival_key&&data.some((x,j)=>i!==j&&x.arrival_key===r.arrival_key));
+if(first>=0){
+  const mate=data.findIndex((x,j)=>j!==first&&x.arrival_key===data[first].arrival_key);
+  ids.get("run").value=String(first);ids.get("run").onchange();
+  ids.get("request").value="1";ids.get("window").value=2;ids.get("scrubber").value=1;
+  ids.get("run").value=String(mate);ids.get("run").onchange();
+  assert.equal(ids.get("request").value,"1");
+  assert.equal(Number(ids.get("window").value),2);
+  assert.equal(Number(ids.get("scrubber").value),1);
+}
 for(const option of ids.get("model").children.slice(1)){
   ids.get("model").value=option.value;ids.get("model").onchange();
   assert(ids.get("run").children.length>=1);

@@ -49,6 +49,75 @@ V의 활성 GPU를 분리하면 p95는 두 방향에서 각각 53.71%, 49.94% �
 
 활성 Worker와 원본은 `pdvi_m1_resident_control_s1`에 있다. 지표와 Paired 비교는 `review/resident_control_1859.json`에 있다.
 
+## 512건의 V-light 반례
+
+GPU 2와 3의 BoN4, 2.50 req/s, 고유 문제 192개다. 고정 도착 Trace의 512건 가운데 반복 문제는 새 품질 표본으로 세지 않았다. Agg V Pool과 PD/V 모두 512/512건을 유효하게 검증했다. 모두 30초 이내다. 관측 내부 창은 두 Arm에서 `STABLE_OBSERVED`였다. 지속 가능한 최대 용량이라는 뜻은 아니다.
+
+| 배치 | Final p95 (s) | 30초 정답 Verified Goodput (답/s) | 정답 요청 | 내부 Decode 통과 | Host V |
+|---|---:|---:|---:|---:|---:|
+| Agg V Pool | 14.367 | 1.8810 | 403/512 | 291/512 | 2.55% |
+| PD/V | 15.209 | 1.8570 | 400/512 | 427/512 | 1.52% |
+
+PD/V의 요청 p95는 5.86% 길었다. 정답 Goodput은 1.28% 낮았다. 고유 문제 단위로 평균한 Paired 정확도 차이는 −0.61%p [95% CI −2.08, +1.04]%p다. 이 비교의 −3%p 비열등성 기준을 충족했다. PD/V는 내부 Decode를 더 많이 보호했으나 95% 요구는 충족하지 못했다. 따라서 같은 서비스 목표에서 V 전용 GPU가 항상 이득이 아니다. 하나의 독립 시작 비교다. 작은 성능 차이의 반복 신뢰구간은 없다.
+
+Agg Affinity의 BoN은 측정 중 Shape JIT로 부적격이다. 가장 강한 자격 기준선인 같은 상주 모델의 V Pool과 비교했다. 원본은 `pdvi_m1_logical_heldlong_s1`이다. 비교 파일은 `review/bon4_held512_pair_1907.json`이다.
+
+## 같은 부하의 Beam4 장기 대조
+
+동일 GPU 2–3, 2.50 req/s, 동일 고유 문제와 도착 Trace에서 Beam4를 실행했다. 측정한 세 Arm은 준비 및 측정 중 JIT 기준을 통과했다. 같은 기본 검색과 검증 예산을 썼다.
+
+| 배치 | Final p95 (s) | 30초 유효 검증 | 30초 정답 Verified Goodput (답/s) | 정답 요청 | 내부 Decode 통과 |
+|---|---:|---:|---:|---:|---:|
+| Agg Affinity | 35.178 | 457/512 | 1.693 | 391/512 | 0/512 |
+| Agg V Pool | 36.370 | 460/512 | 1.750 | 396/512 | 1/512 |
+| PD/V | 20.848 | 512/512 | 1.820 | 391/512 | 137/512 |
+
+PD/V의 Final p95는 Agg V Pool보다 42.68% 짧았다. 30초 정답 Verified Goodput은 4.01% 높았다. Paired 정확도 차이는 −1.48%p [95% CI −3.82, +0.78]%p다. 이 한 시작에서 가장 강한 상대인 V Pool 대비 비열등성을 충족하지 못했다. Affinity와 비교하면 p95는 40.73% 짧았다. 30초 정답 Goodput은 7.52% 높았다. Paired 정확도 차이는 −0.17%p [95% CI −2.69, +2.43]%p다.
+
+BoN4와 Beam4는 같은 GPU 예산 및 같은 QPS에서 서로 다른 p95 순위를 보였다. 두 정책의 정확도를 동일하다고 가정하지 않는다. PD/V는 Beam4의 30초 완료 기준을 충족했다. 기존 Interactive Decode 95% 기준은 세 Arm 중 아무도 충족하지 않았다.
+
+PD/V와 Agg V Pool의 실제 생성량은 요청당 1,812.63 및 1,802.87토큰이었다. V 후보는 54.97개로 비슷했다. V 입력은 각각 13,362.40 및 13,338.44토큰이었다. PD/V의 노출 PD 시간은 8.144초였다. Pool의 경우 13.971초였다. 노출 V 시간은 각각 1.426초와 2.042초였다. 임계 경로 차이의 대부분이 PD 구간에 있었다. 물리 CUDA 시간으로 분리한 인과 분해는 아니다.
+
+Native에서 Sequence당 V Queue 평균은 전용 V가 33.711 ms, Pool이 23.137 ms였다. 전용 V의 이득을 더 짧은 V Queue만으로 설명할 수 없다. 내부 관측 창의 미완료 V RPC는 전용 V 6→8→3건, Pool 6→6→7건이었다. 세 Arm은 모두 `STABLE_OBSERVED`였다. 이 부하에서 지속적인 V 대기 누적을 확인하지 못했다.
+
+이 값은 `review/beam4_held512_s1_1912.json`에 있다. 첫 시작의 효과가 봉인한 반복 조건을 충족했다. 새 독립 시작 두 건을 `design/m1_logical_heldlong_repeat_protocol.json`에 따라 등록했다. 첫 시작만으로 신규 Method나 최종 승격을 주장하지 않는다.
+
+## 동일 부하의 네 2GPU 배치
+
+GPU 0–1, Semantic Beam8, 검증 간격 1, 1.95 req/s의 N512 개발 추적이다. 같은 도착과 문제를 사용했다. 네 배치의 준비 및 측정 중 JIT 조건을 통과했다. 이 대조는 Subset에서 새 배치 효과를 탐색한다. 독립 Held-out이 아니다.
+
+| 배치 | Final p95 (s) | 30초 유효 검증 | 30초 정답 Goodput (답/s) | 내부 Decode 통과 | Host V | 관측 부하 |
+|---|---:|---:|---:|---:|---:|---|
+| Agg DP2 | 25.111 | 509/512 | 1.267 | 0/512 | 13.98% | Stable observed |
+| PD/V | 15.877 | 512/512 | 1.262 | 21/512 | 12.92% | Stable observed |
+| P/DV | 148.258 | 46/512 | 0.105 | 0/512 | 3.72% | Unstable observed |
+| PV/D | 18.938 | 512/512 | 1.246 | 282/512 | 29.12% | Stable observed |
+
+PD/V 및 PV/D의 p95는 각각 Agg보다 36.77%, 24.58% 낮았다. 30초 정답 Goodput은 둘 다 Agg보다 소폭 낮았다. 같은 문제의 Paired 정확도 CI는 각각 [−2.54, +3.13]%p 및 [−2.15, +1.56]%p였다. 두 Arm이 이 개발 시작의 비열등 경계를 통과했다. PV/D가 내부 Decode Tail을 더 보호했다. 어느 Arm도 95% Interactive Decode 기준을 충족하지 못했다.
+
+P/DV와 PV/D의 요청당 G 생성량은 각각 2,065.22 및 2,059.39토큰이었다. V 후보는 62.93개와 62.94개였다. 최종 작업량은 비슷해도 제안 부하 중 실제 실행량은 달랐다. 가운데 61.15초 창에서 P/DV는 V 후보 5,288개를 제출했다. PV/D는 7,743개를 제출했다. 같은 창에서 사용자 미완료 수는 P/DV 107→157건, PV/D 25→19건이었다. P/DV의 미완료 V RPC 수는 오히려 9→3건으로 줄었다. 앞 단계의 지연이 후속 검증 도착을 줄일 수 있다는 사례다.
+
+Native D Sequence Queue 평균은 P/DV 5,046.037 ms, PV/D 18.975 ms였다. 네 배치에서 Native Preemption은 0회였다. P/DV에서 HTTP 연결 오류 두 건과 서버 연결 종료 세 건이 있었다. 507/512건은 검증을 마쳤다. 두 Split 배치의 수신 NIXL 바이트는 418.34 GiB와 410.20 GiB였다. 전송당 Wall 평균은 13.449 ms와 7.540 ms였다. 전송 실패는 둘 다 0회였다. D Queue의 원인을 HBM 경쟁 하나로 단정하지 않는다.
+
+작은 Host V 비중을 사용해 P/DV가 잘 감당했다고 볼 수 없다. V보다 앞선 D가 병목이었고 사용자 대기가 쌓였다. 다음 선택기 연구에는 V 신호에 더해 D 및 User Queue를 유지한다. 원본은 `pdvi_m1_scoring_sustain_cal_s1`과 `review/scoring_2g4lay_n512_1931.json`이다.
+
+## 독립 V 라우팅에 Batching을 추가한 대조
+
+같은 2GPU Agg에 두 V 엔진을 유지했다. Pool 라우팅의 Coordinator에 검증 그룹 병합을 켰다. 설정은 입력 토큰 2,048개 및 타이머 2 ms다. 2 ms는 타이머 설정이다. CPU Scheduling부터 실제 HTTP 제출까지의 총 기다림을 보장하지 않는다.
+
+| Search | QPS | V Pool | Final p95 (s) | 30초 정답 Verified Goodput (답/s) | V 그룹 / 실제 1차 V HTTP |
+|---|---:|---|---:|---:|---:|
+| Beam4 | 2.80 | 원래 | 28.816 | 1.207 | 571 / 571 |
+| Beam4 | 2.80 | 병합 | 27.817 | 1.190 | 570 / 563 |
+| BoN4 | 2.50 | 원래 | 13.964 | 1.302 | 64 / 64 |
+| BoN4 | 2.50 | 병합 | 13.666 | 1.291 | 64 / 64 |
+
+각 Arm은 고유 문제 64개다. 모두 검증을 완료했다. Beam4에는 병합된 논리 그룹이 14개 있었다. 570개 그룹 가운데 일부만 한 HTTP 호출을 공유했다. 실제 Coordinator 제출 대기 p95는 6.230 ms였다. BoN4는 그룹 병합이 없었고 실제 제출 대기 p95는 3.050 ms였다.
+
+두 Search에서 지연이 약간 줄었으나 정답 Goodput은 높아지지 않았다. 같은 문제의 정확도 차이는 Beam4 −1.56%p [−4.69, 0.00]%p, BoN4 0.00%p [−4.69, +4.69]%p였다. −3%p 비열등성을 확보하지 못했다. 같은 시작의 제어 대조다. 단독 Closed-wave에서 큰 배치가 효율적이었다는 결과를 실제 Search에서 그대로 얻지 못했다. 측정한 짧은 병합 정책에 한정한다.
+
+원본은 `pdvi_m1_batched_pool_s1`이다. Host RPC 수와 대기 시각의 비교는 `review/bounded_pool_control_1908.json`에 있다.
+
 ## 기준선 및 승격 규칙
 
 각 Physical Placement는 기존 Calibration의 동일 Native 설정을 우선 사용한다. 이전 [TriInfer-style Adaptation 구현](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/pdv_capacity_aware_placement/optimizer.py)은 Native Phase Capacity, 메모리 필터, Template 및 Calibration Replay로 후보를 선택한다. 원본 TriInfer를 그대로 실행한 결과와 구분한다. 이 역사적 선택기는 Scoring PRM의 2GPU Beam8에서 PD/V를, 3GPU Beam8에서 2PD/1V를 선택했다. 여기서는 이 배치를 약한 Agg와만 비교하지 않는다. 4GPU의 고정 Hybrid 기준선은 2PD/2V다.
