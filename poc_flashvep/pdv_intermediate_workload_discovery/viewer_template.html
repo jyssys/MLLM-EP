@@ -35,7 +35,7 @@ details{margin:14px 0}summary{cursor:pointer}
   <section class="card">
     <h2>Host RPC timeline by assigned GPU</h2>
     <small id="worker"></small>
-    <div class="key"><span><i class="dot" style="background:var(--p)"></i>P</span><span><i class="dot" style="background:var(--d)"></i>D</span><span><i class="dot" style="background:var(--pd)"></i>Combined PD</span><span><i class="dot" style="background:var(--v)"></i>V</span><span>White border: selected request's exposed chain</span><span>Dotted path: traced dependency</span></div>
+    <div class="key"><span><i class="dot" style="background:var(--p)"></i>P</span><span><i class="dot" style="background:var(--d)"></i>D</span><span><i class="dot" style="background:var(--pd)"></i>Combined PD</span><span><i class="dot" style="background:var(--v)"></i>V</span><span>White border: selected request's exposed chain</span><span>Orange dotted path: V-to-generation feedback</span></div>
     <canvas id="timeline" class="track"></canvas>
     <div class="stretch">
       <button id="focus">Zoom to request</button><button id="reset">Show all</button>
@@ -47,6 +47,11 @@ details{margin:14px 0}summary{cursor:pointer}
     <h2>Outstanding user requests and verification groups</h2>
     <small>Derived from arrival, submit and completion timestamps. This includes in-service work. A coalesced RPC can serve several groups. This is not a Native GPU queue gauge.</small>
     <canvas id="queue" class="axis"></canvas>
+  </section>
+  <section class="card">
+    <h2>Native waiting sequences</h2>
+    <small id="native-note"></small>
+    <canvas id="native-queue" class="axis"></canvas>
   </section>
   <section class="card">
     <h2>Physical GPU measurement</h2>
@@ -89,6 +94,7 @@ function loadList(){
 }
 function loadRun(){
   run=traces.get(el("run").value)||null;
+  graphRequest=null;
   options(el("request"),[["all","All requests"],...(run?run.requests.map((r,i)=>[String(i),r.id]):[])]);
   maxTime=run?Math.max(1,...run.requests.map(r=>r.end)):1;
   el("scrubber").value=0;el("window").value=Math.min(25,Math.ceil(maxTime));
@@ -111,7 +117,8 @@ function draw(){
   if(!run){
     stats.textContent="No measured trace matches this selection.";
     canvas("timeline",185);canvas("queue",115);el("physical").hidden=true;
-    el("device").textContent="NOT_MEASURED";return;
+    el("native-queue").hidden=true;el("native-note").textContent="NOT_MEASURED";
+    el("device").textContent="NOT_MEASURED";el("worker").textContent="";el("details").textContent="";return;
   }
   const window=Math.min(maxTime,Math.max(1,Number(el("window").value)||1));
   el("scrubber").max=Math.max(0,maxTime-window);
@@ -139,15 +146,26 @@ function draw(){
       const y=yy(g)+(selected?6:(i%4)*6),s=selected?14:5;
       c.globalAlpha=selected?1:(req==="all"?.52:.11);c.fillStyle=colors[role];c.fillRect(x,y,wide,s);
       if(selected&&critical){c.strokeStyle="#eef7ff";c.strokeRect(x,y,wide,s);}
-      if(selected&&!centers.has(id))centers.set(id,{x,x2:x+wide,y:y+s/2});
+      if(selected&&!centers.has(id))centers.set(id,{x,x2:x+wide,y:y+s/2,role});
       hit.push({x,y,w:wide,h:s,id:r.id,round,role,branches,a,b,i});
     }
   }
   c.globalAlpha=.83;c.strokeStyle="#eff3fa";c.setLineDash([2,4]);
+  const edges=new Map((active?.edges||[]).map(e=>[e[0],e[1]]));
+  function observedParents(ids,seen=new Set()){
+    const matches=[];
+    for(const k of ids){
+      if(seen.has(k))continue;seen.add(k);
+      if(centers.has(k))matches.push(k);
+      else matches.push(...observedParents(edges.get(k)||[],seen));
+    }
+    return matches;
+  }
   for(const edge of active?.edges||[]){
     const at=centers.get(edge[0]);if(!at)continue;
-    for(const parent of edge[1]){
+    for(const parent of observedParents(edge[1])){
       const prev=centers.get(parent);if(!prev)continue;
+      c.strokeStyle=prev.role.startsWith("V")&&!at.role.startsWith("V")?"#ffc693":"#eff3fa";
       c.beginPath();c.moveTo(prev.x2,prev.y);c.lineTo(at.x,at.y);c.stroke();
     }
   }
@@ -161,6 +179,24 @@ function draw(){
   }
   q.restore();q.fillStyle="#64c4ee";q.fillText("User",1,34);q.fillStyle="#f6a65b";q.fillText("V groups",1,53);
   q.fillStyle="#9cafc0";q.fillText("Peak scale: "+maxQ,1,73);
+  el("native-queue").hidden=!(run.native_queue?.length);
+  el("native-note").textContent=run.native_queue?.length
+    ?"Native vLLM samples every "+run.sample_period+" s. Samples count waiting sequences, not user requests."
+    :"NOT_MEASURED for this trace. Outstanding RPCs above are not a substitute.";
+  if(run.native_queue?.length){
+    const [nc,,nh]=canvas("native-queue",115);grid(nc,nh);
+    const ceiling=Math.max(1,...run.native_queue.map(v=>Math.max(v[1]??0,v[2]??0)));
+    nc.save();nc.beginPath();nc.rect(base,14,usable,nh-34);nc.clip();
+    for(const [k,co] of [[1,"#64c4ee"],[2,"#f6a65b"]]){
+      nc.fillStyle=co;
+      for(const v of run.native_queue)if(v[k]!==null){
+        nc.beginPath();nc.arc(xx(v[0]),nh-24-(nh-42)*v[k]/ceiling,2.1,0,2*Math.PI);nc.fill();
+      }
+    }
+    nc.restore();nc.fillStyle="#64c4ee";nc.fillText("Generator",1,34);
+    nc.fillStyle="#f6a65b";nc.fillText("Verifier",1,53);
+    nc.fillStyle="#9cafc0";nc.fillText("Peak scale: "+ceiling,1,73);
+  }
   stat(stats,"Status",run.qualified?"Measured":"Diagnostic");
   stat(stats,"Offered load",run.qps+" req/s");
   stat(stats,"Requests",run.count);

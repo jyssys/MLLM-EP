@@ -86,7 +86,8 @@ def analyze(receipt,period):
         for (x,a),(y,b) in combinations(same.items(),2):
             by_device.append(dict(gpu=g,roles=[x,y],**common(a,b)))
     return dict(scope="MEASURED_DEVICE_AGGREGATE_TIMELINE",receipt_sha256=sha(receipt),
-        source_observed_trace_sha256=info["arms"][1]["sha256"],bin_edges_s=((t-first)/1e9).round(6).tolist(),
+        source_observed_trace_sha256=info["arms"][1]["sha256"],
+        bin_edges_s=((t-round(1e9*data.get("run_zero_s",data["start_s"])))/1e9).round(6).tolist(),
         per_gpu=answer,inter_role_wall_overlap=overlap,colocated_role_overlap=by_device,
         note="Device kernel unions, not per-request kernel attribution. A role's overlap measures common "
              "wall time with another role; distinct GPUs can actually execute simultaneously.")

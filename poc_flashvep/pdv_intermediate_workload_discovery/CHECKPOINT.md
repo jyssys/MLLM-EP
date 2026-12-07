@@ -27,3 +27,17 @@ ThinkPRM 논문의 강제 Yes/No와 모델 카드의 자연 종료는 같은 계
 64건 Beam의 두 GPU 대조에서 PD/V p95가 두 Agg Routing보다 낮았다. 가장 강한 Pool 라우팅과 비교한 정답 Goodput은 거의 같았다. 두 비교의 품질 비열등성은 미입증이다. 동일 QPS의 N512 장시간 비교를 별도 192개 고유 문제에 봉인했다. 한 실행은 새 문제를 만들지 않고 같은 문제군을 반복한다.
 
 Method 복귀 Dry Run이 원래 Source Checkpoint 및 17개 엮인 미예약 작업을 검증했다. 새 Method 예약은 시작하지 않았다. 적용 결과는 `review/method_renewal_dry_run_1740.json`에 있다.
+
+## 2026-12-07 18:16 KST
+
+Motivation의 첫 코드 및 측정 메모를 `aa5f7666b4dc368d3fbad6c6fee1191569337531`에 Commit했다. 실험은 완료되지 않았다. 원격에는 아직 Push하지 않았다. 원래 Checkout의 Index SHA-256은 `f7a95e3cc14b412d68a0e9960f253073da8a47626614ca93e934156ebeeee198`로 기존 스냅샷과 같았다.
+
+ThinkPRM-14B의 Native 2×2를 완료했다. 0.18 req/s의 고유 문제 48개에서 기존 Agg와 PD/V의 Final p95는 114.887초와 66.812초였다. 둘 다 48/48건을 유효 검증했다. PD/V의 180초 정답 Goodput은 2.84% 낮았다. −3%p 품질 비열등성은 미입증이다. 2,048토큰 자연 검증에서는 Agg 32/48건과 PD/V 35/48건만 유효했다. 두 후보 모두 승격하지 않았다. 결과는 `review/think14_factorial_cal_1813.json`에 있다.
+
+ThinkPRM-1.5B 전체 창 CUPTI는 8백만 Record 한도를 넘었다. 파일이 잘렸고 관측 변화 및 유효 검증도 자격을 통과하지 못했다. `DIAGNOSTIC`이다. Warm-up 이후 별도 30초 창을 미리 지정한 Scope를 등록했다. Scoring PRM의 앞선 33.22% 자격에는 영향이 없다.
+
+같은 Beam4 입력의 첫 경로 차이는 PD/V 대 Agg V Pool에서 64건 중 45건이 동일 입력의 Verifier 점수, 19건이 동일 Prompt에서의 Generator 출력이었다. 이는 관측한 첫 차이다. 수치 변화가 모든 최종 답 차이의 직접 원인이라는 뜻은 아니다.
+
+공개 API의 종료 규칙 대조, 자연 1.5B의 256문제 Quality Panel, 1.5B 2GPU 배치 및 14B Generator의 Omni-MATH 부하가 실행 중이다. API 대조에 적격 후보가 나오면 현재 결과에 노출되지 않은 별도 MATH 256문제를 사용한다. `workloads/pdvi_math_api_held_receipt.json`에서 그 분할을 먼저 고정했다.
+
+대기 순서: 1.5B 배치와 Omni-MATH가 끝난 뒤 GPU 0–2의 Full PDV CUPTI를 시작한다. 그 뒤 GPU 0–1의 Agg 및 PD/V CUPTI와 N512 Scoring 비교, GPU 2–3의 별도 N512 라우팅 비교를 실행한다. GPU 4–5의 Quality Panel 뒤에는 자연 Verifier의 동일 작업량 Feedback Replay, 상주 대조와 Batching 대조를 진행한다. 공개 API 대조와 Batching 대조 뒤에는 GPU 4–7의 4GPU 검증 간격 대조를 실행한다.

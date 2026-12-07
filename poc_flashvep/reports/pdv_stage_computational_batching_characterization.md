@@ -36,11 +36,15 @@ Qwen3-8B + Qwen2.5-Math-PRM-7B의 2GPU `(PD)(V)`를 Native Online에서 측정�
 
 7B Scoring PRM은 Prompt Batch가 길어지면 단순한 후보 건수 기준으로 처리 용량을 예측하기 어렵다. Candidate/s가 같아도 문맥 길이 분포가 다를 수 있다. 독립 V Batching의 가치는 실제 Native Online 지연과 Goodput으로 검증해야 한다. 위 행만으로 새로운 Batcher의 승리를 주장하지 않는다.
 
+Typical P의 폭 2에는 Wave 하나가 3.304초 걸린 사례가 있다. 관측 시간과 겹치는 Native JIT 경고가 있다. 여섯 Wave의 p95 2.492초를 정상 포화로 해석하지 않는다. 원본을 보존했다. 폭별 준비 Wave를 늘린 대조를 별도로 등록했다.
+
 ## Compute와 메모리 해석
 
 Dense BF16 모델 구조로 계산한 Arithmetic Intensity는 구조적 추정이다. 실제 FLOP과 HBM 트래픽의 비율이 아니다. [H100 자료](https://resources.nvidia.com/en-us-gpu/h100-datasheet-24306)의 Dense BF16 Peak 989.5 TFLOP/s와 SXM HBM 3.35 TB/s를 사용하면 명목상 교차점은 약 295 FLOP/byte다. 실행 중 해당 교차점에 도달했는지는 확인하지 못했다.
 
 자격을 통과한 표본에서 P 폭 32의 SM Busy는 59.21%, DRAM BW Activity는 23.66%였다. D 폭 32에서는 각각 50.97%, 43.82%였다. Long V Scoring 폭 4에서는 각각 27.63%, 14.82%였다. 모두 해당 구간의 NVML GPM 비율이다. 서로 다른 제출 조건이다. 원시 HBM byte 또는 명령 수로 해석하지 않는다. P 폭 4와 Long V 폭 32의 GPM 샘플은 5% 자격 기준을 통과하지 못했다.
+
+ThinkPRM-1.5B의 생성 비용 Probe는 512토큰 상한을 사용했다. Typical 폭 1에서 중앙 처리량은 390 출력 토큰/s였다. 폭 64에서는 12,450 출력 토큰/s였다. 폭 1에서 관측한 여섯 Critique는 모두 상한에 도달했고 유효 판정은 없었다. 따라서 이 Probe는 생성 커널 비용에 관한 대조다. 실제 TTS 품질을 유지하는 V 정책이 아니다. 폭 32의 GPM 자격 표본에서는 SM Busy 44.96%, Tensor Activity 8.12%, DRAM BW Activity 34.99%였다. 폭 4의 GPM 표본은 Clean Drift가 5%를 넘었다.
 
 `ERR_NVGPUCTRPERM`으로 Nsight Compute 하드웨어 이벤트를 수집할 수 없었다. 설정을 변경하지 않았다. 공개 GPU 지표와 CUPTI 실행 구간은 그 제한과 별개로 사용했다.
 

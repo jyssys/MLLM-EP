@@ -43,10 +43,13 @@ def meta(path):
 FILE=re.compile(r"([a-z]+)\.gpu([0-7])\.pid([0-9]+)\.kernels")
 
 
-def capture(root,raw,ready):
+def capture(root,raw,ready,window=None):
     zero=raw["zero"]
     final=max(r["done"] for r in raw["rows"])
-    first,last=round(zero*1e9),round(final*1e9)
+    start,end=window if window else (zero,final)
+    if not zero<=start<end<=final:
+        raise ValueError("A capture window must lie inside the measured arrival and drain.")
+    first,last=round(start*1e9),round(end*1e9)
     horizon=(last-first)/1e9
     expected={int(p["pid"]):p["uuid"] for p in ready["active_gpu_processes"]}
     device_owner={g:u for worker in ready["lanes"] for g,u in zip(worker["gpu"],worker["uuids"],strict=True)}
@@ -71,7 +74,7 @@ def capture(root,raw,ready):
             problems.append(path.name+": invalid or incomplete capture metadata")
             continue
         if period[0]["hi"]>first or period[-1]["lo"]<last:
-            problems.append(path.name+": capture does not span the measured arrival and drain")
+            problems.append(path.name+": capture does not span the declared measurement interval")
         offsets=[(v["hi"]+v["lo"])//2-v["t"] for v in period]
         if abs(offsets[0]-offsets[1])>1e6:
             problems.append(path.name+": clock correlation drift above 1 ms")
@@ -98,8 +101,9 @@ def capture(root,raw,ready):
         problems.append("An expected Native GPU has no observable kernel execution.")
     denominator=sum(occupancy.values())
     return dict(scope="CUPTI_KERNEL_INTERVAL_UNION_BY_PHYSICAL_GPU",gpu_seconds=dict(occupancy),
-        gpu_busy_fraction={g:t/horizon for g,t in occupancy.items()},role_seconds=dict(by),start_s=zero,end_s=final,
+        gpu_busy_fraction={g:t/horizon for g,t in occupancy.items()},role_seconds=dict(by),
         streams=streams,overlap_role_seconds=sum(by.values())-denominator,
+        run_zero_s=zero,start_s=start,end_s=end,window_only=window is not None,
         captured_v_share=by.get("v",0.)/denominator if denominator and exclusive else None,
         observational_problems=problems,physical_share_unambiguous=exclusive,
         note="Kernel-active intervals, not occupancy or instruction throughput. Does not include DMA-only "
@@ -128,6 +132,42 @@ def observation(path,root):
                   source=str(path),sha256=sha(path))
 
 
+def scoped_client(run,log,mark,seconds,offset,switch=None):
+    with open(log,"xb") as f:
+        child=subprocess.Popen(run,stdout=f,stderr=subprocess.STDOUT,
+                               env=dict(os.environ,PDVI_MEASUREMENT_MARKER=str(mark)))
+        try:
+            until=monotonic()+1100
+            while not mark.is_file() and child.poll() is None and monotonic()<until:
+                sleep(.15)
+            if not mark.is_file():
+                raise RuntimeError("The Native client did not identify its post-warm boundary.")
+            if switch is None:
+                rc=child.wait(timeout=1800)
+                if rc:raise subprocess.CalledProcessError(rc,run)
+                return None
+            t0=json.loads(mark.read_text())["after_warm_s"]
+            # Capture one prespecified interior slice. Supply lead and
+            # tail margins for each worker's file-switch poll.
+            sleep(max(0.,t0+offset-monotonic()-.20))
+            switch.touch(exist_ok=False)
+            sleep(.23)
+            start=monotonic()
+            sleep(seconds)
+            end=monotonic()
+            sleep(.14)
+            switch.unlink()
+            rc=child.wait(timeout=1800)
+            if rc:raise subprocess.CalledProcessError(rc,run)
+            return start,end
+        finally:
+            if switch is not None and switch.is_file():
+                switch.unlink()
+            if child.poll() is None:
+                child.terminate()
+                child.wait(timeout=10)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("out","model","prm","library","manifest","warm"):
@@ -143,7 +183,12 @@ def main():
     p.add_argument("--search",choices=("beam","bon"),default="beam")
     p.add_argument("--width",type=int,default=4)
     p.add_argument("--interval",type=int,default=1)
+    p.add_argument("--capture-window",type=float,default=0.)
+    p.add_argument("--capture-offset",type=float,default=0.)
     a=p.parse_args()
+    if a.capture_window and not (10<=a.capture_window<=45 and a.capture_offset>=3 and
+                                 a.capture_window+a.capture_offset<(a.n-1)/a.qps):
+        p.error("Use a 10–45 s interior capture with a predeclared offset inside offered load.")
     cap=a.out/"capture"
     cap.mkdir(parents=True,exist_ok=False)
     root=a.out/"native"
@@ -175,13 +220,15 @@ def main():
                 raise RuntimeError("Observed Native deployment never became ready.")
             stats=[]
             cmds=[]
+            window=None
             for arm in ("clean_first","profile","clean_last"):
                 switch=cap/"enabled"
-                if arm=="profile":
+                if arm=="profile" and not a.capture_window:
                     switch.touch(exist_ok=False)
                     sleep(.20)
                 out=root/(arm+".json.gz")
-                run=[sys.executable,"-B","-m",__package__+".run","--ready",str(check),
+                client=".activity_window_run" if a.capture_window else ".run"
+                run=[sys.executable,"-B","-m",__package__+client,"--ready",str(check),
                      "--model",str(a.model),"--prm",str(a.prm),"--manifest",str(a.manifest),
                      "--warm-manifest",str(a.warm),"--out",str(out),"--count",str(a.n),
                      "--warm","48","--warm-wave","8","--warm-open-loop","--arrival-kind","constant",
@@ -191,15 +238,20 @@ def main():
                 if a.kind=="prm" and "pd" in a.layout.split(","):
                     run.append("--append-local")
                 cmds.append(run)
-                with (root/(arm+".log")).open("xb") as log:
-                    try:
-                        subprocess.run(run,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=1800)
-                    finally:
-                        if arm=="profile" and switch.is_file():
-                            switch.unlink()
-                            sleep(.30)
+                if a.capture_window:
+                    seen=scoped_client(run,root/(arm+".log"),root/(arm+"_measurement_marker.json"),
+                            a.capture_window,a.capture_offset,switch if arm=="profile" else None)
+                    if seen:window=seen
+                else:
+                    with (root/(arm+".log")).open("xb") as log:
+                        try:
+                            subprocess.run(run,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=1800)
+                        finally:
+                            if arm=="profile" and switch.is_file():
+                                switch.unlink()
+                                sleep(.30)
                 stats.append(observation(out,a.out))
-            ranges=capture(cap,read(root/"profile.json.gz"),json.loads(check.read_text()))
+            ranges=capture(cap,read(root/"profile.json.gz"),json.loads(check.read_text()),window)
             test=qualify(stats)
             accepted=test["qualified"] and not ranges["observational_problems"]
             physical=accepted and ranges["physical_share_unambiguous"]

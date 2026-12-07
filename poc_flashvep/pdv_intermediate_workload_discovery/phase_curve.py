@@ -27,6 +27,7 @@ from ..pd_verification_disaggregation.run import Runner
 from ..pd_verification_disaggregation.verify import score
 from .think_contract import natural_verify,steps_prompt
 from .trace_audit import distribution
+from .length_shapes import design
 
 
 WAVES=(1,2,4,8,16,32,64)
@@ -131,6 +132,24 @@ async def profile(a,ready,pools,tokenizer):
                 first_token_ms=[x[0] for x in times if x],
                 native_mean_iteration_tokens=delta.get("vllm:iteration_tokens_total_sum",0.)/iters if iters else None,
                 counters=delta,finish_reasons=note.get("v_finish_reasons"))
+        shaped=None
+        if a.matched_shapes:
+            deck=design(pools["V_SCORE"])
+            if not deck:
+                shaped=dict(scope="NOT_RUN",reason="Insufficient naturally matched length compositions.")
+            else:
+                measured=[]
+                for idx,group in enumerate(deck["groups"]):
+                    roles=("uniform","heterogeneous") if idx%2==0 else ("heterogeneous","uniform")
+                    rec={}
+                    for role in roles:
+                        rec[role]=await once("V_SCORE",group[role],f"matched-{idx}-{role}")
+                    measured.append(rec)
+                shaped=dict(scope="MEASURED_NATIVE_FIXED_REPLAY",pivot=deck["pivot"],seed=deck["seed"],
+                    kept=measured[2:],warm=measured[:2],bounds=deck["bounds"],
+                    caveat="Equal candidate count, aggregate input within a 1% band, naturally observed tokens. "
+                            "No padding, same Native worker, alternating order. Wall time includes RPC. "
+                            "These waves do not establish end-to-end placement benefit.")
         cells=[]
         device=[]
         for phase,source in pools.items():
@@ -204,7 +223,7 @@ async def profile(a,ready,pools,tokenizer):
                             abs(v)<=.05 for t in ratios.values() for v in t.values()) and result[
                                 "counters"]["qualified_coverage"]
                     device.append(result)
-    return cells,device
+    return cells,device,shaped
 
 
 def main():
@@ -220,11 +239,12 @@ def main():
     p.add_argument("--widths",action="append",type=int,choices=WAVES)
     p.add_argument("--phase",action="append",choices=("P","D","V_SCORE","V_GENERATIVE"))
     p.add_argument("--device-counters",action="store_true")
+    p.add_argument("--matched-shapes",action="store_true")
     a=p.parse_args()
     source,tok=deck(a)
     if a.phase:
         source={k:v for k,v in source.items() if k in a.phase}
-    if not source or min(a.warmups,a.repeats)<1:
+    if not source or min(a.warmups,a.repeats)<1 or a.matched_shapes and a.kind!="scoring":
         p.error("Use a valid single-worker phase, at least one warm wave, and actual measurements.")
     a.out.mkdir(parents=True,exist_ok=False)
     ready=a.out/"server/ready.json"
@@ -242,7 +262,7 @@ def main():
             if not ready.exists():
                 raise RuntimeError("Native single-role worker did not initialize.")
             wall_zero=time()-monotonic()
-            cells,device=asyncio.run(profile(a,json.loads(ready.read_text()),source,tok))
+            cells,device,shaped=asyncio.run(profile(a,json.loads(ready.read_text()),source,tok))
             logs,events=jit_records(ready.parent,datetime.fromtimestamp(time()).year)
             for c in cells:
                 matched=[e for e in events if any(e["epoch"]+1>k["start"]+wall_zero and
@@ -251,7 +271,7 @@ def main():
             save(a.out/"closed_wave_curves.json",dict(scope="MEASURED_MICROBENCHMARK",gpu=a.gpu,
                 kind=a.kind,source_sha256=sha(a.source),budget=a.budget,ready_sha256=sha(ready),cells=cells,
                 warm_waves_per_cell=a.warmups,wall_clock_offset=wall_zero,
-                device_characterization=device,
+                device_characterization=device,matched_length_shapes=shaped,
                 units={"P":"input tokens/s, includes first output token", "D":"client output tokens/s",
                        "V_SCORE":"scored candidates/s","V_GENERATIVE":"generated critique and verdict tokens/s"},
                 caveat="Closed waves are not live TTS. Submitted request count is not Native iteration batch size. "

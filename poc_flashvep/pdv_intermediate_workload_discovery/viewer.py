@@ -71,11 +71,23 @@ def frame(run, root, device):
         all_events.append([req["arrive"],req["end"],"User"])
         requests.append(req)
     cfg=run["settings"]
+    native_queue=[]
+    for sample in x.get("capacity_counters",[]):
+        values={}
+        for worker in sample["workers"]:
+            counts=[float(line.split()[-1]) for line in worker.get("lines",[])
+                    if line.startswith("vllm:num_requests_waiting{")]
+            if counts:
+                key="v" if worker["role"]=="v" else "g"
+                values[key]=values.get(key,0)+sum(counts)
+        if values:
+            native_queue.append([stamp(sample["time"]),values.get("g"),values.get("v")])
     return dict(name=run["experiment"]+" / "+run["case"]+" / "+run["arm"],
         source_sha256=run["sha256"],workload=run["dataset"],model=Path(run["verifier_revision"]).name,
         verifier=cfg.get("verifier"),policy=cfg.get("algorithm"),qps=run["qps"],count=run["offered"],
         qualified=run["qualified"],pc=replica_sets(ready["lanes"]),requests=requests,
         q_user=series(all_events,lambda r:r[2]=="User"),q_v=series(all_events,lambda r:r[2]=="V"),
+        native_queue=native_queue,sample_period=cfg.get("counter_period"),
         p95=run["final_ms"]["p95"],accuracy=run["accuracy"],valid=run["verified"],d30=run["deadline"]["30"],
         decode=run["interactive"]["decode_pass"],evidence="MEASURED_NATIVE_HOST_TRACE",
         physical=device)

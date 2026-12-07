@@ -21,6 +21,8 @@
 
 RPC 시간은 GPU 계산, 대기 및 Host 통신을 분리한 값이 아니다. Native Queue 분모는 Sequence다. 이를 요청별 임계 경로에서 단순히 빼지 않는다. 8B Pilot의 큰 Verdict 호출 시간과 많은 Native V Queue가 동시에 있었다. 14B 표본에서는 Queue가 작았어도 Critique RPC의 비중이 높았다.
 
+두 ThinkPRM Pilot은 각각 112개 Critique를 생성했다. 출력 중앙값은 Qwen3-8B 조합에서 1,607토큰, Qwen3-14B에서 1,545토큰이었다. 두 조합의 p95는 4,086토큰이었다. 입력은 요청당 평균 7개 후보로 나뉘었다. 세 번의 검증 그룹에 걸쳐 순차 Critique가 반복됐다. 이 작업과 대기가 이전 극단 비율을 설명한다. 낮은 Generator 부하에서 이 비율이 얼마나 바뀌는지는 다른 Search나 Prompt를 함께 바꾼 결과로 식별하지 않는다.
+
 5개 Trace에서 실패 요청을 제외해 비율을 높인 사례는 없었다. 모든 제출 요청이 완료됐다. 다만 표본 자체는 낮은 크기의 Screening이다. 8B ThinkPRM Pilot에는 초기 Worker별 Warm Counter가 없다. 이 표의 행마다 Search 길이와 Offered QPS가 다르다. 이를 동일 조건에서 모델만 바꾼 인과 효과로 해석하지 않는다.
 
 이전 실험은 생성한 Critique를 멈추고 Yes/No를 새 Native 호출로 계산했다. 이 방식 자체는 오류가 아니다. [ThinkPRM 논문 부록 E.1](https://arxiv.org/html/2504.16828v2#A5.SS1)은 최대 8,192토큰까지 Critique를 생성한 후 Yes/No의 확률로 연속 점수를 계산한다. [공개 API 구현](https://github.com/mukhal/ThinkPRM/blob/045b1aed5d72301690a8fc08e846c90b757672c8/prm/thinkprm_api.py)은 Verdict 문구, EOS, 생각 종료 태그를 중지 경계로 사용한다. 검색 모드에는 다음 단계에 대한 별도 경계도 있다. [해당 구현의 기본 Prompt 함수](https://github.com/mukhal/ThinkPRM/blob/045b1aed5d72301690a8fc08e846c90b757672c8/utils/helper.py#L3)는 종료 시점의 모델 카드식 추가 문구를 붙이지 않는다.

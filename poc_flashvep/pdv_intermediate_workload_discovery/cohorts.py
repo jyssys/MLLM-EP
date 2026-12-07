@@ -77,7 +77,7 @@ def processbench(src,out,used,prefix="process"):
     return len(order)
 
 
-def math(src,out,used):
+def math(src,out,used, *, additional=False):
     source=read(src)
     bins=defaultdict(list)
     for i,r in enumerate(source):
@@ -94,8 +94,8 @@ def math(src,out,used):
         item=convert("pdvi_math",dict(r,answer=answer),i)
         item.update(level=level,normalized_question_sha256=q)
         bins[level].append(item)
-    seed=785531
-    sizes=(("warm",64),("screen",80),("cal",128),("held",256),("confirm",192))
+    seed=790821 if additional else 785531
+    sizes=(("api_held",256),) if additional else (("warm",64),("screen",80),("cal",128),("held",256),("confirm",192))
     order=balance(bins,sum(k for _,k in sizes),Random(seed))
     start=0
     for i,(split,n) in enumerate(sizes):
@@ -149,15 +149,23 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--process",type=Path)
     p.add_argument("--math",type=Path)
+    p.add_argument("--math-api-hold",type=Path,help="Freeze a new panel before observing alternate API results.")
     p.add_argument("--omni",type=Path)
     p.add_argument("--process-prefix",default="process")
     p.add_argument("--exclude",type=Path,action="append",default=[])
     a=p.parse_args()
-    if bool(a.process)==bool(a.omni):
-        p.error("Select either the ProcessBench frame or the independent Omni-MATH frame.")
+    if sum(map(bool,(a.process,a.omni,a.math_api_hold)))!=1:
+        p.error("Select exactly one ProcessBench, independent Omni-MATH, or alternate API frame.")
     a.out.mkdir(parents=True,exist_ok=a.math is None)
     used,prior=excluded(a.exclude)
     n_prior=len(used)
+    if a.math_api_hold:
+        math(a.math_api_hold,a.out,used,additional=True)
+        save(a.out/"pdvi_math_api_held_receipt.json",
+             dict(prior_manifests=prior,excluded_unique_questions=n_prior,
+                  source_sha256=sha(a.math_api_hold),file_sha256=sha(a.out/"pdvi_math_api_held.json"),
+                  scope="NEW_LOCKED_ALTERNATE_API_CONFIRMATION_PANEL"))
+        return
     if a.omni:
         omni(a.omni,a.out,used)
         save(a.out/"pdvi_omni_receipt.json",dict(prior_manifests=prior,excluded_unique_questions=n_prior,

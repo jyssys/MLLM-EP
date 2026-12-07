@@ -61,13 +61,16 @@ def online(path,data,root):
     purposes=Counter(r.get("error","").split(":",1)[0] for r in data["rows"] if r["status"]!="OK")
     last=max(r["done"] for r in data["rows"])
     span=last-data["zero"]
+    gpusecs=span*len(m["gpus"])
     deadline={}
     for t in (30,60,120,180):
         eligible=[r for r in data["rows"] if r["status"]=="OK" and r["final_ms"]<=t*1000.
                   and (r.get("verified") or not has_v)]
         deadline[str(t)]=dict(n=len(eligible),correct=sum(r.get("correct",False) for r in eligible),
             completed_or_verified_goodput=len(eligible)/span,
-            correct_completion_goodput=sum(r.get("correct",False) for r in eligible)/span)
+            correct_completion_goodput=sum(r.get("correct",False) for r in eligible)/span,
+            cohort_gpu_s_per_qualified_correct=(gpusecs/sum(r.get("correct",False) for r in eligible)
+                if any(r.get("correct",False) for r in eligible) else None))
     return dict(scope="MEASURED_NATIVE_ONLINE_HOST_TRACE",path=str(path.relative_to(root)),sha256=sha(path),
         experiment=path.relative_to(root).parts[0],case=path.parent.name,arm=path.name.removesuffix(".json.gz"),
         generator_revision=m["generator_rev"],verifier_revision=m["verifier_rev"],settings=a,
@@ -79,6 +82,9 @@ def online(path,data,root):
         qualified=m["warm"]["qualified"] and m["warm"]["shape_jit_qualified"],warm=m["warm"],
         ttft_ms=m["ttft_ms"],tpot_ms=m["tpot_ms"],tbt_ms=m["tbt_ms"],final_ms=m["final_ms"],
         duration_s=span,exact_problem_accuracy={k:mean(v) for k,v in quality.items()},
+        completed_answers_s=m["complete"]/span,correct_answers_s=m["correct"]/span,
+        cohort_gpu_s_per_completed=gpusecs/m["complete"] if m["complete"] else None,
+        cohort_gpu_s_per_correct=gpusecs/m["correct"] if m["correct"] else None,
         phase_exposed_s=exposed,host_v_share=share,host_regime=region(share),physical_share=None,
         native=m["native"],nixl=m["nixl"],startup_epoch=m["startup_epoch"],
         deadline=deadline,interactive=m["interactive"],failed_reasons=purposes,

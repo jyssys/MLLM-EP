@@ -191,12 +191,16 @@ def device(out,runs,receipts):
         for j,r in enumerate(g):
             if r["share"] is None: continue
             ax.barh(i//5,r["share"],left=left,color=C[r["role"]],label=r["role"] if i==0 else None)
+            if r["role"]=="V" and r["share"]>.065:
+                ax.text(left+r["share"]/2,i//5,f'{100*r["share"]:.1f}%',ha="center",va="center",
+                        color="white",fontsize=8,fontweight="bold")
             left+=r["share"]
         if not left: ax.text(.02,i//5,"NOT_MEASURED / DIAGNOSTIC",va="center",color=C["Missing"])
         labels.append(g[0]["run"].removeprefix("pdvi_")+" · "+g[0]["measurement"])
     ax.set(yticks=range(len(labels)),yticklabels=labels,title="Exposed time and device demand are different measurements",
            xlabel="Share of the stated measurement",xlim=(0,1.02))
-    ax.invert_yaxis();ax.xaxis.set_major_formatter(PercentFormatter(1));ax.legend(frameon=False,ncols=5)
+    ax.invert_yaxis();ax.xaxis.set_major_formatter(PercentFormatter(1))
+    ax.legend(frameon=False,ncols=5,loc="upper center",bbox_to_anchor=(.5,-.22))
     write(out,"05_physical_vs_exposed",a,rows)
 
 
@@ -210,18 +214,31 @@ def curves(out,paths):
             rows.append(dict(phase=c["phase"],length=c["bucket"],width=c["submitted_batch"],
                 p95_s=c["latency_ms"]["p95"]/1000,rate=c["throughput"]["p50"],
                 iteration_tokens=c["observed_iteration_tokens"]["p50"],
-                successes=c["succeeded"],attempts=c["attempts"],source=p.parent.name+" / "+q["source_sha256"]))
+                successes=c["succeeded"],attempts=c["attempts"],source=p.parent.name+" / "+q["source_sha256"],
+                warm=q.get("warm_waves_per_cell",1),known_jit_free=c.get("known_jit_free"),
+                jitter_flag="P WIDTH 2: observed JIT near timing window" if c["phase"]=="P" and
+                    c["bucket"]=="typical" and c["submitted_batch"]==2 and not c.get("known_jit_free") else ""))
     if not rows:return
     with plt.rc_context({"font.size":9}):
         fig,axes=plt.subplots(2,4,figsize=(13,5.6),layout="constrained")
         for i,(phase,unit) in enumerate((("P","input tokens/s"),("D","output tokens/s"),
                                        ("V_SCORE","candidates/s"),("V_GENERATIVE","output tokens/s"))):
-            for k,r in enumerate(sorted({a["length"] for a in rows if a["phase"]==phase})):
-                data=sorted((a for a in rows if a["phase"]==phase and a["length"]==r),key=lambda x:x["width"])
+            used=0
+            for r in sorted({(a["length"],a["source"]) for a in rows if a["phase"]==phase}):
+                data=sorted((a for a in rows if a["phase"]==phase and (a["length"],a["source"])==r),
+                            key=lambda x:x["width"])
+                label=r[0]+(" (rewarm)" if data[0]["warm"]>=4 else "")
                 for ax,v in zip(axes[:,i],("rate","p95_s"),strict=True):
-                    ax.plot([d["width"] for d in data],[d[v] for d in data],"-o",ms=4,label=r,
-                            color=(C["PD"],C["V"],C["P"])[k%3])
-            axes[0,i].set(ylabel=unit,title=phase)
+                    ax.plot([d["width"] for d in data],[d[v] for d in data],
+                            "--o" if data[0]["warm"]>=4 else "-o",ms=4,label=label,
+                            color=(C["PD"],C["V"],C["P"],"#80588e")[used%4])
+                    if v=="p95_s":
+                        for d in data:
+                            if d["jitter_flag"]:
+                                ax.annotate("JIT diagnostic",(d["width"],d[v]),xytext=(8,-15),
+                                            textcoords="offset points",fontsize=8)
+                used+=1
+            axes[0,i].set(ylabel=unit,title={"V_SCORE":"V scoring","V_GENERATIVE":"V generative"}.get(phase,phase))
             if axes[0,i].lines: axes[0,i].legend(frameon=False)
             else: axes[0,i].text(.5,.5,"NOT_MEASURED",transform=axes[0,i].transAxes,ha="center")
             axes[1,i].set(ylabel="Wave p95 (s)",xlabel="Submitted wave width")
