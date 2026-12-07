@@ -280,6 +280,24 @@ D에 많은 미완료 작업이 남았다.
 첫 시작은 `review/core3a_first_start_0441/heldout.json`에 있다.
 SHA-256은 `e4a1aad724adfb2c2f5899c771c184f7b228a0288bee85547301ffeeca4547f6`다.
 
+### M1 3GPU의 전체 세 시작
+
+12개 Arm 모두 Warm/JIT 관문을 통과했다.
+동일 4.10 req/s에서 세 시작 모두 적격이 없었다.
+Agg는 세 번 모두 관측 부하에서 안정적이었다.
+그러나 30초 검증은 880/1,024, 865/1,024 및 885/1,024개였다.
+다른 세 배치는 세 시작에서 모두 관측 부하가 불안정했다.
+측정한 네 후보에 관한 결론이다.
+이 부하의 미측정 배치나 최대 지속 처리량까지 결론 내리지 않는다.
+
+1PD/2V의 세 번째 시작에서도 마지막 제출 경계의 D 및 V 미완료 RPC는 1,548개 및 1개였다.
+같은 시점에 마감이 지난 901개 중 117개가 제때 끝났다.
+작은 V Queue만으로 충분한 용량을 판단할 수 없다는 양상이 세 시작에서 나타났다.
+[Hidden Demand의 실제 관측](pdv_hidden_verification_demand_summary.md).
+
+세 시작의 평가 파일은 `review/core3a_q4p1_heldout/heldout.json`이다.
+SHA-256은 `8e7b4a21d8bb927c26a2d7567290260e44753c52230403e001c269b37daaa188`다.
+
 ## 원본
 
 원본은 `/home/esjung/external/pdv-uncertainty-aware-20261207` 아래다.
