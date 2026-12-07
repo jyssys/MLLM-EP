@@ -271,6 +271,49 @@ V2는 −4.34%p [−8.33, −0.69]%p였다.
 SHA-256은 `a13f49be2d96883cb3bdf4c63683d6cc0cf1be26369e55a0e07d4312559f2395`다.
 별도 두 N512 확인은 관측 선택과 비용을 먼저 잠근 다음 시작했다.
 
+### 분리한 문제의 Native 확인 결과
+
+M1의 Beam4 간격 1, 3.05 req/s 및 GPU 6–7을 유지했다.
+이전 Profile 및 Final과 겹치지 않는 고유 문제 192개를 사용했다.
+두 독립 시작의 네 배치 모두 Warm/JIT 관문을 통과했다.
+PD/V만 유한 코호트와 관측 지속 부하에서 적격이었다.
+
+| 시작 | Agg DP2 p95 | PD/V p95 | Agg 30초 검증 / 512 | PD/V 30초 검증 / 512 |
+|---|---:|---:|---:|---:|
+| 1 | 42.789초 | 24.668초 | 437 | 512 |
+| 2 | 44.106초 | 24.297초 | 428 | 512 |
+
+PD/V의 p95 감소는 42.35%와 44.91%였다.
+30초 정답 Verified Goodput은 공통 분모에서 6.88% 및 6.60% 높았다.
+고유 문제의 반복을 합친 paired 정확도 차이는 0.00%p [95% CI −1.22, +1.26]%p였다.
+−3%p 비열등성 기준을 통과했다.
+PD/V의 엄격한 내부 Decode 통과율은 36.72% 및 38.28%였다.
+95% Decode 기준은 충족하지 못했다.
+
+준비 상태, 제출량 차이와 반복 경로의 Regret은 모두 두 시작에서 0%였다.
+TriInfer-style, 경험적 Replay, 일반 적응 Profile, 사용자 Queue 및 고정 Hybrid도 같은 PD/V를 선택했다.
+비용은 이전에 기록한 같은 배치 공간의 Profile을 재사용했다.
+일반 적응 Profile은 1,260.304 GPU-s, 사용자 Queue는 1,360.594 GPU-s였다.
+일반 첫 후보 확인은 372.724 GPU-s였다.
+예상 제출량 차이와 반복 경로는 이 강한 대조보다 선택과 비용을 함께 개선하지 못했다.
+
+원래 Halving은 PV/D를 선택했고 두 시작에서 적격을 놓쳤다.
+추가 Hidden 신호가 실제 정지·연장 행동을 바꾸지 않았다.
+따라서 이 비교를 Hidden 신호의 독립 효과로 보지 않는다.
+과거 보정만 쓰는 B7은 이 조건에서 선택을 보류했다.
+이 기준선과 경험적 Native Replay를 구분한다.
+
+현상은 `GO_PHENOMENON_ONLY`다.
+이 Native 정책의 추가 이득은 `NO_GO_INCREMENTAL`이다.
+작은 V Queue로 충분한 V 용량을 결론 내리지 않는다.
+그러나 실제 배치 선택을 개선하지 못한 Hidden 항목은 기본 정책에 넣지 않았다.
+다른 작업군이나 더 이른 Profile 할당 규칙에 대한 보편적인 결론은 아니다.
+
+두 시작의 평가 파일은 `review/hidden_matched_heldout/heldout.json`이다.
+SHA-256은 `90ec7f9d7530ea4fbf537c2fedebae248200bcd9157001dfabed6b72eec92a46`다.
+실제 비용과 정책 대조는 같은 디렉터리의 `profile_audit.json`이다.
+SHA-256은 `bae7f5eb995f382f8681b8e371217344dee232676c604b4eaa150465c6fc88c3`다.
+
 ## 원본
 
 회고 자료는 실험 루트의 `review/hidden_demand_v2/hidden_demand_ablation.json`이다.
