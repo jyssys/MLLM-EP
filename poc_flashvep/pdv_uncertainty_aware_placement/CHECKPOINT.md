@@ -344,3 +344,21 @@ M3 마지막 시작의 원래 대기 제한은 진행 중인 3GPU 반복과 겹�
 진행 중인 GPU Scope는 보류하거나 종료하지 않았다.
 기록은 `review/m3_last_waitrenew0456.json`이다.
 SHA-256은 `25c11768087c0cf4bead826b557aa94256e613239b212eb386833f4cec9444b1`다.
+
+## 2026-12-08 05:17 KST
+
+Hidden Demand의 분리 문제 확인 두 시작을 닫았다.
+두 시작 모두 30초 내 512/512개를 확인한 PD/V만 적격이었다.
+일반 대조도 같은 배치를 골랐다.
+새 신호의 배치 선택 이득은 관측하지 못했다.
+상세 평가와 비용 파일은 `review/hidden_matched_heldout`에 있다.
+
+3GPU Core의 처음 두 N1,024 시작에서 네 배치 모두 Warm/JIT 자격을 얻었다.
+두 시작에서 30초 마감 기준에 적격인 배치는 없었다.
+1PD/2V의 마지막 제출 시점 미완료 D/V RPC는 1,630/2개와 1,516/1개였다.
+작은 V Queue와 큰 D Queue가 같게 관측됐다.
+세 번째 시작은 GPU 0–2의 기존 순서로 대기한다.
+
+M3의 마지막 봉인 시작은 05:12 뒤 GPU 2–3을 확보했다.
+4GPU 공통 Sampler 확인은 GPU 4–7에서 별도로 실행 중이다.
+Mixed3와 Scale6/8의 대기 전환 뒤 수집기 Receipt는 `controller_release_tail_0411/spawn.json`이다.
