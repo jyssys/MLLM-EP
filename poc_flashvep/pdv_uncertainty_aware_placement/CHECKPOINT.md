@@ -1,0 +1,77 @@
+# 연구 체크포인트
+
+## 2026-12-07 16:00 KST
+
+이전 원격 SHA에서 새 Worktree를 만들었다.
+원래 Checkout의 HEAD 및 Index SHA-256은 바뀌지 않았다.
+Notion 실험 아카이브와 이전 두 캠페인을 읽었다.
+이전 Core의 AIME 2026에서 후보 1.21%, 생성 길이 과소예측 48.56%, V 입력 과소예측 41.01%를 확인했다.
+동일 Replay 13개 시작에서 이전의 두 선택기가 같은 Regret을 기록한 것도 확인했다.
+기존 57개 Manifest 또는 원본 목록에서 서로 다른 문제 지문 2,678개를 제외했다.
+MATH-test와 Omni-MATH의 새 보정, 개발, Scout, Profile, Final 및 확인 집합을 분리했다.
+Final 문제로 실행하지 않았다.
+
+GPU 0–1은 M1, 2–3은 M3, 4–5는 M2, 6–7은 M4의 Native 보정을 시작했다.
+모든 예약에서 승인된 Burner만 반환했다.
+이전 Scoring 및 ThinkPRM Worker 설정을 사용했다.
+동일한 승인 Burner 경로를 예약 종료 뒤 복원한다.
+원본 및 환경 Receipt의 위치는 `/home/esjung/external/pdv-uncertainty-aware-20261207`이다.
+
+## 2026-12-07 16:33 KST
+
+이전 Native Trace 639개의 SHA-256과 작업량을 일치시켰다.
+Oracle은 수요와 장기 적격을 분리한다.
+Core Level 2에서 O2의 p95 Regret은 19.58%에서 6.97%로 줄었다.
+O2는 A1의 p95를 개선하지 못했다.
+이 수치는 `OFFLINE_ORACLE`이다.
+
+M1–M5에서 신규 Native 보정 14개 Arm을 수집했다.
+M2 BoN의 한 Arm은 측정 중 JIT로 부적격이다.
+M3의 Beam4 간격 1에서 두 문제군의 V 후보 평균은 약 55였다.
+생성 평균은 1,580.875 → 3,053.719 Tokens/request였다.
+V 입력 평균은 10,359.844 → 18,803.250 Tokens/request였다.
+
+M1의 2GPU QPS 3.05 개발 Trace에서 N512 Agg와 PD/V가 완료됐다.
+Final p95는 42.737 s와 24.830 s였다.
+고정 Hybrid도 PD/V를 선택할 수 있으므로 새 선택기 이득은 아니다.
+같은 실행의 관측과 Drain 후 재실행을 구분하는 코드를 검증했다.
+첫 Observer의 p95 차이는 5%를 초과했다.
+같은 Client 경로에서 관측만 끄는 독립 대조를 등록했다.
+
+별도 비용 한도를 가진 두 신규 2GPU 비교를 등록했다.
+하한 계산, 일반 다단계, 연속 관측, V 대기 위험과 경험 기반 기준선을 실제 Native 실행으로 비교한다.
+3GPU 혼합 부하 및 4GPU 장기 부하도 등록했다.
+Final 및 확인용 문제에서 실행을 시작하지 않았다.
+
+## 2026-12-07 20:57 KST
+
+우선 Motivation을 마쳤다. [Motivation 첫 원격 결과](https://github.com/jyssys/MLLM-EP/blob/9ead16a34d6ebd20db9c16b8f2493da74aef8c1f/poc_flashvep/reports/pdv_realistic_intermediate_verification_workload_final_summary.md)를 확인했다.
+Source 및 기존 Forecast의 지문을 검증했다. 미예약 작업 17개를 새 ID로 재등록했다. 원래 완료한 B6 Profile과 Study 분할을 그대로 사용한다.
+
+새 Study는 `design/core2a_after_motivation1.study.json` 및 `design/core2b_after_motivation1.study.json`이다.
+실제 복귀 Receipt는 `/home/esjung/external/pdv-intermediate-verification-20261207/review/method_handoff_actual.json`이다.
+Motivation에서 관측한 Host 및 물리 비중은 새로운 Method의 배치 성능으로 세지 않는다.
+같은 Motivation의 작은 V Queue는 D 병목을 가릴 수 있었다. 이 반례는 개발 대조에만 사용한다. 원래 Method Final 분할에는 포함하지 않는다.
+
+## 2026-12-07 21:24 KST
+
+M1/M3의 두 Core 비교에 같은 Profile 한도의 전체 사용자 Queue 및 A1 수요 대조를 추가했다.
+3GPU 및 4GPU 비교는 분리한 Profile 문제로 등록했다.
+Final 문제는 아직 실행하지 않았다.
+기존 Long Trace 184개의 재구성에서 전체 Queue와 V 추가 규칙의 종료 판단이 같았다.
+이는 Native 최종 비교의 결과가 아니다.
+
+M3의 독립 Cold 완전 Scout는 32/32개의 유효 관측을 얻었다.
+실제 GPU 예약은 683.568 GPU-s다.
+같은 1,860 GPU-s Profile 한도에서 이 비용을 차감한 비교를 등록했다.
+이전 공유 Suite의 Cold-equivalent 비용 643.200 GPU-s와 혼동하지 않는다.
+
+같은 Client에서 수행한 M1 Clean/Profile/Clean의 Final p95는 19.297/18.202/18.485초다.
+세 Arm 모두 128/128 검증 완료 및 측정 JIT 없음이다.
+이 검사는 Host Prefix 관측을 위한 것이다.
+통합 P/D/V 물리 수요를 제공하지 않는다.
+
+M1 Core의 한 Halving N128 재시작에서 D RPC가 밀리고 13개 전송 오류가 발생했다.
+별도 N64 Probe에서 64/64가 30초 이내 완료된 결과와 구분한다.
+이 N128 재시작 비용과 실패를 제외하지 않았다.
+더 긴 동일 실행의 내생 지연이나 GPU Kernel 간섭으로 단정하지 않는다.

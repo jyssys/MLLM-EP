@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDV — Placement evidence viewer</title>
+<style>
+:root{color-scheme:light;--ink:#142334;--muted:#526879;--paper:#f2f6f7;--accent:#126879;
+--line:#d2e1e5;--warning:#9b4e1e;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+header,main{max-width:1210px;margin:auto;padding:1.2rem 1.6rem}
+header{padding-top:2.4rem}
+h1,h2,h3,p{margin:0 0 .68rem}
+h1{font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.02;letter-spacing:-.045em}
+h2{font-size:1.2rem;letter-spacing:-.014em}
+h3{font-size:1rem}
+.meta,.muted,caption,small{color:var(--muted)}
+.kicker,.badge,label{font-size:.77rem;letter-spacing:.045em;font-weight:730;text-transform:uppercase}
+.kicker{color:var(--accent);margin:0 0 .8rem}
+.card{margin:0 0 1rem;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(140px,1fr));gap:.75rem}
+.grid label{display:block}
+select{width:100%;min-height:2.35rem;border:1px solid #b7ccd2;border-radius:6px;color:var(--ink);background:#fff;padding:.36rem .5rem;font:inherit}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+caption{text-align:left;padding:.3rem 0}
+th,td{padding:.42rem .5rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+thead th{color:var(--accent);font-weight:700;white-space:nowrap}
+.badge{display:inline-block;padding:.14rem .42rem;border:1px solid var(--line);border-radius:5px;color:var(--accent);margin:0 .3rem .2rem 0}
+.warn{color:var(--warning)}
+dl.facts{display:grid;grid-template-columns:repeat(3,minmax(110px,1fr));gap:.5rem .8rem;margin:0}
+dt{font-size:.8rem;color:var(--muted)}
+dd{margin:0;font-size:1.06rem;font-weight:680}
+.allocation{display:flex;gap:2px;width:100%;height:1.15rem;background:var(--paper);margin:.55rem 0}
+.segment{display:block;background:#47889a;min-width:2px}
+.segment:nth-child(2n){background:#8290bd}
+.scout{background:#c87736!important}
+details{margin:.5rem 0}
+summary{cursor:pointer}
+.detail-title{color:var(--accent);font-weight:700}
+code{font-size:.8rem;overflow-wrap:anywhere}
+@media(max-width:650px){header,main{padding:.8rem}.grid,dl.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:.8rem}}
+</style>
+</head>
+<body>
+<header>
+<p class="kicker">Reasoning serving · Method II</p>
+<h1>PDV placement evidence</h1>
+<p class="meta">Compare forecast uncertainty, what each policy paid to observe, and locked Native outcomes. Unobserved combinations are not interpolated.</p>
+</header>
+<main>
+<section class="card">
+<h2>Workload and policy</h2>
+<div class="grid" id="filters"></div>
+</section>
+<section class="card" id="forecast"></section>
+<section class="card" id="profile"></section>
+<section class="card" id="actual"></section>
+<section class="card"><details><summary>Evidence boundaries and source digests</summary>
+<p>The forecast is not measured performance. The backlog columns are client RPC counts, not native sequence queues or GPU idle time. Cold replay includes startup, warm-up, drainage, shutdown and failed attempts. The restricted best covers only the registered measured candidates.</p>
+<div id="sources"></div></details></section>
+</main>
+<script type="application/json" id="payload">__EVIDENCE__</script>
+<script>
+"use strict";
+const evidence = JSON.parse(document.getElementById("payload").textContent);
+const root = id => document.getElementById(id);
+const make = (tag, text, cls) => {
+  const e=document.createElement(tag);
+  if (text!==undefined && text!==null) e.textContent=text;
+  if (cls) e.className=cls;
+  return e;
+};
+const num=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):"NOT_MEASURED";
+const seconds=(v)=>Number.isFinite(v)?num(v/1000):"NOT_MEASURED";
+const pct=(v,d=1)=>Number.isFinite(v)?(100*v).toFixed(d)+"%":"—";
+const text=(v)=>v===null||v===undefined?"—":String(v);
+const clean=arr=>[...new Set(arr)].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+const filters={};
+const fields=[
+  ["model","Model pair",s=>s.design.pair.toUpperCase()],
+  ["search","Search",s=>s.design.mix ? "Beam / BoN mixture" : (s.design.search||"Beam")],
+  ["data","Dataset",s=>s.design.data==="omni"?"Omni-MATH":"MATH"],
+  ["rate","Offered requests/s",s=>s.design.qps],
+  ["gpus","Physical GPUs",s=>s.design.gpus.split(",").length],
+];
+const policyNames={tri:"TriInfer-style",emp:"Empirical uniform",halving:"Successive Halving",
+  generic:"Matured deadline",queue:"User backlog",phase:"User + V backlog",burst:"User + V + burst",
+  a1_phase:"A1 + user/V backlog",joint_scout:"Joint + scout",long:"Fixed long",uniform:"A1 uniform"};
+function options(e, vals, first) {
+  const old=e.value;
+  e.replaceChildren();
+  if (first) {const o=make("option",first);o.value="";e.append(o);}
+  for (const v of vals) {const o=make("option",v.title??v);o.value=v.value??v;e.append(o);}
+  if ([...e.options].some(o=>o.value===old)) e.value=old;
+}
+function control(id,label) {
+  const g=make("div"), l=make("label",label), sel=make("select");
+  sel.id="f-"+id;l.htmlFor=sel.id;g.append(l,sel);root("filters").append(g);filters[id]=sel;
+}
+for (const [id,label,get] of fields) {
+  control(id,label);
+  options(filters[id],clean(evidence.studies.map(get)),"All");
+  filters[id].addEventListener("change",()=>setStudies());
+}
+for (const [id,label] of [["study","Registered study"],["slo","SLO view"],["policy","Profiling policy / budget"]]) control(id,label);
+options(filters.slo,[{title:"Reasoning deadline",value:"reason"}, {title:"Interactive Decode (reference)",value:"decode"}]);
+filters.study.addEventListener("change",()=>setPolicies());
+filters.slo.addEventListener("change",()=>render());
+filters.policy.addEventListener("change",()=>render());
+function setStudies() {
+  const found=evidence.studies.filter(s=>fields.every(([id,,get])=>!filters[id].value||String(get(s))===filters[id].value));
+  options(filters.study,found.map(s=>({title:s.tag+" — "+s.design.pair.toUpperCase()+" / "+s.design.qps+" req/s",value:s.tag})));
+  setPolicies();
+}
+function setPolicies() {
+  const s=evidence.studies.find(x=>x.tag===filters.study.value);
+  const optionsList=s?Object.entries(s.profiles).map(([k,v])=>({title:(policyNames[k]||k)+
+    (Number.isFinite(v.cap_gpu_s)?" · "+num(v.cap_gpu_s,0)+" GPU-s":" · pending"),value:k})):[];
+  options(filters.policy,optionsList);
+  render();
+}
+function table(target, cols, records, caption) {
+  const wrapper=make("div",null,"scroll"), t=make("table"), head=make("thead"), tr=make("tr");
+  if(caption)t.append(make("caption",caption));
+  for(const c of cols){const th=make("th",c);th.scope="col";tr.append(th);}
+  head.append(tr);t.append(head);
+  const body=make("tbody");
+  for(const row of records){
+    const line=make("tr");
+    for(const v of row)line.append(make("td",text(v)));
+    body.append(line);
+  }
+  t.append(body);wrapper.append(t);target.append(wrapper);
+}
+function facts(target, pairs) {
+  const dl=make("dl",null,"facts");
+  for(const [k,v] of pairs) {const wrapper=make("div");wrapper.append(make("dt",k),make("dd",v));dl.append(wrapper);}
+  target.append(dl);
+}
+function badge(target, label) {target.append(make("span",label,"badge"));}
+function renderForecast(el,s) {
+  el.append(make("h2","Search demand and candidate ranking"));
+  badge(el,"PREDICTED");
+  const labels={p_input:"Logical P input tokens",p_append:"Repeat context tokens",d_tokens:"Generator output tokens",
+    v_candidates:"V candidates",v_input:"V input tokens",v_critique:"V critique tokens",
+    v_verdict_input:"V verdict input tokens"};
+  facts(el,Object.entries(labels).map(([k,l])=>[l+" per request",num(s.demand[k])]));
+  const uncertainty=Object.entries(s.uncertainty);
+  if (uncertainty.length) table(el,["Quantity","q10","q50","q90"],uncertainty.map(([k,a])=>[labels[k]||k,...a.map(v=>num(v))]),
+    "Empirical calibration scenarios. These intervals do not guarantee coverage.");
+  table(el,["Candidate","Physical assignment","Capacity (request/s)","p95 (s)","Feasible (forecast)","Bottleneck","Scenario feasible"],
+    s.forecast.map(v=>[v.key,v.assignment?.slot_roles?.join(" / ")||"—",num(v.effective_capacity_req_s),
+      seconds(v.p95_ms),v.estimate_available?text(v.feasible):"Outside profile",
+      v.predicted_bottleneck||"—",pct(v.scenario_feasible_fraction)]),
+    "Logical demand and effective service estimates. No GPU execution time is inferred.");
+  const dropped=Object.entries(s.pruned||{});
+  if(dropped.length)table(el,["Excluded candidate","Declared reason"],dropped.map(([k,v])=>[k,JSON.stringify(v)]));
+}
+function renderProfile(el,s) {
+  el.append(make("h2","Profile decisions and cost"));
+  const p=s.profiles[filters.policy.value];
+  if(!p||!p.attempts) {badge(el,"NOT_MEASURED");el.append(make("p","No completed profiling receipt for this policy."));return;}
+  badge(el,p.scope);
+  facts(el,[["Selected placement",p.chosen??"Abstained"],["Profile reservation (GPU-s)",num(p.reserved_gpu_s)],
+    ["Charged scout (GPU-s)",num(p.scout_gpu_s)],["Registered budget (GPU-s)",num(p.cap_gpu_s)],["Attempts",p.attempts.length]]);
+  const bar=make("div",null,"allocation");
+  if(p.scout_gpu_s){const seg=make("span",null,"segment scout");seg.style.width=p.scout_gpu_s/p.cap_gpu_s*100+"%";seg.title="Scout";bar.append(seg);}
+  for(const a of p.attempts){const seg=make("span",null,"segment");seg.style.width=a.cost/p.cap_gpu_s*100+"%";seg.title=a.candidate+" / "+num(a.cost)+" GPU-s";bar.append(seg);}
+  el.append(bar);
+  table(el,["Candidate","Planned cap","Submitted","GPU-s","Deadline pass","p95 (s)","Outcome / stop"],
+    p.attempts.map(a=>[a.candidate,a.rung,a.count,num(a.cost),pct(a.deadline_rate),seconds(a.p95_ms),
+      [a.status,a.reason,a.hard_timeout?"TIMEOUT":null].filter(Boolean).join(" / ")]),
+    "Per-attempt cost includes startups and failed attempts. Scope overhead is in the reservation total.");
+  for(const [i,a] of p.attempts.entries()){
+    if(!a.checkpoints.length)continue;
+    const d=make("details");d.append(make("summary","Attempt "+(i+1)+": "+a.candidate,"detail-title"));el.append(d);
+    table(d,["N","Cut (s)","Matured","On time","Outstanding user","Outstanding D RPC","Outstanding V RPC","Action"],
+      a.checkpoints.map(c=>[c.rung,num(c.cut_s),c.matured,c.on_time_matured,c.outstanding,c.d_outstanding,
+        c.v_outstanding,c.action.reason]),"Observed during continuing arrivals, before drain. RPC counts are host observations.");
+  }
+}
+function renderActual(el,s) {
+  el.append(make("h2","Locked held-out Native measurements"));
+  if(!s.heldout.length){badge(el,"NOT_MEASURED");el.append(make("p","No sealed long-run measurements for this combination."));return;}
+  badge(el,"MEASURED_NATIVE_HELD_OUT");
+  const policy=filters.policy.value, method="profile_"+policy, decode=filters.slo.value==="decode";
+  for(const c of s.heldout){
+    const d=make("details");d.open=true;el.append(d);
+    const obj=c.results.eligible_goodput;
+    const chosen=c.choices[method], r=obj.methods[method];
+    d.append(make("summary",c.experiment+" — "+c.count+" requests / "+c.deadline+" s main deadline","detail-title"));
+    if(c.missing_layouts.length)d.append(make("p","Incomplete candidate set: "+c.missing_layouts.join(", "),"warn"));
+    if(!decode)facts(d,[["Selected",chosen??"—"],["Restricted best",obj.restricted_best??"None observed"],["Regret",pct(r?.regret)]]);
+    else d.append(make("p","Interactive Decode pass is a reference metric. Placement regret is defined on the registered reasoning profile.","muted"));
+    table(d,["Layout","Final p95 (s)","Deadline goodput","Correct verified/s","Decode pass","Accuracy","Qualification","Stability"],
+      Object.entries(c.metrics).map(([k,m])=>[k,seconds(m.p95_ms),num(m.goodput,3),num(m.goodput_correct_registered,3),
+        pct(m.decode_pass_rate),pct(m.accuracy),m.eligible?"Reasoning eligible":"Ineligible",m.stability]),
+      "Deadline goodput uses a common observation window. Correct verified/s uses the registered drain-inclusive window.");
+  }
+}
+function render() {
+  const s=evidence.studies.find(x=>x.tag===filters.study.value);
+  for(const id of ["forecast","profile","actual"])root(id).replaceChildren();
+  if(!s){root("forecast").append(make("p","NOT_MEASURED: the exact filter combination was not registered.","warn"));return;}
+  renderForecast(root("forecast"),s);renderProfile(root("profile"),s);renderActual(root("actual"),s);
+}
+for (const [name,hash] of Object.entries(evidence.sources)) {
+  const p=make("p");p.append(make("span",name+" · "),make("code",hash));root("sources").append(p);
+}
+setStudies();
+</script>
+</body>
+</html>

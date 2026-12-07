@@ -1,0 +1,39 @@
+# PDV Method II: Verification Burst와 예측
+
+## 통제된 입력: 실제 Fixed Replay
+
+기존 Qwen2.5-Math-PRM-7B Native 4개 쌍의 원본을 다시 집계했다.
+각 부하에서 후보 순서와 입력 Shape가 같다.
+같은 V Worker, KV 설정과 30초 제출 계획을 사용했다.
+같은 평균 후보 수를 일정한 간격과 0.5초 주기의 덩어리로 제출했다.
+
+| 계획 후보/s | 후보 수/Arm | V 입력 토큰/Arm | 일정 도착 Group p95 | Burst Group p95 |
+|---:|---:|---:|---:|---:|
+| 80 | 2,400 | 528,877 | 82.50–84.29 ms | 278.57–288.33 ms |
+| 120 | 3,600 | 793,368 | 73.79–83.29 ms | 408.23–412.12 ms |
+
+모든 재생 Arm은 제출 후보를 모두 완료했다.
+120 후보/s의 실제 첫·마지막 제출 간격은 일정 도착 29.932–29.933초, Burst 29.503–29.505초였다.
+계획 제출률은 같았다. 끝점 간격은 마지막 Burst의 경계 때문에 달랐다.
+측정 중 Shape JIT는 없었다.
+동일 입력의 PRM Score는 float 정밀도의 작은 차이만 보였다. 최대 paired MAE는 0.00001226이었다.
+Group p95는 Fixed Replay의 Host RPC 경계다. 물리 GPU Demand와 구분한다.
+
+## Live Placement 이전의 제한
+
+Burst는 Average Capacity만으로 Verification Tail을 설명하기 어려운 반례다.
+특정 배치에서 관측한 V 도착은 다른 배치의 외생 입력이 아니다.
+같은 사용자의 후속 V 도착은 앞선 Generator 및 V 성능에 의존한다.
+향후 실제 V Trace를 배치 선택기의 입력으로 사용하지 않는다.
+
+기존 Long Trace의 N128 Queue 분류에서는 일부 Burst Feature가 개발 Brier Score를 개선했다.
+그러나 실제 종료 규칙을 과거 184개 Trace에 적용하면 Burst와 전체 사용자 Queue의 조기 종료는 같았다.
+이 관측으로 Method C의 독립 이득을 입증할 수 없다.
+실제 신규 Burst Traffic과 동일 비용 대조는 Native Held-out 보고서에서 별도로 판단한다.
+
+## 재현
+
+기존 원본 출처와 Native Receipt는 `historical/burst_audit.json`에 있다.
+`burst_audit.py`는 같은 입력과 점수 차이를 검사한다.
+`trace_facts.py`는 50ms, 100ms, 500ms 및 1s의 V 도착을 별도로 기록한다.
+`queue_ablation.py`는 기존 Trace의 특성 비교를 재현한다.

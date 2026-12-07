@@ -1,0 +1,29 @@
+# 이전 배치 선택기의 실패 원인
+
+이 절의 결과는 모두 개발 자료다. 새 독립 평가로 세지 않는다. 원본은 [이전 최종 보고서](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_capacity_aware_placement_final_summary.md)의 Commit에 고정했다.
+
+## 측정 장부 재구성
+
+Native 실행 639개의 Trace SHA-256을 이전 집계와 대조했다. 기존 Trace에서 요청별 작업량 34,132건과 시점별 관측 1,365개를 다시 추출했다. 같은 Trace를 여러 배치에서 실행한 경우, 요청 수요 학습에는 대표 실행 하나만 사용했다. 시점별 관측은 과거 Trace를 자른 결과다. 그 시점에 실제로 배치를 중단했다는 뜻은 아니다.
+
+이전 동일 비용 비교에서 A0+Replay와 TriInfer-style B6는 각각 4.026 및 4.041 GPU-hours를 예약했다. 두 방법의 Median/P95/Worst Regret은 0.043%/52.0%/100%였다. 각각 적격 배치를 1/12 시작에서 놓쳤다. 부적격 선택은 각각 2/13 시작이었다. 이것은 K=3 Replay를 맞춘 부분집합이다. 전체 Core 23개 시작과 섞지 않는다. [이전 선택기 자료](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_hybrid_placement_optimizer_summary.md)
+
+## 확인한 실패 유형
+
+| 유형 | 근거 | 해석 |
+|---|---|---|
+| F1 후보 수 | 이전 Core 106개 Arm에서 A0 → A1의 V 후보 수 오차가 36.98% → 0.29%였다. | 검증 간격과 Beam을 무시하면 검증 수요를 잘못 추정한다. |
+| F2 생성 길이 | AIME 2026, M3에서 예측은 1,704.17, 실측은 3,313.03 D Tokens/request였다. | 후보 수 54.33 → 55.00만으로 길이 이동을 발견할 수 없었다. |
+| F3 검증 길이 | 같은 대조의 V 입력은 12,326.40 → 20,897.35 Tokens/request였다. Agg p95는 예측 35.291 s, 실측 65.497 s였다. | 실제 Branch Context를 추정해야 한다. 측정한 2GPU 배치 네 개 모두 60초 기준에 미달했다. |
+| F4 용량 | 이전 4GPU 고정 상주 대조에서 실제 V Worker를 늘리면 응답과 Queue가 개선됐다. 반면 추정 Batch 처리율은 일부 장기 Queue를 잘못 분류했다. | 단독 처리율의 합은 Native 연속 Batch의 공동 용량이 아니다. |
+| F5 관측 길이 | 이전 3GPU N1,024의 처음 96건에서는 Hybrid의 p95가 Agg보다 29.39% 짧았다. 마지막 96건에서는 34.58% 길었다. | 처음 요청을 자른 순위는 장기 순위를 보장하지 않는다. |
+| F6 V 누적 | 같은 대조의 세 구간 끝에서 미완료 V RPC는 Hybrid 7 → 48 → 64, Agg 6 → 6 → 5였다. | 이 수는 Host RPC다. GPU Queue 길이로 해석하지 않는다. |
+| F7 G 누적 | 이전 4GPU 고정 상주 대조의 1G 실행 두 개에서 Native G Queue 평균은 31,582.27 및 32,207.68 ms였다. Native V Queue는 4.01 및 3.29 ms였다. | 긴 지연이 모두 V 병목은 아니다. |
+| F8 SLO | AIME 2026에는 적격 배치가 없었다. | 이 경우 Regret은 정의하지 않는다. 적격 판정 오류만 평가한다. |
+| F9 실행 설정 / F10 JIT | 이전 8GPU 사례에는 Native Sampler의 측정 중 Shape JIT가 있었다. M4는 별도 V 메모리 예약 설정을 사용했다. | 시작 또는 JIT 문제를 정상 배치의 용량 부족으로 분류하지 않는다. |
+| F11 품질 | 이전 AIME 2024 대조에서 PD/V의 기록 정답률은 Agg보다 6.25%p 낮았다. | 지연 개선만으로 품질을 보존했다고 판단하지 않는다. |
+| F12 순위 | 같은 적격 완료 건수라도 Drain 시간 차이로 최종 Goodput 순위가 바뀔 수 있다. | 공통 관측 분모와 Drain 포함 분모를 함께 보고한다. |
+
+출처: [작업 수요](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_search_aware_demand_model_summary.md), [장기 부하](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_sustained_load_capacity_summary.md), [공동 용량](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_joint_capacity_region_summary.md), [Verifier와 GPU 수 일반화](https://github.com/jyssys/MLLM-EP/blob/15bfdae3107d0dd90833f524647cf8cf77402bf7/poc_flashvep/reports/pdv_method_ablation_generalization_summary.md).
+
+수요 길이와 대기열 누적은 서로 다른 원인이다. 첫 원인은 서로 다른 문제에서 관측할 수 있다. 둘째 원인은 같은 Native 실행을 지속해야 관측할 수 있다.
