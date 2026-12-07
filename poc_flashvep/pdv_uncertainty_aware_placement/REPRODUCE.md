@@ -118,3 +118,27 @@ GPU 예약 전 대기의 만료를 피하려면 `analysis.renew_waits`를 사용
 Native HTTP에 추가 Warm 요청을 제출한 뒤 기존 Warm-up과 측정을 그대로 수행한다.
 정답이나 Final Trace를 Warm에 사용하지 않는다.
 요청한 분기 폭을 실제 Native Batch 폭으로 쓰지 않는다.
+
+## Hidden Demand
+
+`design/hidden_matched_native_reg_v1.json`에 동일 Plan, 후보 순서 및 실제 GPU 상한이 있다.
+`analysis.hidden_portfolio`는 해당 Plan의 Client 위험 관측만 바꾼다.
+과거 보정 파일과 실행 Source의 SHA-256이 달라지면 실행하지 않는다.
+`analysis.seal_hidden_confirm`은 먼저 실제 Profile의 선택과 Lease 비용을 잠근다.
+그 뒤 새 확인 분할을 등록한다.
+
+다음 명령은 이미 수집한 원자료만 읽는다.
+첫 명령에서 이전 Archive의 분류 오차를 도표로 만든다.
+둘째 명령에서 단일 단계의 Native Sequence 한도를 변경한 대조의 제출 속도를 계산한다.
+온라인 Predictor는 종료한 Trace의 미래 이벤트를 입력으로 사용하지 않는다.
+
+```sh
+"$PDVU_CTL" -B -m "$PDVU_MODULE.analysis.hidden_figures" \
+  --ablation "$PDVU_ROOT/review/hidden_demand_v2/hidden_demand_ablation.json" \
+  --out "$PDVU_ROOT/review/example_hidden_figures"
+
+"$PDVU_CTL" -B -m "$PDVU_MODULE.analysis.hidden_axes_eval" \
+  --root "$PDVU_ROOT" --receipt "$PDVU_ROOT/design/m1_dev_hidden_capacity_axes.control.json" \
+  --index "$PDVU_ROOT/review/hidden_capacity_axes/runs.json" \
+  --out "$PDVU_ROOT/review/example_hidden_axes"
+```
