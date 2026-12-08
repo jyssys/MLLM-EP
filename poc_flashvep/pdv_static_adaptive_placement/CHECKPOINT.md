@@ -94,3 +94,20 @@ M5 Final의 첫 예약 대기를 시작 전에 취소했다.
 CPU 범위 144–187과 Seed 814101을 유지한 새 Scope를 등록했다.
 취소한 Scope에서는 GPU 예약과 Serving 실행이 없었다.
 물리 GPU 4–6에서 M1의 3GPU Native 대조가 시작됐다.
+
+## 2026-12-08 17:30 KST
+
+M1 3GPU의 여섯 배치와 Agg Affinity의 개발 Arm 28개를 수집했다.
+모든 Arm이 Warm/JIT 자격을 얻었다.
+Beam4 QPS 3.75의 2PV/1D와 1PV/2D에서 Final p95는 24.119초 및 37.437초였다.
+30초 마감 검증은 128/128 및 75/128이었다.
+공동 I는 46/128 및 86/128이었다.
+낮은 QPS 1.45에서는 두 비율의 Final 순서가 반대였다.
+같은 GPU의 새 고부하 N512 독립 시작 세 번과 저부하 보조 확인을 등록했다.
+아직 독립 Final은 시작하지 않았다.
+
+M2 ThinkPRM-14B의 개발 Arm 세 개는 Warm/JIT 자격을 통과했다.
+이 조건의 180초 마감 검증은 Agg 28/32, PD/V 30/32, PV/D 28/32였다.
+새 Profile 및 별도 N128 확인을 AIME 개발 뒤에 등록했다.
+M1 3GPU의 같은 QPS Search 대조와 M3 3GPU 개발은 실행 중이다.
+M1 2GPU의 추가 저부하는 고정 N512 비교로 Profile 비용을 확인한다.
