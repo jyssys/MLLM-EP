@@ -224,7 +224,7 @@ def original_choice(doc):
     for path in (root/"design").glob("*.decision.json"):
         d = load(path)
         if d["profile_sha256"].get(str(profile)) == digest:
-            return d["initial_short"] or d["result"]
+            return (d["initial_short"] or d["result"]) if doc["registration"]["mode"]=="profile" else d["result"]
     return None
 
 

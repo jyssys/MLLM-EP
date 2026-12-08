@@ -26,6 +26,19 @@ def concurrency(scopes):
                 max_concurrent_scopes=max((n for n in elapsed if elapsed[n]>0),default=0))
 
 
+def manifest_index(root):
+    work = root/"workloads"
+    out = {}
+    for stem, item in load(work/"split_receipt.json")["files"].items():
+        path = work/(stem+".json")
+        if sha(path)!=item["sha256"]:
+            raise ValueError(f"Workload changed before archiving: {stem}.")
+        rows = [{k:r[k] for k in ("id","seed","source_row","source_problem_id","normalized_question_sha256")
+                 if k in r} for r in load(path)["rows"]]
+        out[stem] = dict(**item,source=str(path),ordered_rows=rows)
+    return out
+
+
 def archive(root, out):
     use = ledger(root)
     if use["pending_unclosed_scopes"]:
@@ -81,6 +94,7 @@ def archive(root, out):
         copy2(p,locks/p.name)
     use["parallelism"] = concurrency(use["scopes"])
     save(out/"gpu_reservations.json",use)
+    save(out/"workload_manifest_index.json",manifest_index(root))
     save(out/"evidence_receipts.json",dict(scope="NATIVE_STATIC_EVIDENCE",
         source_root=str(root),scopes=receipts,traces=traces,failures=failures,
         failure_types=Counter(f["reason"] for f in failures),

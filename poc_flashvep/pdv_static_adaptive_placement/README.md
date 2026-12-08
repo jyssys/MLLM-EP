@@ -50,3 +50,24 @@ TTFT 및 Token 간격은 내부 Candidate의 전달 시각이다.
 `--long` 대조는 잠금을 다시 쓰지 않는다. 같은 문제 분할에서 고정 N512의 비용과 선택을 따로 기록한다.
 `archive --root … --out …`는 모든 Scope가 닫힌 후 사용한다.
 대용량 Native Trace는 외부 실험 루트에 남긴다. 경로와 SHA-256은 아카이브에 포함한다.
+`workload_manifest_index.json`은 각 분할의 순서, 문제 지문 및 Seed를 보존한다.
+문제 본문, 정답 및 정확한 Native 입력은 이 인덱스에 중복 저장하지 않는다.
+
+같은 서버에서 M1 2GPU의 중간 부하를 재현하려면 아래 조건을 사용한다.
+새 실행 Root의 `environment.json`에 승인한 새 마감과 예약 상한을 기록한다.
+검증한 모델 Snapshot, `workloads`, Split Audit, 등록한 Agg 개발 결과를 새 Root에 둔다.
+실행 전 같은 장치를 다른 실험이 사용 중인지 확인한다.
+원본 Scope나 선택 잠금은 덮어쓰지 않는다.
+
+```sh
+python -B -m poc_flashvep.pdv_static_adaptive_placement.frame \
+  --root "$PDVS_REPRO_ROOT" --base "$PDVS_BASE_CHECKOUT" \
+  --native-python "$PDVS_NATIVE_PYTHON" --name m1_core2g_repro \
+  --pair m1 --dataset math --gpus 0,1 --cpus 0-43 --port 11200 \
+  --qps 2.50 --width 4 --gap 1 --seed 814201 --warm 48 \
+  --profile-n 256 --final-n 512 --starts 3 --long \
+  --tuning "$PDVS_REPRO_ROOT/review/m1_screen_2g_load.json"
+```
+
+이 명령을 실행하는 동안 새 Root의 `watch`를 별도 프로세스로 실행한다.
+등록한 원본 Scope와 Native 버전은 아카이브의 `evidence_receipts.json` 및 `gpu_reservations.json`에 있다.
