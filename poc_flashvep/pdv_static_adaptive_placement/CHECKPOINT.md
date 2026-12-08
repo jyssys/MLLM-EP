@@ -65,3 +65,20 @@ M5 3GPU의 두 Ratio 부하와 M1의 동일 QPS 3GPU Search 대조도 등록했�
 그 중 하나에는 작은 V Queue와 큰 D 정체가 있었다.
 이 결과는 과거 Trace를 사용한 Offline 점검이다. 새 Native Profile 비용이 아니다.
 CSV 수집기는 새 M5의 세 실측 행을 오류 없이 기록했다.
+
+## 2026-12-08 16:08 KST
+
+첫 세 개발 Scope에서 30개 Native Arm의 CSV를 만들었다.
+세 Scope의 수집 실패는 0개다.
+M1의 2GPU 개발 결과는 [2GPU 대조](../reports/pdv_static_two_gpu_architecture_summary.md)에 기록했다.
+Beam4, QPS 1.95에서 검증 간격 4의 PV/D는 내부 공동 I를 64/64개 충족했다.
+같은 도착률의 Beam8 N128에서는 PD/V가 122/128개를 30초 안에 검증했다. PV/D는 42/128개였다.
+두 조건에서 서로 다른 G/V 작업량을 기록했다.
+
+R 및 I의 중간 부하 Core, 고부하 TTFT 역전 대조, 검증 간격 4의 대조를 새 Final 전에 등록했다.
+M1 QPS 2.50의 2GPU 및 3GPU에서는 Profile과 같은 분할의 고정 N512 대조를 별도로 실행한다.
+고정 N512 대조는 사전 선택을 변경하지 않는다.
+확정 배치는 분리된 Final에서 세 독립 Native 시작으로 시험한다.
+M1의 3GPU Beam8과 M3의 2GPU Omni-MATH 중간 부하도 반복 대상으로 등록했다.
+각 Scope 안에서는 같은 GPU 집합을 유지한다.
+이 시점에 새 Final은 아직 시작하지 않았다.

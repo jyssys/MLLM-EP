@@ -18,6 +18,7 @@
 | `select` | Calibration만 사용해 R/I 배치와 Worker 비율 선택 |
 | `frame` | 한 조건의 Profile, 선택 고정 및 독립 시작을 잇는 실행 |
 | `tables` | 실제 Native 실행에서 CSV 아홉 개 생성 |
+| `archive` | 닫힌 GPU 예약, Trace 지문, 선택 잠금 및 CSV 보존 |
 
 모든 배치를 시작한다.
 짧은 실행에서 명확한 마감 실패가 발생하면 추가 제출을 중단할 수 있다.
@@ -43,3 +44,9 @@ python -B -m unittest poc_flashvep.pdv_static_adaptive_placement.test_protocol
 이미 생성한 출력 경로는 덮어쓰지 않는다.
 Runtime Warm/JIT 실패를 적격 Native 배치에서 제외한다.
 TTFT 및 Token 간격은 내부 Candidate의 전달 시각이다.
+
+기존 선택 잠금을 사용하여 Final만 실행하려면 같은 `frame` 조건에 `--resume`을 둔다.
+이 옵션은 Calibration을 반복하지 않는다.
+`--long` 대조는 잠금을 다시 쓰지 않는다. 같은 문제 분할에서 고정 N512의 비용과 선택을 따로 기록한다.
+`archive --root … --out …`는 모든 Scope가 닫힌 후 사용한다.
+대용량 Native Trace는 외부 실험 루트에 남긴다. 경로와 SHA-256은 아카이브에 포함한다.

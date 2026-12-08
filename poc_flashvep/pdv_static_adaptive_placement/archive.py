@@ -11,6 +11,21 @@ from .select import load, qualified
 from .tables import tables
 
 
+def concurrency(scopes):
+    events = Counter()
+    for r in scopes:
+        if r["started_epoch"] is not None:
+            events[r["started_epoch"]] += 1
+            events[r["experiment_end_epoch"]] -= 1
+    elapsed, active, last = Counter(), 0, min(events,default=0)
+    for stamp, change in sorted(events.items()):
+        elapsed[active] += stamp-last
+        active += change
+        last = stamp
+    return dict(reservation_usages={str(n):seconds for n,seconds in sorted(elapsed.items())},
+                max_concurrent_scopes=max((n for n in elapsed if elapsed[n]>0),default=0))
+
+
 def archive(root, out):
     use = ledger(root)
     if use["pending_unclosed_scopes"]:
@@ -64,6 +79,7 @@ def archive(root, out):
         copy2(p,locks/p.name)
     for p in sorted((root/"review").glob("*.long_comparison.json")):
         copy2(p,locks/p.name)
+    use["parallelism"] = concurrency(use["scopes"])
     save(out/"gpu_reservations.json",use)
     save(out/"evidence_receipts.json",dict(scope="NATIVE_STATIC_EVIDENCE",
         source_root=str(root),scopes=receipts,traces=traces,failures=failures,
