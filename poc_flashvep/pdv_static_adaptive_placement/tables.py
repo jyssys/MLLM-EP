@@ -112,6 +112,44 @@ def best_metrics(rows, declared):
     return ms
 
 
+REGRET_COLUMNS = ("final_p95_regret","verified_gp_regret","correct_gp_regret",
+                  "slo_gap_pp","eligible_candidates","calibration_missed_eligible",
+                  "missed_eligible_selection")
+
+
+def score_regrets(rows, observed, objective, *, complete, eligible_in_calibration):
+    """Measure each loss against the eligible best for that particular metric."""
+    actual = [r for r in rows if r["eligible_"+objective]]
+    selectable = bool(observed and observed["eligible_"+objective])
+    values = dict.fromkeys(REGRET_COLUMNS)
+    # An incomplete suite does not support an all-registered-candidate regret.
+    # The count is still useful and refers only to measured eligible candidates.
+    values["eligible_candidates"] = len(actual)
+    values["calibration_missed_eligible"] = sum(
+        row["layout_id"] not in eligible_in_calibration for row in actual)
+    if not actual or not complete:
+        return values
+    values["missed_eligible_selection"] = not selectable
+    for name, field, larger in (("final_p95","final_p95_ms",False),
+                                ("verified_gp","verified_goodput",True),
+                                ("correct_gp","correct_goodput",True)):
+        ref = best(actual,field,more=larger)
+        values[name+"_best"] = ref["architecture"] if ref else None
+        if ref and ref[field]>0:
+            if selectable and observed[field] is not None:
+                ratio = observed[field]/ref[field]
+                values[name+"_regret"] = max(0.,1-ratio if larger else ratio-1)
+            elif larger:
+                values[name+"_regret"] = 1.
+    field = "reasoning_pct" if objective=="R" else "interactive_pct"
+    ref = best(actual,field,more=True)
+    values["slo_best"] = ref["architecture"] if ref else None
+    if ref and observed and observed[field] is not None:
+        # Signed percentage-point gap, not a relative percentage.
+        values["slo_gap_pp"] = ref[field]-observed[field]
+    return values
+
+
 def compare_choice(doc, rows):
     reg = doc["registration"]
     decision_path = Path(reg["decision"])
@@ -130,12 +168,16 @@ def compare_choice(doc, rows):
         regret = None
         if strongest and complete and (selected is None or observed):
             regret = (1-observed[met]/strongest[met]) if observed and observed["eligible_"+obj] else 1.
+        diagnostic = score_regrets(rows,observed,obj,complete=complete,
+                     eligible_in_calibration={r["layout"] for r in lock["result"]["candidates"] if r["eligible_"+obj]})
         summary = dict(**{k:rows[0][k] for k in ("scope","cell","pair","mode","dataset","width","gap","qps","gpus")},
                        objective=obj,selected=LABEL.get(selected),best_fixed=strongest["architecture"] if strongest else None,
                        initial_ratio_only=LABEL.get(initial),match=selected==strongest["layout_id"] if strongest else None,
                        regret=regret,complete=complete,selection_lock_sha256=reg["decision_sha256"],
                        proposed_eligible=bool(observed and observed["eligible_"+obj]),
-                       all_registered_runtime_qualified=complete and all(m["warm_jit_qualified"] for m in rows))
+                       all_registered_runtime_qualified=complete and all(m["warm_jit_qualified"] for m in rows),
+                       policy=(lock.get("interactive_policy",{}).get("name") if obj=="I" else None)
+                              or "ORIGINAL_STATIC",**diagnostic)
         if observed:
             summary.update({k:observed[k] for k in ("ttft_p95_ms","tpot_p95_ms","tbt_p99_ms","final_p95_ms",
                            "interactive_pct","reasoning_pct","verified_goodput","correct_goodput","accuracy_pct",
@@ -223,7 +265,7 @@ def original_choice(doc):
     digest = sha(profile)
     for path in (root/"design").glob("*.decision.json"):
         d = load(path)
-        if d["profile_sha256"].get(str(profile)) == digest:
+        if not d.get("interactive_policy") and d["profile_sha256"].get(str(profile)) == digest:
             return (d["initial_short"] or d["result"]) if doc["registration"]["mode"]=="profile" else d["result"]
     return None
 
@@ -282,8 +324,8 @@ def tables(reports, out):
                 chosen, alloc = compare_choice(doc,rows)
                 held.extend(chosen)
                 choices.extend({k:r[k] for k in ("scope","pair","dataset","width","gap","qps","gpus",
-                      "objective","selected","best_fixed","match","regret","complete",
-                      "all_registered_runtime_qualified","proposed_eligible")} for r in chosen)
+                      "objective","policy","selected","best_fixed","match","regret","complete",
+                      "all_registered_runtime_qualified","proposed_eligible",*REGRET_COLUMNS)} for r in chosen)
                 ratios.extend(alloc)
                 runs.extend(rows)
     out.mkdir(parents=True,exist_ok=False)

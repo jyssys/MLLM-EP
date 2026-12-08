@@ -4,8 +4,10 @@ import unittest
 
 from .client import interactive, snapshot, stop_rule
 from .collect import serving
+from .interactive_gate import guarded_windows
 from .launch import LAYOUTS, MODEL
 from .select import rank
+from .tables import score_regrets
 
 
 def state(n,m=0,r=0,i=0,j=0,backlog=0):
@@ -59,6 +61,38 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(rank([a,b],"R")[0]["layout"],"h2v1")
         self.assertEqual(rank([a,b],"I")[0]["layout"],"pv2_d")
         self.assertEqual(rank([a,b],"I",initial_only=True)[0]["layout"],"h2v1")
+
+    def test_interactive_guard_checks_a_second_cohort(self):
+        good = dict(status="OK",verified=True,scheduled=0,done=1,final_ms=1000,
+                    branches=[{"times":[1.+k for k in range(130)]}])
+        tail = dict(good,branches=[{"times":[1.+k for k in range(129)]+[170.]}])
+        checkpoints = [state(64),state(128),state(256)]
+        short = guarded_windows([good]*128,checkpoints[:2])
+        sustained = guarded_windows([good]*128+[tail]*22+[good]*106,checkpoints)
+        self.assertIn("I_OBSERVATION_INSUFFICIENT",short["gate_reasons"])
+        self.assertEqual(sustained["gate_reasons"],["I_WINDOW_BELOW_95_PERCENT"])
+        self.assertEqual(sustained["windows"][1]["tbt_violation"],22)
+        self.assertEqual(sustained["windows"][1]["tpot_violation"],0)
+
+    def test_metric_specific_regret_and_denominators(self):
+        a = dict(layout_id="a",architecture="A",warm_jit_qualified=True,eligible_R=True,
+                 final_p95_ms=1000,verified_goodput=1.8,correct_goodput=1.5,reasoning_pct=90.)
+        b = dict(a,layout_id="b",architecture="B",final_p95_ms=1250,verified_goodput=2.,
+                 correct_goodput=1.4,reasoning_pct=100.)
+        c = dict(a,layout_id="c",architecture="C",final_p95_ms=900,verified_goodput=1.,
+                 correct_goodput=.8,reasoning_pct=50.,eligible_R=False)
+        diag = score_regrets([a,b,c],b,"R",complete=True,eligible_in_calibration={"b","c"})
+        self.assertEqual(diag["final_p95_regret"],.25)
+        self.assertEqual(diag["verified_gp_regret"],0.)
+        self.assertAlmostEqual(diag["correct_gp_regret"],1-1.4/1.5)
+        self.assertEqual(diag["calibration_missed_eligible"],1)
+        missed = score_regrets([a,b,c],c,"R",complete=True,eligible_in_calibration={"c"})
+        self.assertEqual(missed["slo_gap_pp"],50.)
+        self.assertIsNone(missed["final_p95_regret"])
+        self.assertEqual(missed["verified_gp_regret"],1.)
+        self.assertTrue(missed["missed_eligible_selection"])
+        none = score_regrets([c],None,"R",complete=True,eligible_in_calibration=set())
+        self.assertIsNone(none["verified_gp_regret"])
 
 
 if __name__=="__main__":

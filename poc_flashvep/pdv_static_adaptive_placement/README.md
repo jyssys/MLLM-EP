@@ -17,6 +17,9 @@
 | `collect`, `watch` | 닫힌 실행의 출처, 성능 및 실패 수집 |
 | `select` | Calibration만 사용해 R/I 배치와 Worker 비율 선택 |
 | `frame` | 한 조건의 Profile, 선택 고정 및 독립 시작을 잇는 실행 |
+| `interactive_gate` | 기존 R을 보존하고 별도의 I 확인 규칙을 고정 |
+| `additional_checks` | 고정 N512 비용과 별도의 I 확인 결과를 감사 |
+| `ratio_probe` | 개발에서 기존 두 PD/V 비율만 대조 |
 | `tables` | 실제 Native 실행에서 CSV 아홉 개 생성 |
 | `archive` | 닫힌 GPU 예약, Trace 지문, 선택 잠금 및 CSV 보존 |
 
@@ -44,6 +47,9 @@ python -B -m unittest poc_flashvep.pdv_static_adaptive_placement.test_protocol
 이미 생성한 출력 경로는 덮어쓰지 않는다.
 Runtime Warm/JIT 실패를 적격 Native 배치에서 제외한다.
 TTFT 및 Token 간격은 내부 Candidate의 전달 시각이다.
+표의 Regret 분모는 같은 독립 시작에서 측정한 적격 후보에 한정한다.
+각 지표는 그 지표의 적격 최선과 비교한다.
+적격 후보가 없으면 Regret을 보고하지 않는다.
 
 기존 선택 잠금을 사용하여 Final만 실행하려면 같은 `frame` 조건에 `--resume`을 둔다.
 이 옵션은 Calibration을 반복하지 않는다.

@@ -103,11 +103,11 @@ def render(folder, link):
 
     yield from table("5. Static method on new held-out problems",
         ["Native start","Workload","GPU","Objective","Selected","Restricted eligible best","TTFT (ms)",
-         "TPOT (ms/token)","TBT (ms)","Final p95 (s)","Joint I (%)","R (%)","Verified GP","Accuracy (%)"],
+         "TPOT (ms/token)","TBT (ms)","Final p95 (s)","Joint I (%)","R (%)","Verified GP","Correct GP","Accuracy (%)"],
         [[r["scope"],brief(r),r["gpus"],r["objective"],r["selected"],r["best_fixed"],
           *(value(r,k,.001 if k=="final_p95_ms" else 1) for k in
             ("ttft_p95_ms","tpot_p95_ms","tbt_p99_ms","final_p95_ms","interactive_pct",
-             "reasoning_pct","verified_goodput","accuracy_pct"))] for r in held])
+             "reasoning_pct","verified_goodput","correct_goodput","accuracy_pct"))] for r in held])
 
     yield from table("6. Static Worker allocation",
         ["Native start","Workload","Family","Objective","Initial","Selected","Final p95 (s)",
@@ -118,21 +118,27 @@ def render(folder, link):
 
     profile = read(folder/"07_profile_overhead.csv")
     yield "아래 GPU 비용은 배치 선택과 비율 선택에 공통으로 사용했다. 두 비용으로 나누어 두 번 청구하지 않는다.\n"
+    yield "Weight load는 각 Worker 로그의 합이다. 동시에 로딩할 수 있으므로 Startup에 다시 더하지 않는다.\n"
     yield from table("7. Profiling and deployment overhead",
-        ["Scope","Model","GPU","Beam / interval","QPS","Mode","Candidates","Submitted","Startup (s)",
+        ["Scope","Model","GPU","Beam / interval","QPS","Mode","Candidates","Submitted","Load sum (s)","Startup (s)",
          "Warm (s)","Replay (s)","Drain (s)","Wall (s)","GPU-s","Selection CPU (ms)",
          "Allocation CPU (ms)","R","I"],
         [[r["scope"],r["pair"],r["gpu_budget"],f'{r["beam_width"]}/{r["interval"]}',r["qps"],r["mode"],
           f'{r["candidates_attempted"]}/{r["candidates_expected"]}',r["submitted_recorded"],
-          *(value(r,k) for k in ("startup_s","warm_s","replay_s","drain_s","wall_s","gpu_s")),
+          *(value(r,k) for k in ("logged_worker_weight_load_sum_s","startup_s","warm_s","replay_s","drain_s",
+                                "wall_s","gpu_s")),
           value(r,"selection_cpu_s",1000),value(r,"allocation_cpu_s",1000),
           r["selected_R"],r["selected_I"]] for r in profile])
 
+    yield "각 Regret은 해당 지표의 적격 최선과 비교했다. 적격 배치가 없으면 Regret을 정의하지 않는다.\n"
     yield from table("8. Selected architecture and regret",
-        ["Native start","Workload","GPU","Objective","Selected","Eligible best","Match",
-         "Regret (%)","Selected eligible","All arms qualified"],
-        [[r["scope"],brief(r),r["gpus"],r["objective"],r["selected"],r["best_fixed"],r["match"],
-          value(r,"regret",100),r["proposed_eligible"],r["all_registered_runtime_qualified"]]
+        ["Native start","Workload","GPU","Objective / policy","Selected","Eligible best","Match",
+         "Objective regret (%)","Final p95 regret (%)","Verified GP regret (%)","Correct GP regret (%)",
+         "SLO gap (pp)","Eligible / missed in Cal.","Missed eligible selection","All arms qualified"],
+        [[r["scope"],brief(r),r["gpus"],f'{r["objective"]} / {r["policy"]}',r["selected"],r["best_fixed"],r["match"],
+          *(value(r,k,100) for k in ("regret","final_p95_regret","verified_gp_regret","correct_gp_regret")),
+          value(r,"slo_gap_pp"),f'{r["eligible_candidates"]} / {r["calibration_missed_eligible"]}',
+          r["missed_eligible_selection"],r["all_registered_runtime_qualified"]]
          for r in read(folder/"08_selection.csv")])
 
     yield from table("9. Independent Native starts",
