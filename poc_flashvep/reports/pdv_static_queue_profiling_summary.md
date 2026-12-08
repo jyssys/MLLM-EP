@@ -266,3 +266,25 @@ PV/D Family의 1PV/2D는 Final p95 33.496초였다.
 Scoring PRM의 3GPU 목표 10–30분보다 오래 걸렸다.
 직접 측정하지 않은 고정 장기 Profile과의 GPU 비용 차이를 주장하지 않는다.
 원본은 `review/m3_core3g_omnim11_profile.json`이다.
+
+## M1 낮은 부하: 실제 조기 중지가 있는 비용 대조
+
+2GPU GPU 0–1, Beam4/K1 및 QPS 1.00이다.
+같은 Calibration 분할, Agg Affinity, Warm 및 Seed를 사용했다.
+짧은 Profile에서 Agg와 PD/V는 N128, PV/D는 N256을 제출했다.
+Agg와 PD/V는 관측한 마감 구간 및 Queue 상태로 N128에서 제출을 중지했다.
+PV/D는 더 많은 관측을 썼다.
+고정 대조의 세 배치는 각각 N512를 제출했다.
+
+| 관측 | 제출 합계 | Wall-clock (s) | 예약 (GPU-s) | R | I |
+|---|---:|---:|---:|---|---|
+| 적응형 | 512 | 997.301 | 1,994.602 | PD/V | 보류 |
+| 고정 N512 | 1,536 | 2,052.606 | 4,105.212 | PD/V | 보류 |
+
+R의 PD/V 및 I 보류가 일치했다.
+적응형 Profile이 GPU 예약을 51.41% 줄였다.
+짧은 관측 상한과 배치별 조기 중지를 합친 효과다.
+고정 N256 대조가 없으므로 두 효과를 나누지 않는다.
+적응형 Profile 자체는 16.62분이었다. Scoring PRM의 2GPU 초기 목표 15분보다 조금 오래 걸렸다.
+이 결과는 같은 Calibration에서의 선택 일치다. 적격 정답 Goodput이 51.41% 증가했다는 뜻이 아니다.
+대조 기록은 `review/m1_low2g_q100.long_comparison.json`이다.
