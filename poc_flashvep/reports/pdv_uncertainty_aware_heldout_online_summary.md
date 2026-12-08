@@ -1,7 +1,5 @@
 # PDV Method II: 잠근 Native Hold-out
 
-> 실행 중인 연구 장부다. 아래에는 평가를 마친 시작만 표시한다.
-
 ## 평가 규칙
 
 각 Family의 Native 측정 전에 모델과 후보별 선택을 고정했다.
@@ -347,6 +345,89 @@ paired 정확도는 −1.66%p [−3.12, −0.29]%p였다.
 
 평가는 `review/scale6a_q5p75_heldout/heldout.json`이다.
 SHA-256은 `f25343b88d430805d9fbffb7deb7d6a86e0917c6852f9cf84f8b5b3d52c867ac`다.
+
+## M1 8GPU, 7.25 req/s: 한 번의 크기 확장
+
+GPU 0–7에서 Beam4, 검증 간격 1 및 N1,024를 사용했다.
+네 배치가 같은 고유 문제 256개와 같은 도착선을 사용했다.
+네 Arm 모두 Warm/JIT 관문을 통과했다.
+이 Family의 독립 서버 시작은 한 번이다.
+
+| 배치 | 30초 검증 / 1,024 | Final p95 | 정답 / 1,024 | 공통 정답 Goodput | 관측 안정성 |
+|---|---:|---:|---:|---:|---|
+| Agg DP8 | 1,007 | 27.366초 | 780 | 4.547/s | STABLE_OBSERVED |
+| 6PD/2V | 938 | 32.240초 | 784 | 4.407/s | UNSTABLE_OBSERVED |
+| 4PD/4V | 1,024 | 18.965초 | 777 | 4.541/s | STABLE_OBSERVED |
+| Full 2P/3D/3V | 1,024 | 19.993초 | 780 | 4.559/s | STABLE_OBSERVED |
+
+유한 코호트의 30초 적격은 네 배치가 모두 충족했다.
+6PD/2V는 같은 장기 관측 안의 안정성 기준을 충족하지 못했다.
+이 배치의 세 관측 창에서 미완료 V RPC는 65 → 102 → 131개였다.
+Native V Sequence Queue 평균은 6PD/2V가 1,105.226ms, 4PD/4V가 2.852ms였다.
+두 배치의 실현 검증 후보 수는 요청당 각각 54.680개 및 54.681개였다.
+PD와 V 복제 수가 함께 달라졌다. 이 대조만으로 V 복제의 단독 효과를 추정하지 않는다.
+
+일반 Queue와 V Queue 추가 정책은 같은 4PD/4V를 골랐다.
+고정 Hybrid B1은 6PD/2V였다. B6는 Full, B7은 Agg였다.
+4PD/4V의 p95는 Agg보다 30.70%, 고정 Hybrid보다 41.17%, Full보다 5.14% 짧았다.
+30초 완료 Goodput은 두 Hybrid에서 각각 5.985/s 및 5.482/s였다.
+4PD/4V의 완료 및 정답 Goodput은 고정 Hybrid보다 각각 9.17% 및 3.05% 높았다.
+Full과의 완료 Goodput은 같았다. 정답 Goodput은 Full보다 0.38% 낮았다.
+Agg보다 완료 Goodput은 1.69% 높았고 정답 Goodput은 0.13% 낮았다.
+가장 높은 적격 완료 Goodput이 같은 두 배치 중 p95 동률 기준으로 4PD/4V를 선택한다.
+Goodput Regret은 Full도 0%다.
+
+4PD/4V의 paired 정확도 차이는 Agg에 대해 −0.29%p [95% CI −1.86, +1.27]%p였다.
+고정 Hybrid에는 −0.68%p [−2.34, +0.98]%p, Full에는 −0.29%p [−1.66, +1.07]%p였다.
+각 대조는 256개 고유 문제에서 −3%p 기준을 통과했다.
+한 시작의 성능 차이에 시작 간 신뢰구간을 계산하지 않았다.
+엄격한 내부 Decode 목표 95%를 충족한 배치는 없었다.
+4PD/4V의 Decode 통과율은 6.05%였고 Full은 28.03%였다.
+
+일반 Queue, V 추가 및 B6의 실제 Cold Profile 예약은 각각 4,634.635, 4,526.029 및 4,916.137 GPU-s였다.
+상한은 7,680 GPU-s로 같았다. 실제 지출은 다르다.
+일반 Queue가 같은 선택을 하므로 이 결과를 V 추가 신호의 고유 이득으로 세지 않는다.
+
+평가는 `review/scale8a_q7p25_heldout/heldout.json`이다.
+SHA-256은 `aab29501a2dd0f68b1bdfb58e80d879ee639d9fb9e248dd0078b69825e282660`이다.
+고정 Hybrid 및 Full에 대한 paired 결과는 [증거 묶음](../pdv_uncertainty_aware_placement/artifacts/README.md)에 있다.
+
+## M1 혼합 3GPU, 3.85 req/s: 한 번의 독립 시작
+
+GPU 0–2와 고유 문제 256개에서 같은 Burst 도착선으로 512건을 제출했다.
+Semantic Beam4 간격 1은 384건, BoN4는 128건이다.
+네 배치 모두 Warm/JIT 기준을 통과했다.
+아래 지연 통계는 관측한 완료에서 계산했다.
+마감 완료 분모는 실패를 포함한 512건이다.
+
+| 배치 | 30초 검증 / 512 | 전체 검증 / 512 | Final p95 | 정답 / 512 | 관측 안정성 |
+|---|---:|---:|---:|---:|---|
+| Agg DP3 | 483 | 511 | 30.447초 | 386 | CAPACITY_UNCERTAIN |
+| 2PD/1V | 511 | 512 | 23.587초 | 392 | CAPACITY_UNCERTAIN |
+| 1PD/2V | 231 | 506 | 77.364초 | 388 | UNSTABLE_OBSERVED |
+| Full PDV | 269 | 506 | 62.252초 | 382 | UNSTABLE_OBSERVED |
+
+Agg와 2PD/1V는 유한 코호트 적격이었다.
+관측 지속 부하에 적격한 배치는 없었다.
+2PD/1V의 p95는 Agg보다 22.53% 짧았다.
+공통 30초 완료 Goodput은 5.80%, 정답 Verified Goodput은 2.62% 높았다.
+paired 정확도 차이는 +1.17%p [95% CI −1.17, +3.71]%p였다.
+−3%p 비열등성을 통과했다.
+어느 배치도 엄격한 내부 Decode 목표 95%를 충족하지 못했다.
+
+고정 Hybrid, B6, 실제 경험 Profile, 일반 Queue, V 추가 및 Burst 추가가 모두 2PD/1V를 골랐다.
+등록했던 Halving은 Agg를 골랐다. 30초 완료 Goodput Regret은 5.48%였다.
+사전 등록한 마지막 Rung 대조는 같은 실제 Probe와 비용에서 2PD/1V를 골랐다.
+그 대조의 Regret은 0%다. 새 Verification 신호가 만든 차이가 아니다.
+
+1PD/2V에서 512번째 제출 시점의 미완료 D RPC는 672개였다.
+같은 시점의 미완료 V RPC는 0개였다.
+이는 혼합 부하에서 D의 정체가 작은 V Queue와 함께 나타난 추가 관측이다.
+한 시점의 RPC 수를 GPU Idle 또는 물리 수요로 바꾸지 않는다.
+전체 요청당 검증 후보의 범위는 네 배치에서 41.932–42.049개였다.
+
+평가는 `review/mixed3a_q3p85_heldout/heldout.json`이다.
+SHA-256은 `355a49d6d05a2d1dd524d1bd02e60d463b8f0c44d642bb0faea20dc121f64972`다.
 
 ## 원본
 

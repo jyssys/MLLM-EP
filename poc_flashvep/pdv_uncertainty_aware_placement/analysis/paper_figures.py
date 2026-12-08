@@ -127,7 +127,7 @@ def scale_checkpoints(out, families):
     if not panels:
         return
     roles=(("B0_Agg","Tuned aggregation"),("B1_FixedHybrid","Fixed hybrid"),
-           ("B2_FixedFull","Fixed full PDV"),("profile_tri","TriInfer-style"),
+           ("measured_full","Measured Full PDV"),("profile_tri","TriInfer-style"),
            ("profile_queue","User-queue adaptive"))
     labels=[]
     rows=[]
@@ -138,7 +138,7 @@ def scale_checkpoints(out, families):
         labels.append(f'{gpus} GPUs\n{baseline["qps"]:.2f} req/s')
         for i,(m,label) in enumerate(roles):
             for k,c in enumerate(cells):
-                chosen=c["choices"].get(m)
+                chosen="full" if m=="measured_full" else c["choices"].get(m)
                 r=c["metrics"].get(chosen)
                 if r is None:
                     continue
@@ -168,7 +168,9 @@ def scale_checkpoints(out, families):
     for i,(_,label) in enumerate(roles):
         axes[1].scatter([],[],label=label,color=PALETTE[i],s=30)
     axes[1].legend(frameon=False,fontsize=8,loc="upper left",bbox_to_anchor=(1.,1.))
-    fig.suptitle("Registered sizing frames: different offered rates; × marks runtime diagnostics",fontsize=11)
+    fig.suptitle("Registered sizing frames: offered rates differ across GPU budgets\n"
+                 "● Deadline-eligible    □ Not eligible    × Runtime diagnostic",
+                 fontsize=11)
     artifact(out,"18_registered_gpu_budget_checkpoints",fig,rows)
 
 

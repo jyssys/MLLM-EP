@@ -4,6 +4,8 @@
 이 디렉터리는 새 데이터 분할, 이전 원본의 재구성 및 배치 선택을 담당한다.
 모델 실행은 이전 Native vLLM Worker를 사용한다.
 
+[최종 결과](../reports/pdv_uncertainty_aware_placement_final_summary.md) · [재현 절차](REPRODUCE.md) · [증거 묶음](artifacts/README.md) · [그림과 Viewer](figures/README.md)
+
 ## 결과 경계
 
 과거 Trace의 일부만 읽은 결과는 Offline Prefix 재구성이다.
@@ -16,7 +18,7 @@
 1. `datasets`로 이전 문제를 제외하고 새 분할 Receipt를 기록한다.
 2. `trace_facts`와 `oracle`로 기존 실패를 재구성한다.
 3. `joint`와 `uncertainty`를 별도 보정 자료에 적합한다.
-4. `study`로 동일 GPU 비용의 비교를 등록한다.
+4. `study`로 같은 GPU 비용 상한의 비교를 등록한다.
 5. `launch --portfolio`로 이전 Native Worker를 예약하고 관측한다.
 6. `confirm_study`로 배치 선택, 소스, Receiver와 Final 분할을 고정한다.
 7. `launch --final-lock`으로 새 문제의 각 배치를 실행한다.

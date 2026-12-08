@@ -399,3 +399,18 @@ Tail 수집기는 혼합 부하와 6/8GPU의 등록 계획을 관리한다.
 6GPU Scope의 예약을 확인한 뒤 해당 Guard를 다시 진행시켰다.
 기존 Plan, 물리 GPU 집합 및 Profile 비용 상한을 바꾸지 않았다.
 기록은 `review/queue6_waiting_handoff_0721.json`이다.
+
+## 2026-12-08 10:09 KST
+
+Tail 수집기가 8GPU와 혼합 부하 Final을 닫았다.
+등록한 두 Family의 네 배치가 모두 Warm/JIT 관문을 통과했다.
+기존 Guard나 실험을 다시 기동하지 않았다.
+기본 16개 시작, Hidden 확인 2개 및 Runtime 확인 4개를 각각 보존했다.
+모든 GPU 예약을 반환했다.
+GPU 0–7의 승인 Burner에서 새 Token 생성 진행을 확인했다.
+
+미예약 대기와 승인 Burner를 제외한 예약은 84.193 GPU-hours였다.
+Source 잠금 12개의 22개 시작 및 서로 다른 38개 Source 지문을 대조했다.
+원래 Checkout의 HEAD와 Index를 보존했다.
+Raw Trace 및 로그 루트는 이전과 같다.
+[최종 보고서](../reports/pdv_uncertainty_aware_placement_final_summary.md)와 [증거 묶음](artifacts/README.md)에 판정과 재현 경계를 기록했다.
