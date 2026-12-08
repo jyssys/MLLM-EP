@@ -152,7 +152,15 @@ def lock(root, profile, longer=None):
     split_digest = sha(root/"workloads/split_receipt.json")
     if load(audit)["split_sha256"]!=split_digest:
         raise ValueError("Verify the actual question partitions before locking the deployment.")
+    deployment = {}
+    for obj, key in selected["selected"].items():
+        if key:
+            deployment[obj] = dict(layout=key, assignment=dict(zip(fp["gpus"],
+                                reg["layouts"][key].split(","),strict=True)))
+        else:
+            deployment[obj] = None
     return dict(scope="LOCKED_STATIC_SELECTION",locked_epoch=time(),frame=fp,result=selected,
+                static_deployment=deployment,
                 initial_short=compare(reports[0]) if longer else None,
                 profile_costs=[cost(r) for r in reports],data_split_sha256=split_digest,
                 split_audit_sha256=sha(audit),

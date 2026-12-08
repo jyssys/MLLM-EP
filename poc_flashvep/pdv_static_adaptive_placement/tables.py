@@ -46,7 +46,8 @@ def service(r, quality):
     # a separate diagnostic, including incomplete server work if present.
     generator_output = count/s["duration_s"]
     out = dict(**frame(r),layout_id=r["case"],architecture=LABEL[r["case"]],route=r["route"],
-               warm_jit_qualified=ww,stability=r["sustained"]["label"],validated=s["verified"],
+               warm_jit_qualified=ww,status="MEASURED" if ww else "DIAGNOSTIC_WARM_OR_JIT",
+               stability=r["sustained"]["label"],validated=s["verified"],
                completed=s["completed"],failed_generation=n-s["completed"],invalid_or_missing_verdict=n-s["verified"],
                valid_verification_pct=100*s["verified"]/n,verified_on_time=s["on_time"],
                reasoning_pct=100*s["on_time"]/n,
@@ -170,34 +171,44 @@ def repeated(reports):
             pairs[r["experiment"]].append(r)
         variants=defaultdict(list)
         for e, rr in sorted(pairs.items()):
-            base = next((r for r in rr if r["case"]=="agg"+str(len(r["gpus"]))),None)
-            if base is None:
-                continue
-            for r in rr:
-                if r is base or not (qualified(r) and qualified(base)):
+            by = {r["case"]:r for r in rr}
+            baseline = "agg"+str(len(rr[0]["gpus"]))
+            contrasts = [(r["case"],baseline) for r in rr if r["case"]!=baseline]
+            contrasts += [("h1v2","h2v1"),("pv2_d","pv_d2"),("pv_d","gen_v"),("full","h2v1")]
+            for candidate, reference in contrasts:
+                r, base = by.get(candidate), by.get(reference)
+                if not r or not base or not (qualified(r) and qualified(base)):
                     continue
                 if r["trace_key"]!=base["trace_key"]:
                     raise ValueError("Do not pair different offered workload traces.")
-                variants[r["case"]].append((r,base))
-        for chosen, matches in variants.items():
+                variants[(candidate,reference)].append((r,base))
+        for (chosen,reference), matches in variants.items():
             p95 = [r["final_ms"]["p95"]/b["final_ms"]["p95"]
                    for r,b in matches if r["final_ms"]["p95"] and b["final_ms"]["p95"]]
             gp = [r["service"]["common_verified_goodput"]/b["service"]["common_verified_goodput"]
                   for r,b in matches if b["service"]["common_verified_goodput"]]
             quality = pool_problem_delta([problem_pairs(r,b) for r,b in matches])
+            token_ratios = {}
+            for kind, quantile in (("ttft","p95"),("tpot","p95"),("tbt","p99")):
+                v = [r[kind+"_ms"][quantile]/b[kind+"_ms"][quantile] for r,b in matches
+                     if r[kind+"_ms"][quantile] and b[kind+"_ms"][quantile]]
+                token_ratios[kind+"_"+quantile+"_ratio_median"] = median(v) if v else None
             output.append(dict(**{k:frame(matches[0][0])[k] for k in (
                 "mode","pair","dataset","width","gap","qps","gpus","offered","physical_gpus")},
-                layout=chosen,decision_sha256=seal,paired_start_count=len(matches),
+                layout=chosen,reference=reference,decision_sha256=seal,paired_start_count=len(matches),
                 start_ids=[r["experiment"] for r,b in matches],
                 p95_ratio_median=median(p95) if p95 else None,p95_mean_ratio_ci95=interval(p95) if len(p95)>=2 else None,
-                verified_gp_ratio_median=median(gp) if gp else None,quality=quality))
+                verified_gp_ratio_median=median(gp) if gp else None,quality=quality,**token_ratios))
     return output
 
 
 def tables(reports, out):
     work,two,three,metrics,held,ratios,costs,choices,runs=[],[],[],[],[],[],[],[],[]
+    failures=[]
     for doc in reports:
         reg = doc["registration"]
+        failures.extend(dict(scope=reg["name"],pair=reg["pair"],mode=reg["mode"],**issue)
+                        for issue in doc["failures"])
         if reg["mode"] in ("profile","long"):
             x = cost(doc)
             costs.append(dict(pair=reg["pair"],gpu_budget=len(reg["gpus"]),dataset=reg["dataset"],
@@ -207,13 +218,23 @@ def tables(reports, out):
             continue
         for cell in reg["cells"]:
             raw = [r for r in doc["arms"] if r["arm"]==cell["key"]]
+            panel = two if len(reg["gpus"])==2 else three
+            missing = set(reg["layouts"])-{r["case"] for r in raw}
+            for key in sorted(missing):
+                issues = [f["reason"] for f in doc["failures"] if f["layout"]==key and
+                          f.get("cell",cell["key"])==cell["key"]]
+                panel.append(dict(scope=reg["name"],mode=reg["mode"],cell=cell["key"],pair=reg["pair"],
+                      dataset=reg["dataset"],width=cell["width"],gap=cell["gap"],qps=cell["qps"],
+                      gpus=len(reg["gpus"]),physical_gpus=",".join(map(str,reg["gpus"])),
+                      registered_count=cell["n"],architecture=LABEL[key],layout_id=key,
+                      status="NOT_QUALIFIED_NO_TRACE",detail=",".join(issues)))
             if not raw:
                 continue
             if len({r["trace_key"] for r in raw})!=1:
                 raise ValueError(f"Mismatched Native offered traces: {reg['name']} / {cell['key']}.")
             baseline = next((r for r in raw if r["case"]=="agg"+str(len(reg["gpus"]))),None)
             rows = [service(r,quality_pairs(problem_pairs(r,baseline)) if baseline else {}) for r in raw]
-            (two if len(reg["gpus"])==2 else three).extend(rows)
+            panel.extend(rows)
             metrics.append(best_metrics(rows,reg["layouts"]))
             for r in raw:
                 l = r["length"]
@@ -235,6 +256,8 @@ def tables(reports, out):
                          (work,two,three,metrics,held,ratios,costs,choices,runs),strict=True):
         csv_out(out/(filename+".csv"),data)
     save(out/"repeated_pairs.json",repeated(reports))
+    if failures:
+        csv_out(out/"failure_ledger.csv",failures)
     print(dict(two=len(two),three=len(three),heldout=len(held),failed=sum(len(d["failures"]) for d in reports)))
 
 

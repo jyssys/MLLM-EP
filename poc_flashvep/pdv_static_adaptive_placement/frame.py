@@ -60,6 +60,8 @@ def route_for(path, args):
 def run(args):
     root, label = args.root, args.name
     latest = load(root/"environment.json")["cutoff_epoch"]
+    if args.tuning:
+        wait_value(args.tuning,latest)
     route, why = route_for(args.tuning,args)
     status_path = root/"design"/(label+".frame.json")
     save(status_path,dict(epoch=time(),route=route,tuning=why,parameters={
@@ -109,7 +111,8 @@ def main():
     p.add_argument("--gap",type=int,choices=(1,2,4),default=1)
     p.add_argument("--port",type=int,required=True)
     p.add_argument("--seed",type=int,required=True)
-    p.add_argument("--starts",type=int,choices=(1,2,3),default=3)
+    p.add_argument("--starts",type=int,choices=(0,1,2,3),default=3,
+                   help="Use zero to freeze calibration and release the devices before Final.")
     p.add_argument("--profile-n",type=int,choices=(128,256,512),default=256)
     p.add_argument("--final-n",type=int,choices=(128,256,512),default=512)
     p.add_argument("--warm",type=int,default=48)

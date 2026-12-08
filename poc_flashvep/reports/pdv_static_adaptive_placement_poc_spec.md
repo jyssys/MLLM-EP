@@ -80,6 +80,7 @@ R에서 같은 Goodput은 Final p95로 비교한다.
 
 I는 Offered 분모의 유효 검증 요청에서 TTFT ≤5초, TPOT ≤33ms, 모든 양의 TBT ≤34ms 및 Final ≤60초다.
 공동 통과율 95%를 적격 기준으로 쓴다.
+같은 공동 통과율의 후보는 TBT p99, TPOT p95, TTFT p95 순으로 비교한다.
 내부 Decode만의 통과율과 공동 I 통과율을 나눈다.
 내부 Candidate의 TTFT, TPOT 및 TBT를 사용자 Streaming으로 표시하지 않는다.
 선택에서 I 적격이 없더라도 실측 지표별 최선을 적는다.
