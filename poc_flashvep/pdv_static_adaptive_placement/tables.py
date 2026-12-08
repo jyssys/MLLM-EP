@@ -254,6 +254,43 @@ def repeated(reports):
     return output
 
 
+def paired_worker_ratios(raw, rows):
+    """Record the same-budget ratio contrast separately from the selected ratio."""
+    if len(raw[0]["gpus"])!=3:
+        return []
+    by = {r["case"]:r for r in raw}
+    measurements = {r["layout_id"]:r for r in rows}
+    diagnoses = []
+    for family, left, right in (("pd_v","h2v1","h1v2"),("pv_d","pv2_d","pv_d2")):
+        if left not in by or right not in by:
+            continue
+        a,b = (by[k] for k in (left,right))
+        if a["trace_key"]!=b["trace_key"]:
+            raise ValueError("Worker ratios must use the same offered trace.")
+        quality = quality_pairs(problem_pairs(b,a))
+        d = dict(**frame(a),family=family,left=LABEL[left],right=LABEL[right],
+                 quality_right_minus_left=quality.get("mean_delta"),
+                 quality_ci95_lo=(quality["ci95"][0] if quality.get("ci95") else None),
+                 quality_ci95_hi=(quality["ci95"][1] if quality.get("ci95") else None),
+                 paired_unique=quality.get("unique_paired"),
+                 ni_right_vs_left=quality.get("establishes_noninferiority"))
+        for direction, arm in (("left",a),("right",b)):
+            values = measurements[arm["case"]]
+            d.update({direction+"_"+key:values[key] for key in (
+                "warm_jit_qualified","verified_on_time","reasoning_pct","interactive_pct","decode_pct",
+                "ttft_p95_ms","tpot_p95_ms","tbt_p99_ms","final_p95_ms","verified_goodput","correct_goodput",
+                "accuracy_pct","agg_sequence_queue_mean_ms","p_sequence_queue_mean_ms","d_sequence_queue_mean_ms",
+                "v_sequence_queue_mean_ms","nixl_recv_count","nixl_recv_bytes","nixl_avg_transfer_ms")})
+            d.update({direction+"_"+key+"_mean":arm["length"][key]["mean"] for key in (
+                "total_generated_recorded","verification_candidates","verification_input_with_verdict",
+                "verification_critique")})
+            cutoff = arm["profile_checkpoints"][-1]
+            d.update({direction+"_last_arrival_"+key:cutoff.get(key) for key in (
+                "outstanding","p_outstanding","d_outstanding","v_outstanding")})
+        diagnoses.append(d)
+    return diagnoses
+
+
 def original_choice(doc):
     receipts = doc["case_receipts"]
     if not receipts:
@@ -272,7 +309,7 @@ def original_choice(doc):
 
 def tables(reports, out):
     work,two,three,metrics,held,ratios,costs,choices,runs=[],[],[],[],[],[],[],[],[]
-    failures=[]
+    failures,pair_ratios=[],[]
     for doc in reports:
         reg = doc["registration"]
         failures.extend(dict(scope=reg["name"],pair=reg["pair"],mode=reg["mode"],**issue)
@@ -314,6 +351,7 @@ def tables(reports, out):
             rows = [service(r,quality_pairs(problem_pairs(r,baseline)) if baseline else {}) for r in raw]
             panel.extend(rows)
             metrics.append(best_metrics(rows,reg["layouts"]))
+            pair_ratios.extend(paired_worker_ratios(raw,rows))
             for r in raw:
                 l = r["length"]
                 work.append(dict(**frame(r),architecture=LABEL[r["case"]],
@@ -334,6 +372,8 @@ def tables(reports, out):
                          (work,two,three,metrics,held,ratios,costs,choices,runs),strict=True):
         csv_out(out/(filename+".csv"),data)
     save(out/"repeated_pairs.json",repeated(reports))
+    if pair_ratios:
+        csv_out(out/"worker_ratio_pair_telemetry.csv",pair_ratios)
     if failures:
         csv_out(out/"failure_ledger.csv",failures)
     print(dict(two=len(two),three=len(three),heldout=len(held),failed=sum(len(d["failures"]) for d in reports)))

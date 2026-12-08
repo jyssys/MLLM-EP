@@ -50,6 +50,9 @@ TTFT 및 Token 간격은 내부 Candidate의 전달 시각이다.
 표의 Regret 분모는 같은 독립 시작에서 측정한 적격 후보에 한정한다.
 각 지표는 그 지표의 적격 최선과 비교한다.
 적격 후보가 없으면 Regret을 보고하지 않는다.
+`worker_ratio_pair_telemetry.csv`는 같은 Offer Trace에서 두 비율을 직접 비교한다.
+적격 여부는 Warm/JIT, SLO 및 별도 품질 결과와 함께 판단한다.
+Native Queue 평균은 물리 GPU의 실행 시간이 아니다.
 
 기존 선택 잠금을 사용하여 Final만 실행하려면 같은 `frame` 조건에 `--resume`을 둔다.
 이 옵션은 Calibration을 반복하지 않는다.
