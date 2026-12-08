@@ -16,6 +16,8 @@ TTFT, TPOT 및 TBT는 내부 Candidate 전달 지표다. 사용자 Streaming을 
 | M1 2GPU, Beam4/K1, QPS 3.05, N128 | PD/V 23.653s | PV/D 71/128 | PV/D의 30초 검증은 113/128이었다. |
 | M3 2GPU, Beam4/K1, QPS 1.25, N128 | PV/D 43.335s | PD/V 6/128 | 모든 배치가 60초 검증을 통과했다. I 적격은 없었다. |
 | M5 2GPU, Beam2/K4, QPS 0.32, N32 | PD/V 39.220s | PV/D 31/32 | PV/D의 원시 I 통과는 작은 개발 표본의 결과다. |
+| M1 3GPU, Beam4/K4, QPS 2.50, N64 | Agg DP3 13.111s | 2PV/1D 및 P/D/V 64/64 | Agg는 47/64개를 공동 I에서 통과했다. |
+| M1 2GPU, AIME Beam4/K4, QPS 1.20, N64 | Agg DP2 18.411s | PV/D 64/64 | Agg는 공동 I에서 25/64개를 통과했다. |
 
 마지막 M5의 분리한 N128 Calibration에서는 PD/V의 공동 I가 119/128이었다.
 PV/D의 공동 I는 117/128이었다.
@@ -28,3 +30,4 @@ PV/D의 선택을 합리화하려고 I 문턱을 낮추지 않았다.
 추가 임시 SLO를 이 결과에 맞추어 만들지 않았다.
 
 집계 경계 및 다른 배치의 수치는 [2GPU 개발 대조](pdv_static_two_gpu_architecture_summary.md)와 [Queue Profile](pdv_static_queue_profiling_summary.md)에 있다.
+3GPU의 같은 QPS 대조는 [3GPU 개발 대조](pdv_static_three_gpu_architecture_summary.md)에 있다.
