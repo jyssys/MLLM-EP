@@ -19,7 +19,7 @@
 | `frame` | 한 조건의 Profile, 선택 고정 및 독립 시작을 잇는 실행 |
 | `interactive_gate` | 기존 R을 보존하고 별도의 I 확인 규칙을 고정 |
 | `additional_checks` | 고정 N512 비용과 별도의 I 확인 결과를 감사 |
-| `ratio_probe` | 개발에서 기존 두 PD/V 비율만 대조 |
+| `ratio_probe` | 개발 또는 분리한 확인에서 기존 두 PD/V 비율만 대조 |
 | `tables` | 실제 Native 실행에서 CSV 아홉 개 생성 |
 | `archive` | 닫힌 GPU 예약, Trace 지문, 선택 잠금 및 CSV 보존 |
 
@@ -53,6 +53,8 @@ TTFT 및 Token 간격은 내부 Candidate의 전달 시각이다.
 `worker_ratio_pair_telemetry.csv`는 같은 Offer Trace에서 두 비율을 직접 비교한다.
 적격 여부는 Warm/JIT, SLO 및 별도 품질 결과와 함께 판단한다.
 Native Queue 평균은 물리 GPU의 실행 시간이 아니다.
+`ratio_probe --mode ratio_confirm`은 분리한 확인 문제의 두 비율을 실행한다.
+이 결과는 여섯 배치의 전체 순위 또는 선택기의 성능이 아니다.
 
 기존 선택 잠금을 사용하여 Final만 실행하려면 같은 `frame` 조건에 `--resume`을 둔다.
 이 옵션은 Calibration을 반복하지 않는다.
