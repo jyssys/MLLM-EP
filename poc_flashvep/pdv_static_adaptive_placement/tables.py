@@ -62,6 +62,9 @@ def service(r, quality):
                sustained_eligible_R=ww and ni and s["on_time"]/n>=.90 and r["sustained"]["label"]=="STABLE_OBSERVED",
                eligible_I=ww and ni and s["i_joint"]/n>=.95,recorded_G_tok_s=generator_output,
                native_D_PD_tok_s=None if native is None else native/s["duration_s"],
+               verifier_candidates_s=n*r["length"]["verification_candidates"]["mean"]/s["duration_s"],
+               verifier_input_tok_s=n*r["length"]["verification_input_with_verdict"]["mean"]/s["duration_s"],
+               verifier_critique_tok_s=n*r["length"]["verification_critique"]["mean"]/s["duration_s"],
                gpu_s_per_verified=(len(r["gpus"])*s["duration_s"]/s["verified"] if s["verified"] else None),
                window_duration_s=s["duration_s"],drain_s=s["drain_s"],sha256=r["sha256"],trace=r["path"])
     for k in ("ttft","tpot","tbt","final"):

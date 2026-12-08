@@ -122,11 +122,16 @@ def cost(report):
     warm = sum(r["warm_client_s"] for r in rows)
     replay = sum(r["replay_s"] for r in rows)
     drain = sum(r["drain_s"] for r in rows)
+    weight_times = [t["weight_load_s"] for r in rows for t in r["startup_by_worker"].values()
+                    if "weight_load_s" in t]
     return dict(scope=report["registration"]["name"],wall_s=span,gpu_s=span*len(lease["gpus"]),
                 startup_s=startup,warm_s=warm,replay_s=replay,drain_s=drain,
+                logged_worker_weight_load_sum_s=sum(weight_times) if weight_times else None,
+                workers_with_weight_load=len(weight_times),
                 remaining_scope_s=span-startup-warm-replay-drain,
-                submitted=sum(r["service"]["n"] for r in rows),
-                candidates_started=len(rows), missing_or_failed=report["failures"],
+                submitted_recorded=sum(r["service"]["n"] for r in rows),
+                candidates_attempted=len(report["case_receipts"]),candidates_with_trace=len(rows),
+                missing_or_failed=report["failures"],
                 checkpoint_cpu_s=sum(r["profile_decision_s"] for r in rows))
 
 
@@ -143,9 +148,14 @@ def lock(root, profile, longer=None):
         if path==longer and identity["mode"]!="long":
             raise ValueError("A follow-up must be the registered fixed long calibration.")
     selected = compare(reports[-1])
+    audit = root/"workloads/split_audit.json"
+    split_digest = sha(root/"workloads/split_receipt.json")
+    if load(audit)["split_sha256"]!=split_digest:
+        raise ValueError("Verify the actual question partitions before locking the deployment.")
     return dict(scope="LOCKED_STATIC_SELECTION",locked_epoch=time(),frame=fp,result=selected,
                 initial_short=compare(reports[0]) if longer else None,
-                profile_costs=[cost(r) for r in reports],data_split_sha256=sha(root/"workloads/split_receipt.json"),
+                profile_costs=[cost(r) for r in reports],data_split_sha256=split_digest,
+                split_audit_sha256=sha(audit),
                 profile_sha256={str(path):sha(path) for path in (profile,longer) if path},
                 static_source_sha256={k:sha(Path(__file__).parent/k)
                                       for k in ("client.py","native.py","select.py","launch.py")})
@@ -158,6 +168,7 @@ def validate_final(root, args, gpus, deadline, sources):
                     agg_route=args.agg_route,warm=args.warm,qps=c["qps"],width=c["width"],gap=c["gap"])
     if (decision["scope"]!="LOCKED_STATIC_SELECTION" or decision["frame"]!=expected or
             decision["data_split_sha256"]!=sha(root/"workloads/split_receipt.json") or
+            decision["split_audit_sha256"]!=sha(root/"workloads/split_audit.json") or
             any(sha(Path(k))!=v for k,v in decision["profile_sha256"].items()) or
             any(sha(Path(__file__).parent/k)!=v for k,v in decision["static_source_sha256"].items())):
         raise ValueError("The deployment or selection input changed after the lock.")

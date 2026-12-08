@@ -36,3 +36,32 @@ Lease 수집기와 승인 Burner 복구 감시를 시작했다.
 완료 Lease는 `leases/`에 있다.
 다음 작업은 개발 QPS와 Agg Routing을 확정하는 일이다.
 그 뒤 대표 Profile과 새로운 문제의 Final을 잠근다.
+
+## 2026-12-08 15:44 KST
+
+이전 Grammar/PDV의 두 Held Manifest와 공개 원본을 보수적으로 교집합 검사에 추가했다.
+이전의 고유 문제 지문은 검증 뒤 6,853개다.
+현재 15개 분할의 고유 문제는 총 1,672개다.
+이전 자료 및 다른 분할과 겹친 정규화 지문은 없었다.
+반복 Load Manifest의 모든 문제도 자기 분할에 속했다.
+Final 선택 잠금은 `workloads/split_audit.json`의 지문을 요구한다.
+
+M5 ThinkPRM-1.5B의 첫 2GPU 개발은 QPS 0.32와 Beam2 간격 4, N32다.
+세 배치 모두 Warm/JIT 관문과 32/32 유효 검증을 통과했다.
+Agg, PD/V, PV/D의 Final p95는 각각 65.214초, 39.220초, 44.371초였다.
+세 배치의 공동 I 통과는 각각 5/32, 30/32, 31/32였다.
+PV/D는 이 작은 화면에서 내부 전달 Tail에 유리했다.
+PD/V의 Final p95가 가장 낮았다.
+이는 한 N32 개발 화면이다. 독립 품질 비열등성을 입증하지 않는다.
+
+같은 GPU 6–7에서 분리한 Profile 문제로 M5의 세 배치를 시험하기 시작했다.
+검증 Critique 상한과 Search Budget은 변경하지 않았다.
+관측 상한은 N128이다.
+이 Profile과 다른 Final 문제에서 선택을 검증할 예정이다.
+M5 3GPU의 두 Ratio 부하와 M1의 동일 QPS 3GPU Search 대조도 등록했다.
+
+과거 2/3GPU 장기 추적 세 개에 현재 중지 규칙을 시점별로 대조했다.
+세 투영은 모두 N256 상한까지 진행했다.
+그 중 하나에는 작은 V Queue와 큰 D 정체가 있었다.
+이 결과는 과거 Trace를 사용한 Offline 점검이다. 새 Native Profile 비용이 아니다.
+CSV 수집기는 새 M5의 세 실측 행을 오류 없이 기록했다.

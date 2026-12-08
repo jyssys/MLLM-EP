@@ -7,6 +7,7 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 from statistics import mean
 
 from ..pdv_capacity_aware_placement import measure
@@ -37,6 +38,17 @@ def native_tokens(raw):
             return None
         values.extend(counts)
     return sum(values) if values else None
+
+
+def startup_logs(server):
+    result = {}
+    patterns = {"weight_load_s":r"Loading weights took ([0-9.]+) seconds",
+                "model_init_s":r"Model loading took [0-9.]+ GiB memory and ([0-9.]+) seconds",
+                "graph_capture_s":r"Graph capturing finished in ([0-9.]+) secs"}
+    for path in sorted(server.glob("gpu*.log")):
+        text = path.read_text(errors="replace")
+        result[path.stem] = {key:float(m[1]) for key,p in patterns.items() if (m:=re.search(p,text))}
+    return result
 
 
 def serving(rows, zero, deadline):
@@ -94,6 +106,7 @@ def one(args):
                                for n in (64,128,256,512) if len(rows)>=n},
                 # The timing fields use disjoint phases of one cold scope.
                 startup_s=Path(raw["settings"]["ready"]).stat().st_mtime-case["began"],
+                startup_by_worker=startup_logs(path.parent/"server"),
                 warm_client_s=summary["measurement_epoch"]-info["began"],
                 sampler_prime_s=raw["sampler_priming"]["wall_s"],
                 replay_s=outcomes["offer_span_s"], drain_s=outcomes["drain_s"],
@@ -108,8 +121,13 @@ def one(args):
                           selected_output=stats([r["selected_tokens"] for r in rows if
                                                  r["status"]=="OK" and "selected_tokens" in r]),
                           total_generated_recorded=stats(gen_tokens),
+                          discarded_recorded=stats([r.get("discarded_tokens",0) for r in rows]),
                           verification_groups=stats([v["v_calls"] for v in work]),
                           verification_candidates=stats([v["v_candidates"] for v in work]),
+                          verification_groups_submitted=stats([sum("v_submit" in v for v in r["verifications"])
+                                                               for r in rows]),
+                          verification_candidates_submitted=stats([sum(v.get("num_inputs",0)
+                              for v in r["verifications"] if "v_submit" in v) for r in rows]),
                           verification_initial_input=stats([v["v_input"] for v in work]),
                           verification_input_with_verdict=stats([v["v_input"]+v["v_verdict_input"] for v in work]),
                           verification_critique=stats([v["v_critique"] for v in work]),
@@ -135,7 +153,7 @@ def gather(root, name, workers=2):
     lease = load(lease_path)
     if lease["gpus"]!=reg["gpus"]:
         raise ValueError("The measured GPU lease does not match the registration.")
-    todo, failures = [], []
+    todo, failures, case_receipts = [], [], []
     for key in reg["layouts"]:
         case_dir = root/name/key
         case_doc = case_dir/"case.json"
@@ -143,6 +161,9 @@ def gather(root, name, workers=2):
             failures.append(dict(layout=key,reason="NO_CASE_RECEIPT"))
             continue
         case = load(case_doc)
+        case_receipts.append(dict(name=key,state=case["status"],began=case["began"],ended=case["ended"],
+                                  source=str(case_doc),sha256=sha(case_doc),
+                                  client_exit=[(x["name"],x["status"]) for x in case["clients"]]))
         if case["status"] != "COLLECTED":
             failures.append(dict(layout=key,reason=case["status"]))
         for frame in reg["cells"]:
@@ -162,7 +183,7 @@ def gather(root, name, workers=2):
                 failures.append(error)
     return dict(scope="COLLECTED_NATIVE_STATIC", registration=reg,
                 registration_sha256=sha(reg_path), lease_sha256=sha(lease_path), lease=lease,
-                failures=failures, arms=rows)
+                failures=failures, case_receipts=case_receipts, arms=rows)
 
 
 def checked(args):
