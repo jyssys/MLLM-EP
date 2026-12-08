@@ -224,3 +224,34 @@ M1 중간 부하에서는 반대로 2PV/1D가 유리했다.
 이 조건의 R 선택은 2PD/1V였다. PV/D Family에서는 Calibration이 2PV/1D를 남겼다.
 최종 비교에서 1PV/2D가 Family의 사전 선택보다 빨랐다.
 원본은 `review/m3_core3g_omnim11_final_s1.json`부터 `s3.json`까지다.
+
+## M1: 같은 모델과 물리 GPU에서 부하에 따른 역전
+
+낮은 부하의 구성은 M1 MATH Beam4/K1, QPS 1.45, GPU 4–6이다.
+두 독립 시작에서 N256의 세대와 검증을 수집했다.
+두 시작에서 1PV/2D의 Final p95는 17.639초 및 16.992초였다.
+2PV/1D의 Final p95는 18.104초 및 17.982초였다.
+1PV/2D의 Paired Final p95 감소는 중앙값으로 4.04%였다.
+두 비율 모두 두 시작에서 마감 검증 256/256건이었다.
+Paired 정확도 차이는 −0.391%p [−2.930, +1.953]%p였다.
+−3%p 품질 기준을 충족했다.
+
+두 비율의 Native D Queue 평균은 약 13ms였다.
+1PV/2D의 V Queue 평균은 7.908–10.569ms였다.
+2PV/1D의 V Queue 평균은 0.890–1.480ms였다.
+QPS 2.50에서는 V Queue 평균이 1PV/2D에서 1,853.503ms, 2PV/1D에서 3.938ms였다.
+그 조건에서는 2PV/1D의 Final p95가 더 짧았다.
+두 도착률의 모델, Search, Dataset 및 물리 GPU는 같다.
+대표 시작에서 첫 256개의 요청 ID, Prompt 및 생성 Seed의 지문도 일치했다.
+QPS 2.50의 연속 N512 실행에서 첫 256건만 보아도 순위는 같았다.
+그 구간의 2PV/1D Final p95는 20.167–20.770초였다.
+1PV/2D의 Final p95는 30.008–30.464초였다.
+이 접두부는 N256에서 제출을 중단하고 Drain한 실행과 다르다.
+
+낮은 부하의 전체 배치 선택은 1PV/2D였다.
+첫 시작의 선택은 품질 기준을 통과하지 못했다.
+두 번째 시작에서는 적격이었으나 최선보다 Final p95가 0.18% 높았다.
+이 시작의 Verified Goodput Regret은 0%였다.
+같은 시작의 Correct Verified Goodput Regret은 1.01%였다.
+비율의 직접 비교와 전체 선택의 적격은 다르다.
+원본은 `review/m1_low3g_q145_final_s1.json`, `s2.json` 및 중간 부하 N512다.
