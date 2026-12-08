@@ -63,7 +63,7 @@ def run(args):
     if args.tuning:
         wait_value(args.tuning,latest)
     route, why = route_for(args.tuning,args)
-    status_path = root/"design"/(label+".frame.json")
+    status_path = root/"design"/(label+(".resume.json" if args.resume else ".frame.json"))
     save(status_path,dict(epoch=time(),route=route,tuning=why,parameters={
         k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()}))
     layouts = len(LAYOUTS[len(args.gpus.split(","))])
@@ -79,22 +79,33 @@ def run(args):
         print(name,len(run["arms"]),len(run["failures"]),flush=True)
         return dest
 
-    profile = do("profile",label+"_profile",args.profile_n,after=args.after)
     decision = root/"design"/(label+".decision.json")
-    selected = lock(root,profile)
-    save(decision,selected)
+    deps = args.after
+    if args.resume:
+        selected = wait_value(decision,latest)
+        expected = dict(pair=args.pair,dataset=args.dataset,gpus=list(map(int,args.gpus.split(","))),
+                        agg_route=route,warm=args.warm,qps=args.qps,width=args.width,gap=args.gap)
+        if any(selected["frame"][k]!=v for k,v in expected.items()):
+            raise ValueError("Resume must keep the original case, GPU assignment, route and warm-up.")
+    else:
+        profile = do("profile",label+"_profile",args.profile_n,after=deps)
+        selected = lock(root,profile)
+        save(decision,selected)
+        deps = ()
     print("FROZEN",label,selected["result"]["selected"],flush=True)
     if args.long:
         # Fixed long replays are cost/selection controls. They cannot change
         # the decision already written from the shorter adaptive profile.
-        path = do("long",label+"_long",512)
+        path = do("long",label+"_long",512,after=deps)
+        deps = ()
         archived = load(path)
         save(root/"review"/(label+".long_comparison.json"),
              dict(scope="SAME_CALIBRATION_FIXED_LONG_CONTROL",profile_lock_sha256=sha(decision),
                   short=selected["result"]["selected"],long=compare(archived)["selected"],
                   long_cost=cost(archived)))
     for i in range(1,args.starts+1):
-        do("final",label+f"_final_s{i}",args.final_n,decision=decision,reverse=i%2==0)
+        do("final",label+f"_final_s{i}",args.final_n,after=deps,decision=decision,reverse=i%2==0)
+        deps = ()
 
 
 def main():
@@ -120,6 +131,7 @@ def main():
     p.add_argument("--after",action="append",default=[])
     p.add_argument("--tuning",type=Path)
     p.add_argument("--long",action="store_true")
+    p.add_argument("--resume",action="store_true",help="Use the existing locked calibration. Do not rerun it.")
     run(p.parse_args())
 
 

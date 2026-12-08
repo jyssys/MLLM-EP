@@ -9,7 +9,7 @@ from statistics import median
 from ..pdv_capacity_aware_placement.evaluate import interval, problem_pairs, quality_pairs
 from ..pdv_capacity_aware_placement.optimizer import save, sha
 from ..pdv_uncertainty_aware_placement.evaluate import pool_problem_delta
-from .select import FAMILY, cost, load, qualified
+from .select import compare, cost, load, qualified
 
 
 LABEL = dict(agg2="Agg DP2",agg2_affinity="Agg DP2 Affinity",agg3="Agg DP3",
@@ -188,6 +188,8 @@ def repeated(reports):
             gp = [r["service"]["common_verified_goodput"]/b["service"]["common_verified_goodput"]
                   for r,b in matches if b["service"]["common_verified_goodput"]]
             quality = pool_problem_delta([problem_pairs(r,b) for r,b in matches])
+            good_correct = [r["service"]["common_correct_goodput"]/b["service"]["common_correct_goodput"]
+                            for r,b in matches if b["service"]["common_correct_goodput"]]
             token_ratios = {}
             for kind, quantile in (("ttft","p95"),("tpot","p95"),("tbt","p99")):
                 v = [r[kind+"_ms"][quantile]/b[kind+"_ms"][quantile] for r,b in matches
@@ -198,7 +200,15 @@ def repeated(reports):
                 layout=chosen,reference=reference,decision_sha256=seal,paired_start_count=len(matches),
                 start_ids=[r["experiment"] for r,b in matches],
                 p95_ratio_median=median(p95) if p95 else None,p95_mean_ratio_ci95=interval(p95) if len(p95)>=2 else None,
-                verified_gp_ratio_median=median(gp) if gp else None,quality=quality,**token_ratios))
+                p95_ratio_by_start=p95,verified_gp_ratio_median=median(gp) if gp else None,
+                verified_gp_mean_ratio_ci95=interval(gp) if len(gp)>=2 else None,
+                correct_gp_ratio_median=median(good_correct) if good_correct else None,
+                correct_gp_mean_ratio_ci95=interval(good_correct) if len(good_correct)>=2 else None,
+                selected_verified_counts=[[r["service"]["on_time"],b["service"]["on_time"]]
+                                          for r,b in matches],
+                selected_interactive_counts=[[r["service"]["i_joint"],b["service"]["i_joint"]]
+                                             for r,b in matches],
+                quality=quality,**token_ratios))
     return output
 
 
@@ -210,9 +220,14 @@ def tables(reports, out):
         failures.extend(dict(scope=reg["name"],pair=reg["pair"],mode=reg["mode"],**issue)
                         for issue in doc["failures"])
         if reg["mode"] in ("profile","long"):
-            x = cost(doc)
+            if doc["lease"]["started_epoch"] is None:
+                continue
+            x, picking = cost(doc), compare(doc)
             costs.append(dict(pair=reg["pair"],gpu_budget=len(reg["gpus"]),dataset=reg["dataset"],
                               qps=reg["cells"][0]["qps"],mode=reg["mode"],
+                              beam_width=reg["cells"][0]["width"],interval=reg["cells"][0]["gap"],
+                              selected_R=LABEL.get(picking["selected"]["R"]),
+                              selected_I=LABEL.get(picking["selected"]["I"]),
                               candidates_expected=len(reg["layouts"]),
                               **{k:v for k,v in x.items() if k!="missing_or_failed"}))
             continue
