@@ -177,3 +177,26 @@ PD/V의 Final p95가 가장 짧았으나 마감 내 검증은 102/128이었다.
 다른 부하 또는 ThinkPRM-14B 전체를 NO-GO로 판정하지 않는다.
 이 비교는 독립 Start 한 번이다.
 원본은 `review/m2_core2g_think_q015_final_s1.json`이다.
+
+## M3 Omni-MATH: Scoring Profile의 실제 N128 종료
+
+물리 GPU 2–3에서 Qwen3-14B와 PRM-7B를 사용했다.
+Beam4/K1, QPS 1.00, 같은 Warm 및 Prompt 설정이다.
+관측 상한은 N256이었다.
+세 Arm 모두 N128에서 `ENCLOSED_PROFILE_WITHOUT_GROWTH`로 제출을 마쳤고 정상 Drain했다.
+세 Arm의 60초 검증은 각각 128/128이었다.
+공동 I는 Agg 0/128, PD/V 1/128, PV/D 0/128이었다.
+
+| 배치 | Final p95 (s) | 정답 |
+|---|---:|---:|
+| Agg DP2 | 43.838 | 38/128 |
+| PD/V | 36.196 | 37/128 |
+| PV/D | 35.572 | 39/128 |
+
+R에 PV/D를 고정했다. I는 보류했다.
+PV/D와 PD/V의 p95 차이는 0.624초였다.
+이 선택의 옳고 그름은 새 문제에서 평가한다.
+Wall-clock은 1,066.168초였고 예약 비용은 2,132.335 GPU-s였다.
+이 2GPU 조건은 15분의 초기 목표보다 오래 걸렸다.
+고정 N512 비용 대조를 별도 등록했다. 이 대조는 잠금을 바꾸지 않는다.
+원본은 `review/m3_core2g_omnim1_profile.json`이다.
