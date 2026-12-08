@@ -94,3 +94,16 @@ Paired Final p95 비율 중앙값은 0.460이었다. 감소는 53.99%였다.
 같은 셀의 전체 R 선택은 2PD/1V였다.
 2PV/1D의 개선을 전체 배치 선택기의 독립적인 개선으로 더하지 않는다.
 원본은 `review/m1_core3g_m25_final_s1.json`부터 `s3.json`까지다.
+
+## M1 Beam8: 높은 검증 수요의 비율 대조
+
+동일 물리 GPU 4–6에서 Beam8/K1, QPS 1.65와 새 문제 N256을 세 번 비교했다.
+사전 선택 2PV/1D와 기본 비율 1PV/2D의 Final p95 중앙값은 22.956초 및 62.551초였다.
+Paired Final p95 비율 중앙값은 0.365였다.
+Verified Goodput과 Correct Verified Goodput 비율 중앙값은 각각 2.909 및 2.855였다.
+두 비율의 Paired 정확도 차이는 +1.693%p [−0.260, +3.776]%p였다.
+고유 문제 256개에서 −3%p 비열등성을 충족했다.
+검증을 생략하거나 Search 상한을 줄인 대조가 아니다.
+이 Workload에서의 전체 R 선택도 2PV/1D였다.
+같은 향상을 전체 선택 개선과 Family 비율 개선에 두 번 합산하지 않는다.
+원본은 `review/m1_b8_3g_q165_final_s1.json`부터 `s3.json`까지다.
