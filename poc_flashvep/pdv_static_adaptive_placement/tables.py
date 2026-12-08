@@ -315,6 +315,10 @@ def selection_overview(rows):
                     missed_eligible_starts=sum(r["missed_eligible_selection"] is True for r in adequate),
                     eligible_candidate_observations=sum(r["eligible_candidates"] for r in adequate),
                     calibration_missed_eligible=sum(r["calibration_missed_eligible"] for r in adequate))
+        slo, floor = ("reasoning_pct",90) if objective=="R" else ("interactive_pct",95)
+        failed = [(r[slo]<floor,not r["paired_quality_NI"]) for r in picked if not r["proposed_eligible"]]
+        stat["failed_admission"] = dict(slo_only=failed.count((True,False)),
+                     quality_only=failed.count((False,True)),both=failed.count((True,True)))
         for key in ("final_p95_regret","verified_gp_regret","correct_gp_regret","slo_gap_pp"):
             found = [r[key] for r in adequate if r[key] is not None]
             stat[key] = dict(n=len(found),median=median(found) if found else None,worst=max(found,default=None))
