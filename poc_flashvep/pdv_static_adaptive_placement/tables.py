@@ -1,0 +1,247 @@
+"""Produce comparable 2GPU/3GPU CSV tables from closed Native studies."""
+
+import argparse
+from collections import defaultdict
+import csv
+from pathlib import Path
+from statistics import median
+
+from ..pdv_capacity_aware_placement.evaluate import interval, problem_pairs, quality_pairs
+from ..pdv_capacity_aware_placement.optimizer import save, sha
+from ..pdv_uncertainty_aware_placement.evaluate import pool_problem_delta
+from .select import FAMILY, cost, load, qualified
+
+
+LABEL = dict(agg2="Agg DP2",agg2_affinity="Agg DP2 Affinity",agg3="Agg DP3",
+             agg3_affinity="Agg DP3 Affinity",gen_v="PD/V",pv_d="PV/D",h2v1="2PD/1V",
+             h1v2="1PD/2V",pv2_d="2PV/1D",pv_d2="1PV/2D",full="P/D/V")
+INIT = {"pd_v":"h2v1","pv_d":"pv_d2"}
+
+
+def csv_out(path, rows):
+    columns = list(dict.fromkeys(k for row in rows for k in row))
+    with path.open("x",newline="") as f:
+        if columns:
+            writer = csv.DictWriter(f,fieldnames=columns,lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+
+
+def frame(r):
+    return dict(scope=r["experiment"],mode=r["mode"],cell=r["arm"],pair=r["pair"],
+                dataset=r["source_dataset"],algorithm=r["algorithm"],width=r["width"],
+                gap=r["verify_every"],qps=r["qps"],realized_qps=r["realized_qps"],gpus=len(r["gpus"]),
+                physical_gpus=",".join(map(str,r["gpus"])),deadline_s=r["service"]["deadline"],
+                offered=r["count"],unique=r["unique_problems"])
+
+
+def service(r, quality):
+    s = r["service"]
+    n = s["n"]
+    ww = qualified(r)
+    ni = quality.get("establishes_noninferiority",False)
+    native = r["length"]["total_generated_native_tokens"]
+    count = r["length"]["total_generated_recorded_tokens"]
+    # Share one throughput definition in every row. The native counter is
+    # a separate diagnostic, including incomplete server work if present.
+    generator_output = count/s["duration_s"]
+    out = dict(**frame(r),layout_id=r["case"],architecture=LABEL[r["case"]],route=r["route"],
+               warm_jit_qualified=ww,stability=r["sustained"]["label"],validated=s["verified"],
+               completed=s["completed"],failed_generation=n-s["completed"],invalid_or_missing_verdict=n-s["verified"],
+               valid_verification_pct=100*s["verified"]/n,verified_on_time=s["on_time"],
+               reasoning_pct=100*s["on_time"]/n,
+               decode_pct=100*r["verified_decode_pass"]/n, interactive_pct=100*s["i_joint"]/n,
+               verified_goodput=s["common_verified_goodput"],correct_goodput=s["common_correct_goodput"],
+               verified_goodput_including_drain=s["on_time"]/s["duration_s"],
+               correct_goodput_including_drain=s["correct_on_time"]/s["duration_s"],
+               accuracy_pct=100*s["correct"]/n,paired_quality_n=quality.get("unique_paired"),
+               paired_accuracy_delta_pct=None if quality.get("mean_delta") is None else 100*quality["mean_delta"],
+               paired_accuracy_lo_pct=None if not quality.get("ci95") else 100*quality["ci95"][0],
+               paired_accuracy_hi_pct=None if not quality.get("ci95") else 100*quality["ci95"][1],
+               paired_quality_NI=ni,eligible_R=ww and ni and s["on_time"]/n>=.90,
+               sustained_eligible_R=ww and ni and s["on_time"]/n>=.90 and r["sustained"]["label"]=="STABLE_OBSERVED",
+               eligible_I=ww and ni and s["i_joint"]/n>=.95,recorded_G_tok_s=generator_output,
+               native_D_PD_tok_s=None if native is None else native/s["duration_s"],
+               gpu_s_per_verified=(len(r["gpus"])*s["duration_s"]/s["verified"] if s["verified"] else None),
+               window_duration_s=s["duration_s"],drain_s=s["drain_s"],sha256=r["sha256"],trace=r["path"])
+    for k in ("ttft","tpot","tbt","final"):
+        for q in (("p50","p95","p99") if k in ("tbt","final") else ("p50","p95")):
+            out[k+"_"+q+"_ms"] = r[k+"_ms"][q]
+    for role in ("agg","p","d","v"):
+        native = r["native"].get(role,{})
+        out[role+"_sequence_queue_mean_ms"]=native.get("wall_histograms",{}).get("queue",{}).get("mean_ms")
+        out[role+"_preemptions"]=native.get("native_preemptions")
+        out[role+"_prefix_queries"]=native.get("native_prefix_queries")
+        out[role+"_prefix_hits"]=native.get("native_prefix_hits")
+    conn = r["nixl"].get("d",{})
+    out.update(nixl_recv_bytes=conn.get("bytes_transferred"),nixl_recv_count=conn.get("transfers"),
+               nixl_avg_transfer_ms=conn.get("transfer_wall",{}).get("mean_ms"),
+               nixl_failed=conn.get("failed_transfers"))
+    return out
+
+
+def best(rows, field, *, objective=None, more=False, tiebreak=()):
+    good = [r for r in rows if r["warm_jit_qualified"] and r[field] is not None
+            and (objective is None or r["eligible_"+objective])]
+    return min(good,key=lambda r:((-1 if more else 1)*r[field],
+                 *(r[k] if r[k] is not None else float("inf") for k in tiebreak),
+                 r["final_p95_ms"] if r["final_p95_ms"] is not None else float("inf"),r["layout_id"]),
+               default=None)
+
+
+def best_metrics(rows, declared):
+    r0 = rows[0]
+    ms = dict(scope=r0["scope"],cell=r0["cell"],pair=r0["pair"],dataset=r0["dataset"],
+              width=r0["width"],gap=r0["gap"],qps=r0["qps"],gpus=r0["gpus"],
+              budget_complete=all(k in {r["layout_id"] for r in rows} for k in declared))
+    for name,field,more,objective in (
+            ("ttft","ttft_p95_ms",False,None),("tpot","tpot_p95_ms",False,None),
+            ("tbt","tbt_p99_ms",False,None),("final","final_p95_ms",False,None),
+            ("internal_decode","decode_pct",True,None),("interactive","interactive_pct",True,None),
+            ("verified_goodput","verified_goodput",True,"R"),("correct_goodput","correct_goodput",True,"R"),
+            ("generator_toks_s","recorded_G_tok_s",True,None)):
+        winner = best(rows,field,objective=objective,more=more)
+        ms["best_"+name] = winner["architecture"] if winner else None
+        ms[name+"_value"] = winner[field] if winner else None
+        if winner:
+            ms[name+"_R_eligible"],ms[name+"_I_eligible"] = winner["eligible_R"],winner["eligible_I"]
+    return ms
+
+
+def compare_choice(doc, rows):
+    reg = doc["registration"]
+    decision_path = Path(reg["decision"])
+    lock = load(decision_path)
+    if reg["decision_sha256"]!=sha(decision_path) or lock["locked_epoch"]>=reg["epoch"]:
+        raise ValueError("The static decision was not frozen before final registration.")
+    by = {r["layout_id"]:r for r in rows}
+    trials, ratios = [], []
+    for obj, met in (("R","verified_goodput"),("I","interactive_pct")):
+        selected = lock["result"]["selected"][obj]
+        observed = by.get(selected)
+        initial = lock["result"]["best_with_initial_ratio"][obj]
+        strongest = best(rows,met,objective=obj,more=True,
+                         tiebreak=("tbt_p99_ms","tpot_p95_ms","ttft_p95_ms") if obj=="I" else ())
+        complete = set(by)==set(reg["layouts"])
+        regret = None
+        if strongest and complete and (selected is None or observed):
+            regret = (1-observed[met]/strongest[met]) if observed and observed["eligible_"+obj] else 1.
+        summary = dict(**{k:rows[0][k] for k in ("scope","cell","pair","mode","dataset","width","gap","qps","gpus")},
+                       objective=obj,selected=LABEL.get(selected),best_fixed=strongest["architecture"] if strongest else None,
+                       initial_ratio_only=LABEL.get(initial),match=selected==strongest["layout_id"] if strongest else None,
+                       regret=regret,complete=complete,selection_lock_sha256=reg["decision_sha256"],
+                       proposed_eligible=bool(observed and observed["eligible_"+obj]),
+                       all_registered_runtime_qualified=complete and all(m["warm_jit_qualified"] for m in rows))
+        if observed:
+            summary.update({k:observed[k] for k in ("ttft_p95_ms","tpot_p95_ms","tbt_p99_ms","final_p95_ms",
+                           "interactive_pct","reasoning_pct","verified_goodput","correct_goodput","accuracy_pct",
+                           "paired_quality_NI")})
+        trials.append(summary)
+        if len(reg["gpus"])==3:
+            for family, id0 in INIT.items():
+                ratio = lock["result"]["best_ratio_per_family"][obj].get(family)
+                actual, reference = by.get(ratio), by.get(id0)
+                value = dict(**{k:summary[k] for k in ("scope","pair","dataset","width","gap","qps","objective")},
+                             family=family,initial=LABEL[id0],selected=LABEL.get(ratio),
+                             initial_eligible=bool(reference and reference["eligible_"+obj]),
+                             selected_eligible=bool(actual and actual["eligible_"+obj]))
+                if actual:
+                    value.update({k:actual[k] for k in ("final_p95_ms","decode_pct","verified_goodput","accuracy_pct")})
+                if reference:
+                    value["initial_p95_ms"]=reference["final_p95_ms"]
+                ratios.append(value)
+    return trials,ratios
+
+
+def repeated(reports):
+    cohorts=defaultdict(list)
+    for doc in reports:
+        reg = doc["registration"]
+        if reg["mode"] in ("final","confirm"):
+            for r in doc["arms"]:
+                cohorts[(reg["decision_sha256"],reg["mode"],r["dataset"],r["count"])].append(r)
+    output = []
+    for (seal,mode,_,_), raw in sorted(cohorts.items()):
+        pairs=defaultdict(list)
+        for r in raw:
+            pairs[r["experiment"]].append(r)
+        variants=defaultdict(list)
+        for e, rr in sorted(pairs.items()):
+            base = next((r for r in rr if r["case"]=="agg"+str(len(r["gpus"]))),None)
+            if base is None:
+                continue
+            for r in rr:
+                if r is base or not (qualified(r) and qualified(base)):
+                    continue
+                if r["trace_key"]!=base["trace_key"]:
+                    raise ValueError("Do not pair different offered workload traces.")
+                variants[r["case"]].append((r,base))
+        for chosen, matches in variants.items():
+            p95 = [r["final_ms"]["p95"]/b["final_ms"]["p95"]
+                   for r,b in matches if r["final_ms"]["p95"] and b["final_ms"]["p95"]]
+            gp = [r["service"]["common_verified_goodput"]/b["service"]["common_verified_goodput"]
+                  for r,b in matches if b["service"]["common_verified_goodput"]]
+            quality = pool_problem_delta([problem_pairs(r,b) for r,b in matches])
+            output.append(dict(**{k:frame(matches[0][0])[k] for k in (
+                "mode","pair","dataset","width","gap","qps","gpus","offered","physical_gpus")},
+                layout=chosen,decision_sha256=seal,paired_start_count=len(matches),
+                start_ids=[r["experiment"] for r,b in matches],
+                p95_ratio_median=median(p95) if p95 else None,p95_mean_ratio_ci95=interval(p95) if len(p95)>=2 else None,
+                verified_gp_ratio_median=median(gp) if gp else None,quality=quality))
+    return output
+
+
+def tables(reports, out):
+    work,two,three,metrics,held,ratios,costs,choices,runs=[],[],[],[],[],[],[],[],[]
+    for doc in reports:
+        reg = doc["registration"]
+        if reg["mode"] in ("profile","long"):
+            x = cost(doc)
+            costs.append(dict(pair=reg["pair"],gpu_budget=len(reg["gpus"]),dataset=reg["dataset"],
+                              qps=reg["cells"][0]["qps"],mode=reg["mode"],
+                              candidates_expected=len(reg["layouts"]),
+                              **{k:v for k,v in x.items() if k!="missing_or_failed"}))
+            continue
+        for cell in reg["cells"]:
+            raw = [r for r in doc["arms"] if r["arm"]==cell["key"]]
+            if not raw:
+                continue
+            if len({r["trace_key"] for r in raw})!=1:
+                raise ValueError(f"Mismatched Native offered traces: {reg['name']} / {cell['key']}.")
+            baseline = next((r for r in raw if r["case"]=="agg"+str(len(reg["gpus"]))),None)
+            rows = [service(r,quality_pairs(problem_pairs(r,baseline)) if baseline else {}) for r in raw]
+            (two if len(reg["gpus"])==2 else three).extend(rows)
+            metrics.append(best_metrics(rows,reg["layouts"]))
+            for r in raw:
+                l = r["length"]
+                work.append(dict(**frame(r),architecture=LABEL[r["case"]],
+                                 **{k+"_"+q:v[q] for k,v in l.items() if isinstance(v,dict)
+                                    for q in ("n","mean","p50","p95")},
+                                 total_native_generator_tokens=l["total_generated_native_tokens"],sha256=r["sha256"]))
+            if reg["mode"] in ("final","confirm"):
+                chosen, alloc = compare_choice(doc,rows)
+                held.extend(chosen)
+                choices.extend({k:r[k] for k in ("scope","pair","dataset","width","gap","qps","gpus",
+                      "objective","selected","best_fixed","match","regret","complete",
+                      "all_registered_runtime_qualified","proposed_eligible")} for r in chosen)
+                ratios.extend(alloc)
+                runs.extend(rows)
+    out.mkdir(parents=True,exist_ok=False)
+    for filename,data in zip(("01_workload","02_two_gpu","03_three_gpu","04_best_by_metric","05_static_heldout",
+                         "06_worker_allocation","07_profile_overhead","08_selection","09_repeated_starts"),
+                         (work,two,three,metrics,held,ratios,costs,choices,runs),strict=True):
+        csv_out(out/(filename+".csv"),data)
+    save(out/"repeated_pairs.json",repeated(reports))
+    print(dict(two=len(two),three=len(three),heldout=len(held),failed=sum(len(d["failures"]) for d in reports)))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--input",type=Path,action="append",required=True)
+    p.add_argument("--out",type=Path,required=True)
+    a = p.parse_args()
+    tables([load(path) for path in a.input],a.out)
+
+
+if __name__=="__main__":
+    main()
