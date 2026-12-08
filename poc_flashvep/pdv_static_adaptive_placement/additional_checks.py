@@ -51,7 +51,7 @@ def windows(root, row):
                     for k,phase in row["native"].items() if "queue" in phase.get("wall_histograms",{})})
 
 
-def audited_runs(root, old_lock, guard_lock, paths):
+def audited_runs(root, old_lock, guard_lock, paths, *, compare_on_original=False):
     old,new = load(old_lock),load(guard_lock)
     policy = new["interactive_policy"]
     if (policy["original_decision_sha256"]!=sha(old_lock) or
@@ -70,6 +70,12 @@ def audited_runs(root, old_lock, guard_lock, paths):
             dest = report["new_confirm"]
         else:
             raise ValueError("Expected a paired original Final or a new sealed confirmation.")
+        # The second workload can reuse an already planned all-candidate
+        # Final, but only if the guard predates that run's registration.
+        guard_frozen_before_registration = new["locked_epoch"]<reg["epoch"]
+        try_guard = guard_frozen_before_registration and (m=="confirm" or compare_on_original)
+        if m=="confirm" and not try_guard:
+            raise ValueError("The guarded confirmation was not sealed before registration.")
         by = {r["case"]:r for r in d["arms"]}
         agg = by.get("agg"+str(len(reg["gpus"])))
         measured = {layout:service(r,quality_pairs(problem_pairs(r,agg)) if agg else {})
@@ -81,7 +87,7 @@ def audited_runs(root, old_lock, guard_lock, paths):
         full = set(by)==set(reg["layouts"]) and all(r["warm_jit_qualified"] for r in outcomes)
         choices = {}
         for label,lock in (("original",old),("guard",new)):
-            if m=="final" and label=="guard":
+            if label=="guard" and not try_guard:
                 continue
             chosen = lock["result"]["selected"]["I"]
             row = measured.get(chosen)
@@ -92,6 +98,7 @@ def audited_runs(root, old_lock, guard_lock, paths):
         detail = {key:windows(root,by[key]) for key in
                   {r["selected"] for r in choices.values()} if key in by}
         dest.append(dict(scope=reg["name"],review_sha256=sha(path),budget_complete=full,
+                         guard_frozen_before_registration=guard_frozen_before_registration,
                          manifests=reg["manifests"],
                          choices=choices,eligible=eligible,arms=outcomes,token_windows=detail))
     return report
@@ -107,12 +114,13 @@ def main():
     for key in ("root","original","guard","out"):
         interactive.add_argument("--"+key,type=Path,required=True)
     interactive.add_argument("--report",type=Path,action="append",required=True)
+    interactive.add_argument("--compare-on-original",action="store_true")
     a = parser.parse_args()
     if a.mode=="cost":
         result = matched_long(a.profile,a.long,a.decision)
         print(result["short"],result["long"],result["gpu_s_reduction"])
     else:
-        result = audited_runs(a.root,a.original,a.guard,a.report)
+        result = audited_runs(a.root,a.original,a.guard,a.report,compare_on_original=a.compare_on_original)
         print([(len(result[k]),[r["choices"] for r in result[k]]) for k in ("original_final","new_confirm")])
     save(a.out,result)
 
