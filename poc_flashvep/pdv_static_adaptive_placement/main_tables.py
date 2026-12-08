@@ -100,8 +100,8 @@ def render(folder, link):
     common = read(folder/"04_best_by_metric.csv")
     kt = ("best_ttft","best_tpot","best_tbt","best_final","best_interactive","best_correct_goodput")
     yield from table("4. Best measured architecture per metric",
-        ["Native start","Workload","GPU","TTFT","TPOT","TBT","Final","I","Eligible correct GP"],
-        [[r["scope"],brief(r),r["gpus"],*(r[k] for k in kt)]
+        ["Native start","Workload","GPU","All arms measured","TTFT","TPOT","TBT","Final","I","Eligible correct GP"],
+        [[r["scope"],brief(r),r["gpus"],r["budget_complete"],*(r[k] for k in kt)]
          for r in common if any(f["scope"]==r["scope"] for f in final) or not final])
 
     yield from table("5. Static method on new held-out problems",
