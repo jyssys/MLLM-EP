@@ -154,8 +154,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--tables",type=Path,required=True)
     p.add_argument("--link",default="../pdv_static_adaptive_placement/artifacts")
+    p.add_argument("--out",type=Path)
     a = p.parse_args()
-    print("\n".join(render(a.tables,a.link)))
+    report = "\n".join(render(a.tables,a.link))
+    if a.out:
+        with a.out.open("x") as target:
+            target.write(report+"\n")
+    else:
+        print(report)
 
 
 if __name__=="__main__":
