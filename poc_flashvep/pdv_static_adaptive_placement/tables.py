@@ -32,7 +32,7 @@ def frame(r):
                 dataset=r["source_dataset"],algorithm=r["algorithm"],width=r["width"],
                 gap=r["verify_every"],qps=r["qps"],realized_qps=r["realized_qps"],gpus=len(r["gpus"]),
                 physical_gpus=",".join(map(str,r["gpus"])),deadline_s=r["service"]["deadline"],
-                offered=r["count"],unique=r["unique_problems"])
+                offered=r["count"],unique=r["unique_problems"],decision_sha256=r["decision_sha256"])
 
 
 def service(r, quality):
@@ -46,7 +46,7 @@ def service(r, quality):
     # a separate diagnostic, including incomplete server work if present.
     generator_output = count/s["duration_s"]
     out = dict(**frame(r),layout_id=r["case"],architecture=LABEL[r["case"]],route=r["route"],
-               warm_jit_qualified=ww,status="MEASURED" if ww else "DIAGNOSTIC_WARM_OR_JIT",
+               warm_jit_qualified=ww,status="MEASURED_ONLINE" if ww else "DIAGNOSTIC_WARM_OR_JIT",
                stability=r["sustained"]["label"],validated=s["verified"],
                completed=s["completed"],failed_generation=n-s["completed"],invalid_or_missing_verdict=n-s["verified"],
                valid_verification_pct=100*s["verified"]/n,verified_on_time=s["on_time"],
