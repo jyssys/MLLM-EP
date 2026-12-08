@@ -228,6 +228,9 @@ def tables(reports, out):
                               beam_width=reg["cells"][0]["width"],interval=reg["cells"][0]["gap"],
                               selected_R=LABEL.get(picking["selected"]["R"]),
                               selected_I=LABEL.get(picking["selected"]["I"]),
+                              selection_cpu_s=picking["cpu_selection_s"],
+                              allocation_cpu_s=picking["cpu_worker_allocation_s"],
+                              compare_cpu_s=picking["cpu_total_s"],
                               candidates_expected=len(reg["layouts"]),
                               **{k:v for k,v in x.items() if k!="missing_or_failed"}))
             continue

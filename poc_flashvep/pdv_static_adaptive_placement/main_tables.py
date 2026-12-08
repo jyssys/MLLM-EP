@@ -117,12 +117,15 @@ def render(folder, link):
           value(r,"verified_goodput"),value(r,"accuracy_pct")] for r in read(folder/"06_worker_allocation.csv")])
 
     profile = read(folder/"07_profile_overhead.csv")
+    yield "아래 GPU 비용은 배치 선택과 비율 선택에 공통으로 사용했다. 두 비용으로 나누어 두 번 청구하지 않는다.\n"
     yield from table("7. Profiling and deployment overhead",
         ["Scope","Model","GPU","Beam / interval","QPS","Mode","Candidates","Submitted","Startup (s)",
-         "Warm (s)","Replay (s)","Drain (s)","Wall (s)","GPU-s","R","I"],
+         "Warm (s)","Replay (s)","Drain (s)","Wall (s)","GPU-s","Selection CPU (ms)",
+         "Allocation CPU (ms)","R","I"],
         [[r["scope"],r["pair"],r["gpu_budget"],f'{r["beam_width"]}/{r["interval"]}',r["qps"],r["mode"],
           f'{r["candidates_attempted"]}/{r["candidates_expected"]}',r["submitted_recorded"],
           *(value(r,k) for k in ("startup_s","warm_s","replay_s","drain_s","wall_s","gpu_s")),
+          value(r,"selection_cpu_s",1000),value(r,"allocation_cpu_s",1000),
           r["selected_R"],r["selected_I"]] for r in profile])
 
     yield from table("8. Selected architecture and regret",
