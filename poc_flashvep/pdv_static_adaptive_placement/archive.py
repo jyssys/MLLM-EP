@@ -92,6 +92,10 @@ def archive(root, out):
         copy2(p,locks/p.name)
     for p in sorted((root/"review").glob("*.long_comparison.json")):
         copy2(p,locks/p.name)
+    diagnostics = out/"diagnostics"
+    diagnostics.mkdir()
+    for p in sorted((root/"review").glob("*_quality_audit.json")):
+        copy2(p,diagnostics/p.name)
     use["parallelism"] = concurrency(use["scopes"])
     save(out/"gpu_reservations.json",use)
     save(out/"workload_manifest_index.json",manifest_index(root))
