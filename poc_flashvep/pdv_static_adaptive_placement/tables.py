@@ -212,6 +212,22 @@ def repeated(reports):
     return output
 
 
+def original_choice(doc):
+    receipts = doc["case_receipts"]
+    if not receipts:
+        return None
+    root = Path(receipts[0]["source"]).parents[2]
+    profile = root/"review"/(doc["registration"]["name"]+".json")
+    if not profile.is_file():
+        return None
+    digest = sha(profile)
+    for path in (root/"design").glob("*.decision.json"):
+        d = load(path)
+        if d["profile_sha256"].get(str(profile)) == digest:
+            return d["initial_short"] or d["result"]
+    return None
+
+
 def tables(reports, out):
     work,two,three,metrics,held,ratios,costs,choices,runs=[],[],[],[],[],[],[],[],[]
     failures=[]
@@ -222,15 +238,17 @@ def tables(reports, out):
         if reg["mode"] in ("profile","long"):
             if doc["lease"]["started_epoch"] is None:
                 continue
-            x, picking = cost(doc), compare(doc)
+            x = cost(doc)
+            locked = original_choice(doc)
+            picking = locked or compare(doc)
             costs.append(dict(pair=reg["pair"],gpu_budget=len(reg["gpus"]),dataset=reg["dataset"],
                               qps=reg["cells"][0]["qps"],mode=reg["mode"],
                               beam_width=reg["cells"][0]["width"],interval=reg["cells"][0]["gap"],
                               selected_R=LABEL.get(picking["selected"]["R"]),
                               selected_I=LABEL.get(picking["selected"]["I"]),
-                              selection_cpu_s=picking["cpu_selection_s"],
-                              allocation_cpu_s=picking["cpu_worker_allocation_s"],
-                              compare_cpu_s=picking["cpu_total_s"],
+                              selection_cpu_s=locked["cpu_selection_s"] if locked else None,
+                              allocation_cpu_s=locked["cpu_worker_allocation_s"] if locked else None,
+                              compare_cpu_s=locked["cpu_total_s"] if locked else None,
                               candidates_expected=len(reg["layouts"]),
                               **{k:v for k,v in x.items() if k!="missing_or_failed"}))
             continue
