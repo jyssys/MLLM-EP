@@ -61,10 +61,13 @@ def render(folder, link):
     pairs = [read(folder/name) for name in ("02_two_gpu.csv","03_three_gpu.csv")]
     held = read(folder/"05_static_heldout.csv")
     final = [r for panel in pairs for r in panel if r["mode"] in ("final","confirm") and r.get("offered")]
+    matched_starts = {(r["scope"],r["cell"]) for r in held if r["all_registered_runtime_qualified"]=="True"}
+    comparable = [r for r in final if (r["scope"],r["cell"]) in matched_starts]
     screened = [r for panel in pairs for r in panel if r["mode"]=="screen"]
     yield "# Method III: Native Static PDV Main Tables\n"
     yield f"전체 [CSV와 원본 지문]({link})에 개발, Profile 및 Final의 범위를 기록한다."
     yield "표 2와 3의 수치는 적격 Warm/JIT 독립 시작의 중앙값이다. 서로 다른 시작의 요청을 합쳐 p95를 다시 계산하지 않았다."
+    yield "등록 배치를 모두 측정하지 못한 시작은 중앙값 대조에서 제외했다. 측정한 Arm과 실패는 CSV에 보존했다."
     yield "—는 미측정 또는 해당 없음이다. Gold Answer와 SLO의 분모에 실패 및 미완료 요청을 포함했다."
     yield "Goodput은 answers/s다. 내부 Decode 통과와 공동 I를 나눈다."
     yield ""
@@ -86,7 +89,7 @@ def render(folder, link):
          for r in w])
 
     for g,panel in enumerate(pairs,2):
-        pool = [r for r in final if int(r["gpus"])==g] or [r for r in screened if int(r["gpus"])==g]
+        pool = [r for r in comparable if int(r["gpus"])==g] if final else [r for r in screened if int(r["gpus"])==g]
         measured = [r for r in pool if r.get("offered")]
         rows = aggregate(measured,arm_keys,METRICS)
         yield from table(f"{g}. {g}GPU architecture comparison",

@@ -204,7 +204,12 @@ def repeated(reports):
     for doc in reports:
         reg = doc["registration"]
         if reg["mode"] in ("final","confirm"):
-            for r in doc["arms"]:
+            raw = doc["arms"]
+            # Match cold starts before pooling performance or quality. The
+            # per-arm CSV and failure ledger retain incomplete starts.
+            if {r["case"] for r in raw}!=set(reg["layouts"]) or not all(map(qualified,raw)):
+                continue
+            for r in raw:
                 cohorts[(reg["decision_sha256"],reg["mode"],r["dataset"],r["count"])].append(r)
     output = []
     for (seal,mode,_,_), raw in sorted(cohorts.items()):
