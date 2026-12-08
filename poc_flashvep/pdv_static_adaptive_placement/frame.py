@@ -87,6 +87,9 @@ def run(args):
                         agg_route=route,warm=args.warm,qps=args.qps,width=args.width,gap=args.gap)
         if any(selected["frame"][k]!=v for k,v in expected.items()):
             raise ValueError("Resume must keep the original case, GPU assignment, route and warm-up.")
+        profiles = [load(Path(k))["registration"] for k in selected["profile_sha256"]]
+        if any(r["cpus"] != args.cpus for r in profiles):
+            raise ValueError("Resume must keep the original CPU mask.")
     else:
         profile = do("profile",label+"_profile",args.profile_n,after=deps)
         selected = lock(root,profile)

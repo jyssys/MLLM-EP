@@ -66,7 +66,7 @@ M5 3GPU의 두 Ratio 부하와 M1의 동일 QPS 3GPU Search 대조도 등록했�
 이 결과는 과거 Trace를 사용한 Offline 점검이다. 새 Native Profile 비용이 아니다.
 CSV 수집기는 새 M5의 세 실측 행을 오류 없이 기록했다.
 
-## 2026-12-08 16:08 KST
+## 2026-12-08 16:07 KST
 
 첫 세 개발 Scope에서 30개 Native Arm의 CSV를 만들었다.
 세 Scope의 수집 실패는 0개다.
@@ -82,3 +82,15 @@ M1 QPS 2.50의 2GPU 및 3GPU에서는 Profile과 같은 분할의 고정 N512 �
 M1의 3GPU Beam8과 M3의 2GPU Omni-MATH 중간 부하도 반복 대상으로 등록했다.
 각 Scope 안에서는 같은 GPU 집합을 유지한다.
 이 시점에 새 Final은 아직 시작하지 않았다.
+
+## 2026-12-08 16:19 KST
+
+M1 2GPU Core의 R 선택을 PD/V로 고정했다.
+Profile은 776.374초와 1,552.749 GPU-s를 사용했다.
+현재 코드로 Profile을 재계산했다. 잠금에 기록한 모든 후보와 선택이 일치했다.
+M5의 N128 Profile도 PD/V를 R로 고정했다. I는 보류했다.
+M5 Final의 첫 예약 대기를 시작 전에 취소했다.
+등록한 CPU 범위가 Profile보다 넓었다.
+CPU 범위 144–187과 Seed 814101을 유지한 새 Scope를 등록했다.
+취소한 Scope에서는 GPU 예약과 Serving 실행이 없었다.
+물리 GPU 4–6에서 M1의 3GPU Native 대조가 시작됐다.
