@@ -296,6 +296,32 @@ def paired_worker_ratios(raw, rows):
     return diagnoses
 
 
+def selection_overview(rows):
+    """Count eligible decisions without pooling Final and confirmation starts."""
+    groups = defaultdict(list)
+    for r in rows:
+        groups[(r["mode"],r["objective"],r["policy"])].append(r)
+    out = []
+    for (mode,objective,policy), measured in sorted(groups.items()):
+        comparable = [r for r in measured if r["all_registered_runtime_qualified"]]
+        picked = [r for r in comparable if r["selected"]]
+        adequate = [r for r in comparable if r["eligible_candidates"]]
+        stat = dict(mode=mode,objective=objective,policy=policy,registered=len(measured),
+                    comparable=len(comparable),selected=len(picked),actual_eligible_starts=len(adequate),
+                    selected_eligible=sum(r["proposed_eligible"] for r in picked),
+                    false_feasible=sum(not r["proposed_eligible"] for r in picked),
+                    correct_abstentions=sum(not r["selected"] and not r["eligible_candidates"] for r in comparable),
+                    eligible_best_matches=sum(r["match"] is True for r in adequate),
+                    missed_eligible_starts=sum(r["missed_eligible_selection"] is True for r in adequate),
+                    eligible_candidate_observations=sum(r["eligible_candidates"] for r in adequate),
+                    calibration_missed_eligible=sum(r["calibration_missed_eligible"] for r in adequate))
+        for key in ("final_p95_regret","verified_gp_regret","correct_gp_regret","slo_gap_pp"):
+            found = [r[key] for r in adequate if r[key] is not None]
+            stat[key] = dict(n=len(found),median=median(found) if found else None,worst=max(found,default=None))
+        out.append(stat)
+    return out
+
+
 def original_choice(doc):
     receipts = doc["case_receipts"]
     if not receipts:
@@ -377,6 +403,7 @@ def tables(reports, out):
                          (work,two,three,metrics,held,ratios,costs,choices,runs),strict=True):
         csv_out(out/(filename+".csv"),data)
     save(out/"repeated_pairs.json",repeated(reports))
+    save(out/"selection_overview.json",selection_overview(held))
     if pair_ratios:
         csv_out(out/"worker_ratio_pair_telemetry.csv",pair_ratios)
     if failures:
