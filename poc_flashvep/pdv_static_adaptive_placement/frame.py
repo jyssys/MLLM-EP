@@ -11,13 +11,13 @@ from .launch import LAYOUTS, MODEL
 from .select import compare, load, lock, qualified, cost
 
 
-def commands(args, route, name, mode, n, *, after=(), decision=None, reverse=False):
+def commands(args, route, name, mode, n, *, wait, after=(), decision=None, reverse=False):
     cmd = [sys.executable,"-B","-m",__package__+".launch",
            "--root",str(args.root),"--base",str(args.base),"--native-python",str(args.native_python),
            "--name",name,"--pair",args.pair,"--dataset",args.dataset,"--gpus",args.gpus,"--cpus",args.cpus,
            "--port",str(args.port),"--mode",mode,"--agg-route",route,"--warm",str(args.warm),
            "--cell",f"{args.label},{args.qps},{args.width},{args.gap},{n},{args.seed}",
-           "--wait",str(args.wait)]
+           "--wait",str(wait)]
     for p in after:
         cmd += ["--after",p]
     if decision:
@@ -64,17 +64,35 @@ def run(args):
         wait_value(args.tuning,latest)
     route, why = route_for(args.tuning,args)
     status_path = root/"design"/(label+(".resume.json" if args.resume else ".frame.json"))
+    if args.resume and status_path.is_file():
+        status_path = root/"design"/(label+f".resume.{int(time())}.json")
     save(status_path,dict(epoch=time(),route=route,tuning=why,parameters={
         k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()}))
     layouts = len(LAYOUTS[len(args.gpus.split(","))])
 
     def do(mode, name, n, *, after=(), decision=None, reverse=False):
         dest = root/"review"/(name+".json")
+        registration = root/"design"/(name+".registration.json")
+        if args.resume and registration.is_file():
+            previous = load(registration)
+            c = previous["cells"][0]
+            if (previous["mode"]!=mode or previous["pair"]!=args.pair or
+                previous["dataset"]!=args.dataset or previous["cpus"]!=args.cpus or
+                previous["gpus"]!=list(map(int,args.gpus.split(","))) or previous["warm"]!=args.warm or
+                previous["agg_route"]!=route or previous["decision_sha256"]!=(sha(decision) if decision else None) or
+                (c["width"],c["gap"],c["qps"],c["seed"],c["n"],c["key"])!=
+                (args.width,args.gap,args.qps,args.seed,n,args.label)):
+                raise ValueError(f"Resume does not match registered scope {name}.")
+            run = wait_value(dest,latest)
+            print(name,"ALREADY_REGISTERED",len(run["arms"]),len(run["failures"]),flush=True)
+            return dest
         # Avoid starting a scope too late. The guard still owns all releases.
         minimum = layouts*(90+n/args.qps+(args.warm/2)/args.qps)
-        if time()+max(minimum,args.wait+300)+600 >= latest:
+        wait = int(min(args.wait if after else min(900,args.wait),latest-time()-minimum-600))
+        if wait<1:
             raise TimeoutError(f"Insufficient remaining time for {name}.")
-        subprocess.run(commands(args,route,name,mode,n,after=after,decision=decision,reverse=reverse),check=True)
+        subprocess.run(commands(args,route,name,mode,n,wait=wait,after=after,decision=decision,reverse=reverse),
+                       check=True)
         run = wait_value(dest, latest)
         print(name,len(run["arms"]),len(run["failures"]),flush=True)
         return dest
@@ -102,10 +120,13 @@ def run(args):
         path = do("long",label+"_long",512,after=deps)
         deps = ()
         archived = load(path)
-        save(root/"review"/(label+".long_comparison.json"),
-             dict(scope="SAME_CALIBRATION_FIXED_LONG_CONTROL",profile_lock_sha256=sha(decision),
-                  short=selected["result"]["selected"],long=compare(archived)["selected"],
-                  long_cost=cost(archived)))
+        control = root/"review"/(label+".long_comparison.json")
+        if not control.is_file():
+            save(control,dict(scope="SAME_CALIBRATION_FIXED_LONG_CONTROL",profile_lock_sha256=sha(decision),
+                     short=selected["result"]["selected"],long=compare(archived)["selected"],
+                     long_cost=cost(archived)))
+        elif not args.resume or load(control)["profile_lock_sha256"]!=sha(decision):
+            raise ValueError("Existing control uses a different decision.")
     for i in range(1,args.starts+1):
         do("final",label+f"_final_s{i}",args.final_n,after=deps,decision=decision,reverse=i%2==0)
         deps = ()
