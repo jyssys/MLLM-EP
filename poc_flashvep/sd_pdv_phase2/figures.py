@@ -1,0 +1,221 @@
+"""Render advisor figures from sealed measurements and a declared case map."""
+
+import argparse
+import csv
+import json
+from pathlib import Path
+from statistics import median
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from ..sd_pdv_motivation_discovery.analyze import read
+
+
+STAGE={"P":"#6489D0","D":"#299C83","V":"#D99A3B","AR":"#7866A8","MIX":"#8D737D",
+       "OTHER":"#B3B5B9","QUEUE":"#B14240"}
+PLACEMENT={"agg":"Agg SD","pd":"P/DV","pv_d":"PV/D","pd_v":"PD/V","pv_d2":"PV/D ×2"}
+COLORS=["#5C6471","#6489D0","#299C83","#D99A3B","#9475A1"]
+
+
+def save(root,figure,name,caption):
+    figure.text(.5,.025,caption,ha="center",fontsize=8,wrap=True)
+    for ext in ("png","pdf"):
+        figure.savefig(root/f"{name}.{ext}",dpi=240,bbox_inches="tight")
+    plt.close(figure)
+
+
+def basic_sequence(root):
+    fig,ax=plt.subplots(figsize=(8,3.0),layout="constrained")
+    methods=[("Target AR",["P","AR","AR","AR"]),
+             ("Independent Draft",["P","D","V","D","V"]),
+             ("EAGLE3",["P","D","V","D","V"]),
+             ("DFlash",["P","D","V","D","V"])]
+    for i,(name,seq) in enumerate(methods):
+        for j,stage in enumerate(seq):
+            ax.broken_barh([(j,.82)],(i-.32,.64),facecolors=STAGE[stage])
+            ax.text(j+.41,i,stage,ha="center",va="center",color="white",weight="bold")
+        if name=="EAGLE3":
+            ax.text(5.05,i,"Target features → autoregressive Draft",va="center",fontsize=8)
+        if name=="DFlash":
+            ax.text(5.05,i,"Target features → block Draft",va="center",fontsize=8)
+    ax.set(yticks=list(range(4)),yticklabels=[x[0] for x in methods],
+           xticks=[],xlim=(-.15,9.25),title="Speculative Decoding Reshapes Target Decode")
+    ax.invert_yaxis()
+    save(root,fig,"fig1_stage_sequence",
+         "Conceptual sequence. Rectangle widths do not represent measured time.")
+
+
+def demand(root,readout):
+    selected=[x for x in readout if x["evidence"]=="QUALIFIED_PHYSICAL_PROFILE"]
+    if not selected:
+        return
+    fig,ax=plt.subplots(figsize=(10,1.95+.44*len(selected)),layout="constrained")
+    left=np.zeros(len(selected))
+    y=np.arange(len(selected))
+    for role in ("P","D","V","OTHER"):
+        vals=([x["physical_shares"][role]*100 for x in selected] if role!="OTHER" else 100-left)
+        ax.barh(y,vals,left=left,color=STAGE[role],label=role if role!="OTHER" else "Other or mixed")
+        for center,row,value in zip(left+np.asarray(vals)/2,y,vals,strict=True):
+            if value>=6:
+                ax.text(center,row,f"{value:.1f}%",ha="center",va="center",fontsize=7)
+        left+=vals
+    names=[f"{x['method']} K{x['k']} / {x['workload']} / {x['layout']} / {x['qps']:g} req/s"
+           for x in selected]
+    ax.set(title="Qualified GPU Demand in Native Speculative Serving",
+           xlabel="Share of all kernel-active GPU-time (%)",yticks=y,yticklabels=names,xlim=(0,100))
+    ax.invert_yaxis()
+    ax.legend(loc="lower right",ncol=4)
+    save(root,fig,"fig2_gpu_demand",
+         "Exclusive intervals. Other includes initialization, mixed batches, sampling, and overlap. Qualifying windows only.")
+
+
+def interference(root,raw):
+    selected=[("P + D","replay_P_D_long"),("D + V","replay_D_V"),("P + V","replay_P_V")]
+    fig,axes=plt.subplots(1,3,figsize=(9,3.2),layout="constrained",sharey=True)
+    for (name,run),ax in zip(selected,axes,strict=True):
+        path=raw/"runs"/run/"result.json"
+        if path.exists():
+            data=read(path)["summary"]
+            roles=[k for k,v in data.items() if "p95_ratio" in v]
+            vals=[data[k]["p95_ratio"] for k in roles]
+            ax.bar(roles,vals,color=[STAGE[x] for x in roles])
+            for i,x in enumerate(vals):
+                ax.text(i,x+.03,f"{x:.2f}×",ha="center")
+        else:
+            ax.text(.5,.5,"Not measured",transform=ax.transAxes,ha="center")
+        ax.axhline(1,color="#666666",ls="--",lw=1)
+        ax.set(title=name,ylim=(0,2.12))
+    axes[0].set_ylabel("Colocated / standalone p95")
+    fig.suptitle("Cross-stage Interference with Fixed Native Work")
+    save(root,fig,"fig3_interference",
+         "CUDA-event time from fixed-work replay. Same-device process scheduling and resource contention are not separated.")
+
+
+def matched_bars(root,cases,raw):
+    for family,items in enumerate((cases[:2],cases[2:4],cases[4:6]),4):
+        fig,grid=plt.subplots(2,2,figsize=(9.4,5.8),layout="constrained",sharex=False)
+        for (case,row) in zip(items,grid,strict=True):
+            rows={}
+            for key,links in case.get("arms",{}).items():
+                data=[read(raw/link)["summary"] for link in links]
+                if data and all(x["completed"]==x["offered"] for x in data):
+                    rows[key]=data
+            for field,ax,axis_label in zip(("ttft_ms","tpot_ms"),row,
+                                             ("TTFT p95 (ms)","TPOT p95 (ms/token)"),strict=True):
+                labels=list(rows)
+                if labels:
+                    values=[median(x[field]["p95"] for x in rows[k]) for k in labels]
+                    colors=[COLORS[list(PLACEMENT).index(k)] for k in labels]
+                    ax.bar(range(len(labels)),values,color=colors)
+                    ax.set_xticks(range(len(labels)),[PLACEMENT[k] for k in labels])
+                else:
+                    ax.text(.5,.53,"No qualifying matched measurement",
+                            transform=ax.transAxes,ha="center",fontsize=8)
+                    ax.set_xticks([])
+                ax.set(title=case["id"]+": "+case["label"],ylabel=axis_label)
+        fig.suptitle("Same-budget Placement Cases")
+        save(root,fig,f"fig{family}_placement_cases",
+             "Matched 2×H100 arms. Empty panels are not estimated. Per-case status is in the case table.")
+
+
+def variation(root,path):
+    rows=list(csv.DictReader(path.open()))
+    main=[x for x in rows if "_screen64/" in x["source"] and x["layout"] in ("agg","pd","pv_d","pd_v")
+          and int(x["completed"])==64]
+    if not main:
+        return
+    regimes=sorted({(x["method"],x["workload"],x["qps"]) for x in main})
+    fig,axes=plt.subplots(3,1,figsize=(11,7),layout="constrained",sharex=True)
+    for field,unit,ax in zip(("ttft_ms","tpot_ms","goodput"),("TTFT p95 (ms)","TPOT p95 (ms/token)","SLO goodput (req/s)"),axes):
+        for color,layout in zip(COLORS,PLACEMENT):
+            values=[]
+            for group in regimes:
+                pts=[float(row[field]) for row in main if row["layout"]==layout and
+                     (row["method"],row["workload"],row["qps"])==group]
+                values.append(pts[0] if len(pts)==1 else np.nan)
+            ax.scatter(range(len(regimes)),values,s=34,color=color,label=PLACEMENT[layout])
+        ax.set_ylabel(unit)
+    axes[0].legend(ncol=4)
+    axes[-1].set_xticks(range(len(regimes)),[f"{m}\n{w}\n{q} req/s" for m,w,q in regimes])
+    fig.suptitle("Placement Rankings Depend on the Metric and Workload")
+    save(root,fig,"fig7_workload_rankings",
+         "One development start per cell. Metric trade-offs do not establish an overall placement crossover.")
+
+
+def device_timeline(root,profiles):
+    captures=[]
+    for run in profiles:
+        cross=run.get("cross_device") or {}
+        raw=cross.get("short_actual_timeline") or []
+        if not raw:
+            continue
+        uuids=sorted({x["gpu"] for x in raw})
+        names={uuid:i for i,uuid in enumerate(uuids)}
+        for row in raw:
+            row["line"]=names[row["gpu"]]
+        captures.append(dict(name=f"{run['method']} / {run['workload']} / {run['layout']}",
+                             evidence=run["evidence"], uuids=uuids,trace=raw))
+    if not captures:
+        return
+    doc=json.dumps(captures,separators=(",",":")).replace("</","<\\/")
+    palette=json.dumps(STAGE)
+    page="""<!doctype html><meta charset="utf-8"><title>SD-PDV device timeline</title>
+<style>body{font:16px system-ui;max-width:960px;margin:2rem auto;padding:12px}
+canvas{border:1px solid #ccc;width:100%;height:180px}p{line-height:1.5}</style>
+<h1>SD-PDV: Measured Device Timeline</h1>
+<label>Capture <select id="capture"></select></label>
+<p id="evidence"></p><canvas width="960" height="180" id="timeline"></canvas>
+<label>Start (ms) <input id="position" type="range" min="0" max="300" value="0"></label>
+<label>Show (ms) <select id="window"><option>50</option><option>10</option><option>100</option></select></label>
+<p id="tooltip">Select a kernel interval. The viewer does not infer queue wait or GPU idle from blank regions.</p>
+<script>
+const sources=__DATA__,palette=__COLORS__;
+const capture=document.getElementById("capture"),can=document.getElementById("timeline"),ctx=can.getContext("2d");
+const position=document.getElementById("position"),win=document.getElementById("window"),tooltip=document.getElementById("tooltip");
+let entries=[];
+sources.forEach((x,i)=>capture.add(new Option(x.name,i)));
+function draw(){
+  const x=sources[+capture.value],offset=+position.value,span=+win.value;
+  document.getElementById("evidence").textContent=x.evidence+" | P = blue, D = green, V = orange";
+  ctx.clearRect(0,0,960,180);entries=[];ctx.font="13px system-ui";
+  x.uuids.forEach((id,i)=>{ctx.fillStyle="#353944";ctx.fillText("GPU "+id.slice(4,12),3,43+i*45);});
+  x.trace.forEach(t=>{
+    const start=Math.max(offset,t.start_ns/1e6),end=Math.min(offset+span,t.end_ns/1e6);
+    if(end<=start)return;
+    const xx=100+(start-offset)*850/span,ww=Math.max(.6,(end-start)*850/span),yy=27+t.line*45;
+    ctx.fillStyle=palette[t.stage]||palette.OTHER;ctx.fillRect(xx,yy,ww,22);entries.push([xx,yy,ww,t]);
+  });
+  for(let k=0;k<=5;k++){ctx.fillStyle="#353944";ctx.fillText((offset+span*k/5)+" ms",100+170*k,156);}
+}
+can.onclick=e=>{
+  const r=can.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*180/r.height;
+  const found=entries.findLast(([xx,yy,ww,t])=>x>=xx&&x<=xx+ww&&y>=yy&&y<=yy+22);
+  if(found){const t=found[3];tooltip.textContent=t.stage+" | Range "+t.range_id+" | "+(t.requests.join(", ")||"No request attribution");}
+};
+[capture,position,win].forEach(el=>el.oninput=draw);draw();
+</script>""".replace("__DATA__",doc).replace("__COLORS__",palette)
+    (root/"device_timeline.html").write_text(page)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--raw",type=Path,required=True)
+    p.add_argument("--review",type=Path,required=True)
+    p.add_argument("--cases",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    a=p.parse_args()
+    a.out.mkdir(parents=True,exist_ok=True)
+    profiles=read(a.review/"profiles.json")["captures"]
+    basic_sequence(a.out)
+    demand(a.out,profiles)
+    interference(a.out,a.raw)
+    matched_bars(a.out,read(a.cases)["cases"],a.raw)
+    variation(a.out,a.review/"online.csv")
+    device_timeline(a.out,profiles)
+
+
+if __name__=="__main__":
+    main()
