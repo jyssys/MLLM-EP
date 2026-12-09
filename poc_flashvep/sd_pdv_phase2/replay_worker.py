@@ -112,6 +112,7 @@ class Worker(NativeWorker):
         for index, (name, active) in enumerate(plan):
             message = wait(self.root/f"{index}.go.json", monotonic()+120)
             start, finish = message["start"], message["finish"]
+            record_after = message.get("record_after",start)
             log = []
             if self.role in active:
                 sleep(max(0., start-monotonic()))
@@ -124,7 +125,7 @@ class Worker(NativeWorker):
                     last.record()
                     last.synchronize()
                     host_finish = monotonic()
-                    if host_finish <= finish:
+                    if host_start >= record_after and host_finish <= finish:
                         log.append([host_start, host_finish, first.elapsed_time(last)])
             measurements[name] = log
             write(self.root/f"{index}.{self.role}.done.json", dict(n=len(log)))

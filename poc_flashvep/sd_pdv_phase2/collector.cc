@@ -27,6 +27,7 @@ size_t dropped = 0, invalid = 0, dropped_correlations = 0;
 bool prepared = false;
 bool paused = true;
 bool driver_only = false;
+bool kernel_only = false;
 const CUpti_ActivityKind kinds[] = {
     CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL, CUPTI_ACTIVITY_KIND_MEMCPY,
     CUPTI_ACTIVITY_KIND_MEMCPY2};
@@ -113,12 +114,15 @@ void CUPTIAPI finish(CUcontext context, uint32_t stream, uint8_t *buf, size_t, s
 }
 
 int toggle(uint32_t flag) {
-    for (auto id: driver_ids) {
+    for (size_t i = 0; i < sizeof(driver_ids)/sizeof(*driver_ids); ++i) {
+        if (kernel_only && i >= 6) break;  // Launch and graph IDs precede copies.
+        auto id = driver_ids[i];
         const auto rc = cuptiEnableCallback(flag,subscriber,CUPTI_CB_DOMAIN_DRIVER_API,id);
         if (rc != CUPTI_SUCCESS) return rc;
     }
-    for (auto id: runtime_ids) {
-        if (driver_only) break;
+    for (size_t i = 0; i < sizeof(runtime_ids)/sizeof(*runtime_ids); ++i) {
+        if (driver_only || (kernel_only && i >= 6)) break;
+        auto id = runtime_ids[i];
         const auto rc = cuptiEnableCallback(flag,subscriber,CUPTI_CB_DOMAIN_RUNTIME_API,id);
         if (rc != CUPTI_SUCCESS) return rc;
     }
@@ -145,6 +149,7 @@ extern "C" int sd_prepare() {
     activities.reserve(2'000'000);
     correlations.reserve(1'000'000);
     driver_only = std::getenv("SD2_CUPTI_DRIVER_ONLY") != nullptr;
+    kernel_only = std::getenv("SD2_CUPTI_KERNEL_ONLY") != nullptr;
     prepared = true;
     return 0;
 }
@@ -155,6 +160,7 @@ extern "C" int sd_start() {
     correlations.clear();
     dropped = invalid = dropped_correlations = 0;
     for (auto kind: kinds) {
+        if (kernel_only && kind != CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL) continue;
         const auto rc = cuptiActivityEnable(kind);
         if (rc != CUPTI_SUCCESS) return rc;
     }
@@ -195,6 +201,7 @@ extern "C" int sd_pause() {
     recording.store(false);
     const auto callback_status = toggle(0);
     for (auto kind: kinds) {
+        if (kernel_only && kind != CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL) continue;
         const auto rc = cuptiActivityDisable(kind);
         if (rc != CUPTI_SUCCESS) return rc;
     }

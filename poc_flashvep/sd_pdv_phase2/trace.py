@@ -79,7 +79,9 @@ class TraceMixin:
                                **({"activity_device_uuid":self._capture_mapping}
                                   if self._capture_mapping else {}),
                                collector=("driver_only" if "SD2_CUPTI_DRIVER_ONLY" in os.environ
-                                          else "launch_callbacks"), write_after_drain=True),
+                                          else "launch_callbacks"),
+                               kernel_only="SD2_CUPTI_KERNEL_ONLY" in os.environ,
+                               write_after_drain=True),
                           stream, separators=(",", ":"))
             self._sd2_pending_capture = None
             if status:

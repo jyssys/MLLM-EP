@@ -64,7 +64,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--run",type=Path,required=True)
-    p.add_argument("--eos",default="151645",help="Comma-separated IDs from the served generation config")
+    p.add_argument("--eos",default="151645,151643",help="Comma-separated IDs from the served generation config")
     a=p.parse_args()
     write_json(a.out,{layout.name:audit(layout.glob("rounds-*.jsonl"),
                   layout.glob("0*_0.json"),set(map(int,a.eos.split(","))))

@@ -1,6 +1,7 @@
 """Run Native, split-device, and paired observer arms on two leased GPUs."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import signal
@@ -181,6 +182,15 @@ def main():
         parser.error("Invalid K for the selected checkpoint")
     a.workloads = [(item.split(":")[0], float(item.split(":")[1]) if ":" in item
                     else WORKLOADS[item][2]) for item in a.workloads.split(",")]
+    for workload, _ in a.workloads:
+        path = a.pools / f"{workload}.{a.split}.json"
+        try:
+            rows = json.loads(path.read_text())["rows"]
+        except (OSError, ValueError, KeyError) as error:
+            parser.error(f"Cannot read the requested manifest: {path}: {error}")
+        need = a.warm + a.offset + a.n
+        if len(rows) < need:
+            parser.error(f"{path.name} has {len(rows)} rows; the registered cohort needs {need}")
     a.runner, a.detailed_spec, a.producer_spec = "v2", a.method!="ar", True
     a.out.mkdir(parents=True)
     native.servers = servers

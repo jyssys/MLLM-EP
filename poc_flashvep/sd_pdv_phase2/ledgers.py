@@ -29,7 +29,7 @@ def leases(root):
 
 def evidence_index(root):
     selected=[]
-    for dirname in ("manifests","holdout","transfer","locks","runs","leases"):
+    for dirname in ("manifests","holdout","transfer","p32_retry","locks","runs","leases"):
         for path in sorted((root/dirname).rglob("*")):
             if not path.is_file() or path.suffix not in (".json",".jsonl",".csv",".log"):
                 continue

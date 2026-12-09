@@ -4,7 +4,7 @@ import argparse
 import csv
 import json
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 
 import matplotlib
 matplotlib.use("Agg")
@@ -73,25 +73,67 @@ def demand(root,readout):
 
 
 def interference(root,raw):
-    selected=[("P + D","replay_P_D_long"),("D + V","replay_D_V"),("P + V","replay_P_V")]
-    fig,axes=plt.subplots(1,3,figsize=(9,3.2),layout="constrained",sharey=True)
-    for (name,run),ax in zip(selected,axes,strict=True):
-        path=raw/"runs"/run/"result.json"
+    selected=[("P + D","replay_P_D_long","replay_P_D_settle"),
+              ("D + V","replay_D_V","replay_D_V_settle"),
+              ("P + V","replay_P_V","replay_P_V_settle")]
+    fig,axes=plt.subplots(1,3,figsize=(9,3.5),layout="constrained",sharey=True)
+    for (name,run,repeat),ax in zip(selected,axes,strict=True):
+        revised=raw/"runs"/repeat/"result.json"
+        path=revised if revised.exists() else raw/"runs"/run/"result.json"
         if path.exists():
             data=read(path)["summary"]
             roles=[k for k,v in data.items() if "p95_ratio" in v]
             vals=[data[k]["p95_ratio"] for k in roles]
-            ax.bar(roles,vals,color=[STAGE[x] for x in roles])
+            bars=ax.bar(roles,vals,color=[STAGE[x] for x in roles])
             for i,x in enumerate(vals):
-                ax.text(i,x+.03,f"{x:.2f}×",ha="center")
+                drift=data[roles[i]]["clean_drift"]
+                if drift>.05:
+                    bars[i].set_hatch("//")
+                ax.text(i,x+.035,f"{x:.2f}×\n{drift:.0%} drift",ha="center",fontsize=8)
         else:
             ax.text(.5,.5,"Not measured",transform=ax.transAxes,ha="center")
         ax.axhline(1,color="#666666",ls="--",lw=1)
-        ax.set(title=name,ylim=(0,2.12))
+        ax.set(title=name)
     axes[0].set_ylabel("Colocated / standalone p95")
     fig.suptitle("Cross-stage Interference with Fixed Native Work")
     save(root,fig,"fig3_interference",
-         "CUDA-event time from fixed-work replay. Same-device process scheduling and resource contention are not separated.")
+         "CUDA-event time in fixed-work replay. Hatched: standalone p95 drift >5%.\n"
+         "The test does not separate device contention from context scheduling.")
+
+
+def host_boundaries(root,raw):
+    labels,vals=[],[]
+    for name in ("00_w4_0.json","01_w6_0.json"):
+        for placement in ("agg","pd","pv_d","pd_v"):
+            path=raw/"runs"/"confirm_dflash_s1"/placement/name
+            if not path.exists():
+                continue
+            arm=read(path)
+            if not arm["summary"]["completed"]==arm["summary"]["offered"]:
+                continue
+            out=[]
+            for r in arm["rows"]:
+                emitter,first=r["emitter_send"],r["token_times"][0]
+                p=r.get("p_ready",emitter)-r.get("p_send",emitter)
+                out.append((emitter-r["scheduled"]-p,p,first-emitter,r["done"]-first))
+            labels.append(f"{arm['workload']} / {PLACEMENT[placement]}")
+            vals.append([mean(x) for x in zip(*out,strict=True)])
+    if not vals:
+        return
+    fig,ax=plt.subplots(figsize=(9,4.3),layout="constrained")
+    left=np.zeros(len(labels))
+    for i,(label,color) in enumerate((("Client dispatch","#C7CBCF"),("Prefill RPC","#6489D0"),
+                                     ("Emitter to first token","#827CB0"),
+                                     ("First token to completion","#DAB167"))):
+        values=np.array(vals)[:,i]
+        ax.barh(labels,values,left=left,color=color,label=label)
+        left+=values
+    ax.invert_yaxis()
+    ax.set(xlabel="Mean elapsed time (s/request)",title="Exposed Client and RPC Boundaries")
+    ax.legend(ncol=2,loc="upper right")
+    save(root,fig,"fig2b_host_boundaries",
+         "DFlash K15, confirmation start 1. Prefill RPC includes host and queue work.\n"
+         "The stream does not identify separate Draft or Verify GPU time.")
 
 
 def matched_bars(root,cases,raw):
@@ -156,8 +198,15 @@ def device_timeline(root,profiles):
         names={uuid:i for i,uuid in enumerate(uuids)}
         for row in raw:
             row["line"]=names[row["gpu"]]
-        captures.append(dict(name=f"{run['method']} / {run['workload']} / {run['layout']}",
-                             evidence=run["evidence"], uuids=uuids,trace=raw))
+        plan=read(Path(run["source"])/"plan.json")
+        indices={}
+        for worker in plan["servers"]:
+            indices[worker["uuid"]]=worker.get("physical_gpu",worker["gpu"])
+            if worker.get("draft_uuid"):
+                indices[worker["draft_uuid"]]=worker["draft_physical_gpu"]
+        captures.append(dict(name=f"{run['method']} K{run['k']} / {run['workload']} / "
+                                  f"{run['layout']} / {run['qps']:g} req/s",
+                             evidence=run["evidence"], uuids=uuids,indices=indices,trace=raw))
     if not captures:
         return
     doc=json.dumps(captures,separators=(",",":")).replace("</","<\\/")
@@ -181,7 +230,7 @@ function draw(){
   const x=sources[+capture.value],offset=+position.value,span=+win.value;
   document.getElementById("evidence").textContent=x.evidence+" | P = blue, D = green, V = orange";
   ctx.clearRect(0,0,960,180);entries=[];ctx.font="13px system-ui";
-  x.uuids.forEach((id,i)=>{ctx.fillStyle="#353944";ctx.fillText("GPU "+id.slice(4,12),3,43+i*45);});
+  x.uuids.forEach((id,i)=>{ctx.fillStyle="#353944";ctx.fillText("GPU "+(x.indices[id]??id.slice(4,12)),3,43+i*45);});
   x.trace.forEach(t=>{
     const start=Math.max(offset,t.start_ns/1e6),end=Math.min(offset+span,t.end_ns/1e6);
     if(end<=start)return;
@@ -211,6 +260,7 @@ def main():
     profiles=read(a.review/"profiles.json")["captures"]
     basic_sequence(a.out)
     demand(a.out,profiles)
+    host_boundaries(a.out,a.raw)
     interference(a.out,a.raw)
     matched_bars(a.out,read(a.cases)["cases"],a.raw)
     variation(a.out,a.review/"online.csv")

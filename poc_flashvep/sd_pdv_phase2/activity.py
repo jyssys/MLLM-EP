@@ -28,16 +28,23 @@ def span(intervals):
     return int(np.diff(intervals,axis=1).sum())
 
 
-def intersects(a,b):
-    i,j,total=0,0,0
+def intersection_intervals(a,b):
+    i,j=0,0
+    result=[]
     while i<len(a) and j<len(b):
         l,r=a[i]; x,y=b[j]
-        total+=max(0,min(r,y)-max(l,x))
+        start,end=max(l,x),min(r,y)
+        if end>start:
+            result.append((start,end))
         if r<y:
             i+=1
         else:
             j+=1
-    return int(total)
+    return np.array(result,dtype=np.int64).reshape(-1,2)
+
+
+def intersects(a,b):
+    return span(intersection_intervals(a,b))
 
 
 def unpack(path,left,right):
@@ -86,6 +93,7 @@ def physical(paths,left,right,with_samples=False):
     errors=[]
     ids=defaultdict(set)
     peer=defaultdict(int)
+    per_engine=defaultdict(list)
     segments=[]
     for path in paths:
         x=unpack(path,left,right)
@@ -115,7 +123,9 @@ def physical(paths,left,right,with_samples=False):
                 use=x["labels"]==code
                 ix=use&kernels
                 if ix.any():
-                    unions[uuid][label].append(merge([x["intervals"][ix]]))
+                    compact=merge([x["intervals"][ix]])
+                    unions[uuid][label].append(compact)
+                    per_engine[(path.stem,label)].append(compact)
                 if with_samples and ix.any():
                     # Keep a short real device timeline. Do not fabricate events for gaps.
                     hit=ix&(x["intervals"][:,0]<int((left+.35)*1e9))
@@ -162,6 +172,13 @@ def physical(paths,left,right,with_samples=False):
     # These are overlapping device intervals, not a per-request dependency attribution.
     wall={role:merge(by_stage[role]) for role in ("P","D","V")}
     overlapping={a+b:intersects(wall[a],wall[b]) for a,b in (("P","D"),("D","V"),("P","V"))}
+    # The two experimental replicas admit distinct requests. Separate process
+    # attribution is sufficient to certify cross-request overlap in that case.
+    engines=sorted({path.stem for path in paths})
+    cross_engine=merge([
+        intersection_intervals(merge(per_engine[(d,"D")]),merge(per_engine[(v,"V")]))
+        for d in engines for v in engines if d!=v])
     return dict(devices=device_data,trace_errors=errors,
                 kernel_wall_overlap_ns=overlapping,short_actual_timeline=segments,
-                peer_copy_activity_bytes=dict(peer))
+                peer_copy_activity_bytes=dict(peer),
+                cross_engine_dv_overlap_ns=span(cross_engine))

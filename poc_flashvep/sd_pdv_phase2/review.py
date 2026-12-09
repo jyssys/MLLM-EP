@@ -75,6 +75,7 @@ def measured_window(path):
         workload=profile["workload"], qps=profile["qps"], k=profile["k"],
         method=profile["method"], layout=profile["layout"], source=str(path),
         collector=tags[0].get("collector","full_api"),
+        kernel_only=tags[0].get("kernel_only",False),
         expected_seconds=hi-lo, measured_seconds=right-left, overlap_coverage=coverage,
         complete_offered_cohorts=same_completions, exact_tokens=whole["same_tokens"],
         full_gate=whole, optional_window_cohort_gate=brief, window_offered=len(indices),
@@ -86,6 +87,7 @@ def measured_window(path):
         cross_device=(dict(kernel_wall_overlap_ns=combined["kernel_wall_overlap_ns"],
                            short_actual_timeline=combined["short_actual_timeline"],
                            peer_copy_activity_bytes=combined["peer_copy_activity_bytes"],
+                           cross_engine_dv_overlap_ns=combined["cross_engine_dv_overlap_ns"],
                            trace_errors=combined["trace_errors"]) if combined else None),
     )
 
@@ -141,7 +143,8 @@ def main():
             data = read(f)
             if data.get("summary") and "method" in data:
                 online.append(summarize_run(f,data))
-    for path in sorted(args.runs.glob("mine*/result.json")):
+    legacy_paths=set(args.runs.glob("mine*/result.json"))|set(args.runs.glob("mine*/*/result.json"))
+    for path in sorted(legacy_paths):
         data = read(path)
         if data.get("summary"):
             online.append(summarize_run(path,data))

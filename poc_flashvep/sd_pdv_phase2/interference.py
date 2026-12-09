@@ -61,8 +61,10 @@ async def run(a, phases, input_prompts):
             save(a.out/"phases.json", phases)
             for i, (_, roles) in enumerate(phases):
                 begin = monotonic()+.35
-                save(a.out/f"{i}.go.json",dict(start=begin,finish=begin+a.seconds))
-                await asyncio.gather(*(read_ready(a.out/f"{i}.{r}.done.json",35) for r in a.roles))
+                save(a.out/f"{i}.go.json",dict(start=begin,record_after=begin+a.settle_s,
+                                              finish=begin+a.settle_s+a.seconds))
+                await asyncio.gather(*(read_ready(a.out/f"{i}.{r}.done.json",35+a.settle_s+a.seconds)
+                                       for r in a.roles))
             await asyncio.gather(*tasks)
         finally:
             for t in tasks:
@@ -79,6 +81,8 @@ def main():
     p.add_argument("--roles",choices=("P,D","D,V","P,V","MIX"),required=True)
     p.add_argument("--port",type=int,required=True)
     p.add_argument("--seconds",type=float,default=6.)
+    p.add_argument("--settle-s",type=float,default=0.,
+                   help="Run the same active work but discard this start of each arm.")
     p.add_argument("--context",type=int,default=6144)
     p.add_argument("--kv",type=int,default=6)
     p.add_argument("--k",type=int,default=5)
@@ -128,7 +132,8 @@ def main():
                                   clean_drift=abs(q[role+"0"]["p95"]-q[role+"1"]["p95"])/base)
                 summary[role]=common
             save(a.out/"result.json",dict(evidence="OFFLINE_REPLAY",method=a.method,k=a.k,gpu=a.gpu,
-                                          sample_window_s=a.seconds,summary=summary,raw=raw))
+                                          sample_window_s=a.seconds,settle_s=a.settle_s,
+                                          summary=summary,raw=raw))
     finally:
         stop(list(procs.values()))
 

@@ -36,9 +36,10 @@ class Audit:
             return b,n
 
         @wraps(sample)
-        def sampled(hidden, batch, grammar):
-            out, ns, nr = sample(hidden,batch,grammar)
+        def sampled(*args, **kwargs):
+            out, ns, nr = sample(*args,**kwargs)
             if self._sd2_batch is not None:
+                batch=args[1] if len(args)>1 else kwargs["input_batch"]
                 # This intentional readback is not available to the scheduler.
                 rejected = nr.cpu().tolist()
                 count = ns.cpu().tolist()
@@ -74,9 +75,10 @@ class Audit:
             propose=spec.propose
 
             @wraps(propose)
-            def proposal(batch,*args,**kwargs):
-                out=propose(batch,*args,**kwargs)
+            def proposal(*args,**kwargs):
+                out=propose(*args,**kwargs)
                 if self._sd2_batch is not None and not kwargs.get("dummy_run"):
+                    batch=args[0] if args else kwargs["input_batch"]
                     ids=out.detach().cpu().tolist()
                     append("draft",[dict(request=req, ids=ids[i])
                                     for i,req in enumerate(batch.req_ids)])
