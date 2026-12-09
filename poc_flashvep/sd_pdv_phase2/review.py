@@ -5,7 +5,9 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from statistics import mean
 
+from ..pd_prefill_acceleration_composability.benchmark import quantiles
 from ..sd_pdv_motivation_discovery.analyze import (
     compare_gate, counters, device_fast, greedy, perf, read,
 )
@@ -96,6 +98,22 @@ def summarize_run(path, data):
     result = perf(data)
     for field in ("ttft_ms", "tpot_ms", "e2e_ms", "inter_emission_ms"):
         result.update({field+"_"+k:v for k,v in data["summary"][field].items()})
+    rows=data["rows"]
+    completed=[r for r in rows if r["status"]=="OK"]
+    inputs=[row["input_tokens"] for row in rows]
+    outputs=[len(row["output_ids"]) for row in completed]
+    token_gaps=[(b-a)*1000 for row in completed for a,b in
+                zip(row["token_times"],row["token_times"][1:])]
+    result.update(
+        input_mean=mean(inputs) if inputs else None,
+        output_mean=mean(outputs) if outputs else None,
+        input_p50=quantiles(inputs)["p50"],input_p95=quantiles(inputs)["p95"],
+        output_p50=quantiles(outputs)["p50"],output_p95=quantiles(outputs)["p95"],
+        committed_gap_p99_ms=quantiles(token_gaps,(.99,))["p99"],
+        zero_token_gaps=sum(x==0 for x in token_gaps),
+        offered_window_s=data["summary"]["offered_last_arrival_s"],
+        drain_inclusive_s=data["summary"]["first_arrival_to_drain_s"],
+        failures=data["summary"]["failed"])
     result.update(
         source=str(path), method=data["method"], k=data.get("k"),
         workload=data["workload"], layout=data["layout"], qps=data["qps"],
@@ -122,10 +140,26 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def for_release(capture):
+    # Keep all statistics. Publish a few complete 350 ms excerpts, not every
+    # internal range list. Raw CSV and range receipts remain in the run root.
+    devices={key:{k:v for k,v in dev.items() if k not in ("ranges","segments")}
+             for key,dev in capture["devices"].items()}
+    cross=capture["cross_device"]
+    examples={"A1_callbacks_deferred","A2_callbacks","A3_callbacks_deferred",
+              "ind_overlap_capture","p32_short_kernel_only","dflash_w4_medium_split_retry"}
+    if cross and (Path(capture["source"]).parent.name not in examples
+                  or capture["evidence"]!="QUALIFIED_PHYSICAL_PROFILE"):
+        cross={k:v for k,v in cross.items() if k!="short_actual_timeline"}
+    return capture | {"devices":devices,"cross_device":cross}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--runs", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--release", action="store_true",
+                   help="Keep all statistics and representative actual timeline excerpts.")
     args = p.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     profiles, failed, online = [], [], []
@@ -148,7 +182,9 @@ def main():
         data = read(path)
         if data.get("summary"):
             online.append(summarize_run(path,data))
-    write_json(args.out/"profiles.json",dict(captures=profiles,processing_failures=failed))
+    write_json(args.out/"profiles.json",dict(
+        captures=[for_release(x) for x in profiles] if args.release else profiles,
+        processing_failures=failed))
     write_csv(args.out/"online.csv",online)
     write_csv(args.out/"profiles.csv",[
         dict(source=x["source"],method=x["method"], layout=x["layout"],qps=x["qps"],k=x["k"],

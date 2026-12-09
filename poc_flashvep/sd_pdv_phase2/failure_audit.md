@@ -13,6 +13,10 @@ Raw paths are relative to `/home/esjung/external/sd-pdv-phase2-20261210`. This d
 | `runs/A3_window` | The maximum observer deviation was 6.98%. The output IDs matched. | Test launch callbacks and deferred collection output separately. |
 | `runs/A3_callbacks` | E2E p95 changed by 5.24%. This exceeds the 5% gate. | Retain the record. Defer synchronization and output to the end of the cohort. |
 | `runs/ind_k12_capture` | The graph and device records support stage attribution. The observer changed E2E p95 by 7.96%. | Do not claim its 69.17% Draft share as a qualified result. Test K8 separately. |
+| `runs/p32_short_stable` | The short-answer QA cohort kept the same outputs. The observer changed TTFT p95 by 5.11%. | Test an 18-second kernel-only window on the same short-answer task. It passed the full-cohort gate. Keep the previous window diagnostic. |
+| `runs/dflash_w4_medium_split_retry/pd` | The observer deviation was below 1%, but standalone TTFT p95 varied by 6.03%. | Keep this result diagnostic. Use the qualified low-load capture for the Verify-heavy case. |
+| `runs/dflash_feature_required` and `runs/dflash_feature_full_payload` | Both scopes recorded peer bytes and kept the output IDs. Both failed the full observer gate. | Report the byte contrast as diagnostic. Do not claim a device-time speedup. |
+| `runs/dflash_k_compare_7` and `runs/dflash_k_compare_15` | Both passed the latency and token gates. The receiver's CUPTI DMA records contained a peer endpoint outside its single visible CUDA context. | Do not assign peer bytes to a guessed device. Repeat the kernel comparison with an explicit kernel-only collector. |
 
 The short observation window does not relax the whole-cohort observer gate. The gate uses committed output tokens, not proposed tokens.
 
@@ -33,5 +37,8 @@ The process client uses the V0 engine loop behind the HTTP server. It kept the o
 - `eagle_check16`: all sampled output IDs matched, but split EAGLE3 accepted too few tokens. The split graph did not refresh the remote attention input buffers. `eagle_stage16` reproduced Native SD round and acceptance counts after the fix.
 - `AR_check16`: configuration validation rejected the per-request SD metrics flag without speculation. `AR_check16_retry` omits that flag for AR.
 - `replay_P_D`: the colocated Prefill interval had 27 measurements. This misses the minimum of 32. `replay_P_D_long` uses a longer interval and retains the same shapes.
+- `ind_round_cancel2/pd_v`: the NIXL handshake listener could not bind port 38401. Only this owned attempt was stopped. `ind_round_cancel_pdv` used a separate port below the ephemeral range and completed the state tests.
+- The first high-load dispatch had 72 manifest rows and needed 136. Manifest validation stopped it before any model worker started. The retry uses a new development manifest that excludes evaluation samples.
+- The initial P+D and P+V replay had large standalone P p95 drift. The settling runs hold the stages active for 2.5 seconds before recording each arm. They preserve the same replay boundaries.
 
 Some API logs show engine shutdown errors after the last response. A shutdown error does not establish an in-window failure. The per-arm receipts retain the offered count, completion status, and timing window.

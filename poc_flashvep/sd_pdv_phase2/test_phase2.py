@@ -7,6 +7,7 @@ from vllm.v1.kv_cache_interface import (
 )
 
 from .activity import intersects, merge, span
+from .confirmation import rank
 from .placement import device_descriptors, split_cache_layout
 
 
@@ -70,6 +71,16 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(d.tolist(),[[2,8],[13,18]])
         self.assertEqual(span(d),11)
         self.assertEqual(intersects(d,v),5)
+
+
+class RankTest(unittest.TestCase):
+    def test_keep_offered_loads_separate_and_exclude_bad_output(self):
+        def arm(qps, layout, goodput, e2e, exact=64):
+            return dict(name="run",workload="w4",qps=qps,layout=layout,goodput=goodput,
+                        e2e_ms=e2e,completed=64,offered=64,tokens_exact=exact)
+        rows=[arm(1,"agg",.99,600),arm(1,"pd",.98,500),arm(1,"pv_d",1.,100,63),
+              arm(3,"agg",2.,600),arm(3,"pd",1.8,400)]
+        self.assertEqual([(r["qps"],r["winner"]) for r in rank(rows)],[(1,"pd"),(3,"agg")])
 
 
 if __name__=="__main__":

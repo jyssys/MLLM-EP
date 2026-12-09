@@ -43,6 +43,10 @@ g++ -O2 -std=c++17 -shared -fPIC -pthread -I /usr/local/cuda/include \
 
 To review complete receipts, run `python -B -m poc_flashvep.sd_pdv_phase2.review --runs "$run_root/runs" --out "$run_root/review"`.
 
+The published `artifacts/` directory keeps aggregate CSV and JSON files. Use `--release` to regenerate a compact profile summary with representative device excerpts. The raw index locates the full server logs, request receipts, profiler records, and manifest hashes on the experiment host. Use `reservations.csv` to find the exact scoped launch command, CPU affinity, and GPU IDs. Use a new run directory and new ports for a new measurement.
+
+The short-answer QA capture uses `SD2_CUPTI_KERNEL_ONLY=1` with `SD2_CUPTI_DRIVER_ONLY=1`. It omits copy records. The feature and overlap captures keep peer-copy recording on.
+
 MineDraft uses its own vLLM 0.9.2 environment. Use `mine_online.py` for its native asynchronous process client. This ingress path is not HTTP. It obtains exact output IDs without requesting log probabilities.
 
 The figures and final report must identify unavailable or unqualified tests. Do not infer a capacity crossover from input length, acceptance, or a single-latency improvement.

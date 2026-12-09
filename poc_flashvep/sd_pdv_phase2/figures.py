@@ -11,7 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..sd_pdv_motivation_discovery.analyze import read
+from ..sd_pdv_motivation_discovery.analyze import greedy,read
 
 
 STAGE={"P":"#6489D0","D":"#299C83","V":"#D99A3B","AR":"#7866A8","MIX":"#8D737D",
@@ -21,9 +21,9 @@ COLORS=["#5C6471","#6489D0","#299C83","#D99A3B","#9475A1"]
 
 
 def save(root,figure,name,caption):
-    figure.text(.5,.025,caption,ha="center",fontsize=8,wrap=True)
+    figure.text(.5,-.06,caption,ha="center",fontsize=8,wrap=True)
     for ext in ("png","pdf"):
-        figure.savefig(root/f"{name}.{ext}",dpi=240,bbox_inches="tight")
+        figure.savefig(root/f"{name}.{ext}",dpi=240,bbox_inches="tight",pad_inches=.14)
     plt.close(figure)
 
 
@@ -64,7 +64,7 @@ def demand(root,readout):
         left+=vals
     names=[f"{x['method']} K{x['k']} / {x['workload']} / {x['layout']} / {x['qps']:g} req/s"
            for x in selected]
-    ax.set(title="Qualified GPU Demand in Native Speculative Serving",
+    ax.set(title="Qualified GPU Demand in Native and Split Speculative Serving",
            xlabel="Share of all kernel-active GPU-time (%)",yticks=y,yticklabels=names,xlim=(0,100))
     ax.invert_yaxis()
     ax.legend(loc="lower right",ncol=4)
@@ -141,10 +141,15 @@ def matched_bars(root,cases,raw):
         fig,grid=plt.subplots(2,2,figsize=(9.4,5.8),layout="constrained",sharex=False)
         for (case,row) in zip(items,grid,strict=True):
             rows={}
+            refs=[read(raw/link) for link in case.get("arms",{}).get("agg",[])]
             for key,links in case.get("arms",{}).items():
-                data=[read(raw/link)["summary"] for link in links]
-                if data and all(x["completed"]==x["offered"] for x in data):
-                    rows[key]=data
+                data=[read(raw/link) for link in links]
+                if data and len(data)==len(refs) and all(
+                        x["summary"]["completed"]==x["summary"]["offered"]
+                        and greedy(x,ref)["exact"]==x["summary"]["offered"]
+                        and all(x[k]==ref[k] for k in ("arrival_seed","qps","manifest_sha256","method","k"))
+                        for x,ref in zip(data,refs,strict=True)):
+                    rows[key]=[x["summary"] for x in data]
             for field,ax,axis_label in zip(("ttft_ms","tpot_ms"),row,
                                              ("TTFT p95 (ms)","TPOT p95 (ms/token)"),strict=True):
                 labels=list(rows)
@@ -157,6 +162,7 @@ def matched_bars(root,cases,raw):
                     ax.text(.5,.53,"No qualifying matched measurement",
                             transform=ax.transAxes,ha="center",fontsize=8)
                     ax.set_xticks([])
+                    ax.set_yticks([])
                 ax.set(title=case["id"]+": "+case["label"],ylabel=axis_label)
         fig.suptitle("Same-budget Placement Cases")
         save(root,fig,f"fig{family}_placement_cases",
@@ -187,6 +193,44 @@ def variation(root,path):
          "One development start per cell. Metric trade-offs do not establish an overall placement crossover.")
 
 
+def load_contrast(root,raw):
+    measurements={}
+    for run in ("dflash_high128_retry","dflash_low_same_prompts128","dflash_high_dual128"):
+        for path in sorted((raw/"runs"/run).glob("*/0*_0.json")):
+            data=read(path)
+            if data.get("summary") and data["summary"]["completed"]==data["summary"]["offered"]:
+                measurements[data["layout"],data["qps"]]=data
+    qs=sorted({q for _,q in measurements})
+    if len(qs)<2:
+        return
+    fig,axes=plt.subplots(2,2,figsize=(9.4,6),layout="constrained",sharex=True)
+    for field,unit,ax in zip(("ttft_ms","tpot_ms","e2e_ms","slo_req_s"),
+            ("TTFT p95 (ms)","TPOT p95 (ms/token)","E2E p95 (ms)","SLO goodput (req/s)"),
+            axes.ravel(),strict=True):
+        for color,layout in zip(COLORS,PLACEMENT):
+            vals=[]
+            for q in qs:
+                data=measurements.get((layout,q))
+                agg=measurements.get(("agg",q))
+                if (data and agg and data["manifest_sha256"]==agg["manifest_sha256"]
+                        and data["arrival_seed"]==agg["arrival_seed"]
+                        and greedy(data,agg)["exact"]==data["summary"]["offered"]):
+                    stat=data["summary"][field]
+                    vals.append(stat["p95"] if isinstance(stat,dict) else stat)
+                else:
+                    vals.append(np.nan)
+            if any(np.isfinite(vals)):
+                ax.plot(qs,vals,marker="o",color=color,label=PLACEMENT[layout])
+        ax.set_ylabel(unit)
+        ax.set_xticks(qs)
+    axes[0,0].legend(fontsize=8)
+    for ax in axes[-1]:
+        ax.set_xlabel("Configured offered load (req/s)")
+    fig.suptitle("DFlash K15: Same Requests at Different Offered Loads")
+    save(root,fig,"fig7b_matched_load",
+         "Two H100 GPUs; 128 requests per point. These are finite development cohorts, not capacity estimates.\n"
+         "Missing points were not qualified. Lines connect measured points only.")
+
 def device_timeline(root,profiles):
     captures=[]
     for run in profiles:
@@ -198,12 +242,7 @@ def device_timeline(root,profiles):
         names={uuid:i for i,uuid in enumerate(uuids)}
         for row in raw:
             row["line"]=names[row["gpu"]]
-        plan=read(Path(run["source"])/"plan.json")
-        indices={}
-        for worker in plan["servers"]:
-            indices[worker["uuid"]]=worker.get("physical_gpu",worker["gpu"])
-            if worker.get("draft_uuid"):
-                indices[worker["draft_uuid"]]=worker["draft_physical_gpu"]
+        indices=physical_labels(run)
         captures.append(dict(name=f"{run['method']} K{run['k']} / {run['workload']} / "
                                   f"{run['layout']} / {run['qps']:g} req/s",
                              evidence=run["evidence"], uuids=uuids,indices=indices,trace=raw))
@@ -249,6 +288,44 @@ can.onclick=e=>{
     (root/"device_timeline.html").write_text(page)
 
 
+def physical_labels(run):
+    plan=read(Path(run["source"])/"plan.json")
+    indices={}
+    for worker in plan["servers"]:
+        indices[worker["uuid"]]=worker.get("physical_gpu",worker["gpu"])
+        if worker.get("draft_uuid"):
+            indices[worker["draft_uuid"]]=worker["draft_physical_gpu"]
+    return indices
+
+
+def measured_excerpt(root,profiles):
+    trace=next((x for x in profiles if x["layout"]=="pv_d2"
+                and x["evidence"]=="QUALIFIED_PHYSICAL_PROFILE"
+                and (x.get("cross_device") or {}).get("short_actual_timeline")),None)
+    if trace is None:
+        return
+    names=physical_labels(trace)
+    fig,ax=plt.subplots(figsize=(9,2.3),layout="constrained")
+    for y,(uuid,index) in enumerate(sorted(names.items(),key=lambda x:x[1])):
+        intervals={}
+        for row in trace["cross_device"]["short_actual_timeline"]:
+            if row["gpu"]==uuid and row["start_ns"]<60e6:
+                first=row["start_ns"]/1e6
+                last=min(row["end_ns"]/1e6,60)
+                if last>first:
+                    intervals.setdefault(row["stage"],[]).append((first,last-first))
+        for stage,values in intervals.items():
+            ax.broken_barh(values,(y-.32,.64),color=STAGE.get(stage,STAGE["OTHER"]),lw=0)
+    ax.set(yticks=range(len(names)),yticklabels=[f"GPU {i}" for i in sorted(names.values())],
+           xlim=(0,60),xlabel="Time in device capture (ms)",
+           title="Measured Cross-Request Draft–Verify Execution")
+    ax.set_ylim(-.65,len(names)-.35)
+    ax.invert_yaxis()
+    save(root,fig,"fig1b_device_excerpt",
+         "Independent Draft K5, 4K/256, PV/D with two engines on the same GPU pair.\n"
+         "Actual CUPTI intervals. Blue: P. Green: D. Orange: V. Gray: other. Blank does not assert idle.")
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--raw",type=Path,required=True)
@@ -259,11 +336,13 @@ def main():
     a.out.mkdir(parents=True,exist_ok=True)
     profiles=read(a.review/"profiles.json")["captures"]
     basic_sequence(a.out)
+    measured_excerpt(a.out,profiles)
     demand(a.out,profiles)
     host_boundaries(a.out,a.raw)
     interference(a.out,a.raw)
     matched_bars(a.out,read(a.cases)["cases"],a.raw)
     variation(a.out,a.review/"online.csv")
+    load_contrast(a.out,a.raw)
     device_timeline(a.out,profiles)
 
 
