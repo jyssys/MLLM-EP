@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDV placement · measured host timeline</title>
+<style>
+  :root{color-scheme:light dark;--p:#da782a;--d:#3978ce;--v:#238f80;--pd:#805fb5}
+  body{margin:1.4em auto;padding:0 1em;max-width:72rem;font:15px system-ui,sans-serif}
+  header{max-width:72ch;margin-bottom:1em}
+  h1{font-size:1.45rem;margin-bottom:.3em}
+  p{margin:.35em 0}
+  fieldset{margin:.8em 0;border:1px solid currentColor;display:flex;gap:1em;flex-wrap:wrap}
+  label{display:flex;align-items:center;gap:.45em}
+  input,select{font:inherit}
+  svg{display:block;width:100%;overflow:visible}
+  .p{fill:var(--p)}.d{fill:var(--d)}.v{fill:var(--v)}.pd{fill:var(--pd)}
+  .muted{opacity:.72}.legend{display:flex;gap:1em;flex-wrap:wrap;font-size:.88em}
+  .legend i{display:inline-block;width:.9em;height:.7em;margin-right:.25em}
+  .lp{background:var(--p)}.ld{background:var(--d)}.lv{background:var(--v)}.lpd{background:var(--pd)}
+</style>
+<main>
+  <header>
+    <h1>Matched request timelines</h1>
+    <p id="case"></p>
+    <p class="muted">Measured host RPC intervals on assigned GPU endpoints. Bars include waiting and transfer. Gaps do not indicate GPU idleness.</p>
+  </header>
+  <fieldset>
+    <legend>Compare placements</legend>
+    <label>Placement <select id="placement"></select></label>
+    <label>Arrival index <select id="request"></select></label>
+    <label>Time cursor <input id="cursor" type="range" min="0" max="1" value="0" step=".001"></label>
+  </fieldset>
+  <div class="legend"><span><i class="lp"></i>Prefill</span><span><i class="ld"></i>Decode</span><span><i class="lpd"></i>Prefill + decode</span><span><i class="lv"></i>Verification</span></div>
+  <p id="summary" aria-live="polite"></p>
+  <svg id="plot" height="240" role="img" aria-label="Host request intervals arranged by assigned GPU and phase"></svg>
+</main>
+<script id="trace-data" type="application/json"><!-- TRACE DATA --></script>
+<script>
+const payload=JSON.parse(document.getElementById("trace-data").textContent);
+const plot=document.getElementById("plot"), placement=document.getElementById("placement");
+const request=document.getElementById("request"), cursor=document.getElementById("cursor");
+const summary=document.getElementById("summary");
+const names=["Agg DP2","P/DV","PV/D","PD/V"];
+const lanes={"Prefill":[0,"p"],"Decode":[1,"d"],"Prefill + decode":[1,"pd"],"Verification":[2,"v"]};
+const ns="http://www.w3.org/2000/svg";
+document.getElementById("case").textContent=payload.case;
+for(const n of names){const o=document.createElement("option");o.value=n;o.textContent=n;placement.append(o)}
+for(const [idx,val] of payload.indices.entries()){const o=document.createElement("option");o.value=idx;o.textContent=val+1;request.append(o)}
+placement.value="PV/D";
+function node(name,attrs,label){
+  const e=document.createElementNS(ns,name);
+  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+  if(label!==undefined)e.textContent=label;
+  plot.append(e);return e;
+}
+function draw(){
+  plot.replaceChildren();
+  const idx=Number(request.value), cohort=payload.layouts[placement.value], r=cohort.requests[idx];
+  const horizon=Math.max(...names.map(n=>{
+    const example=payload.layouts[n].requests[idx];
+    return Math.max(example.final_ms,...example.spans.map(s=>s[3]));
+  }));
+  const width=Math.max(260,plot.clientWidth), left=width<480?70:116, end=width-14, span=end-left;
+  const x=t=>left+span*t/horizon;
+  const line=(a,b,c,d,opacity)=>node("line",{x1:a,y1:b,x2:c,y2:d,stroke:"currentColor",opacity});
+  const text=(a,b,value)=>node("text",{x:a,y:b,fill:"currentColor","font-size":12},value);
+  const y=(gpu,role)=>30+99*cohort.gpus.indexOf(gpu)+22*role;
+  for(let j=0;j<=4;j++){
+    const t=horizon*j/4;line(x(t),13,x(t),199,.22);text(Math.min(x(t),end-21),219,(t/1e3).toFixed(1));
+  }
+  text(end-50,238,"Time (s)");
+  for(const gpu of cohort.gpus){
+    for(let i=0;i<3;i++)line(left,y(gpu,i)+8,end,y(gpu,i)+8,.13);
+    text(2,y(gpu,1)+10,"GPU "+gpu);
+  }
+  for(const [role,gpu,begin,finish,id] of r.spans){
+    const [track,color]=lanes[role];
+    const b=node("rect",{x:x(begin),y:y(gpu,track),height:15,width:Math.max(.4,x(finish)-x(begin)),class:color,opacity:.65});
+    const title=document.createElementNS(ns,"title");
+    title.textContent=role+" "+id+" · "+begin.toFixed(1)+"–"+finish.toFixed(1)+" ms";
+    b.append(title);
+  }
+  const at=Number(cursor.value)*horizon;
+  line(x(at),13,x(at),199,.8);
+  summary.textContent=placement.value+" · Final answer "+(r.final_ms/1e3).toFixed(3)+" s · Cursor "+(at/1e3).toFixed(3)+" s";
+}
+for(const field of [placement,request,cursor])field.addEventListener("input",draw);
+new ResizeObserver(draw).observe(plot);
+draw();
+</script>
+</html>
