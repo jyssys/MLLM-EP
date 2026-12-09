@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ..sd_pdv_motivation_discovery.analyze import greedy,read
+from .activity import intersection_intervals,merge
 
 
 STAGE={"P":"#6489D0","D":"#299C83","V":"#D99A3B","AR":"#7866A8","MIX":"#8D737D",
@@ -21,7 +22,11 @@ COLORS=["#5C6471","#6489D0","#299C83","#D99A3B","#9475A1"]
 
 
 def save(root,figure,name,caption):
-    figure.text(.5,-.06,caption,ha="center",fontsize=8,wrap=True)
+    figure.canvas.draw()
+    renderer=figure.canvas.get_renderer()
+    bottom=min(ax.get_tightbbox(renderer).y0 for ax in figure.axes)
+    y=figure.transFigure.inverted().transform((0,bottom))[1]-.09/figure.get_figheight()
+    figure.text(.5,y,caption,ha="center",va="top",fontsize=8,wrap=True)
     for ext in ("png","pdf"):
         figure.savefig(root/f"{name}.{ext}",dpi=240,bbox_inches="tight",pad_inches=.14)
     plt.close(figure)
@@ -101,6 +106,32 @@ def interference(root,raw):
          "The test does not separate device contention from context scheduling.")
 
 
+def verify_draft_by_method(root,raw):
+    sources=[("Independent K5","replay_D_V_settle"),
+             ("EAGLE3 K5","replay_D_V_eagle"),("DFlash K15","replay_D_V_dflash")]
+    if not all((raw/"runs"/name/"result.json").is_file() for _,name in sources):
+        return
+    fig,ax=plt.subplots(figsize=(7.8,3.6),layout="constrained")
+    ticks=np.arange(len(sources))
+    data=[read(raw/"runs"/name/"result.json")["summary"] for _,name in sources]
+    for role,delta in (("D",-.17),("V",.17)):
+        vals=[item.get(role,{}).get("p95_ratio",np.nan) for item in data]
+        bars=ax.bar(ticks+delta,vals,width=.31,color=STAGE[role],label=role)
+        for b,val,item in zip(bars,vals,data,strict=True):
+            if np.isfinite(val):
+                drift=item[role]["clean_drift"]
+                if drift>.05:
+                    b.set_hatch("//")
+                ax.text(b.get_x()+b.get_width()/2,val+.035,f"{val:.2f}×",ha="center",fontsize=8)
+    ax.axhline(1,ls="--",lw=1,color="#666666")
+    ax.set(xticks=ticks,xticklabels=[title for title,_ in sources],
+           ylabel="Colocated / standalone p95",ylim=(0,2.18),
+           title="Draft–Verify Coexistence Across Native Methods")
+    ax.legend()
+    save(root,fig,"fig3b_draft_verify_by_method",
+         "Fixed-work replay. Hatched: standalone p95 drift >5%. Methods keep different native K and shapes.")
+
+
 def host_boundaries(root,raw):
     labels,vals=[],[]
     for name in ("00_w4_0.json","01_w6_0.json"):
@@ -171,8 +202,10 @@ def matched_bars(root,cases,raw):
 
 def variation(root,path):
     rows=list(csv.DictReader(path.open()))
-    main=[x for x in rows if "_screen64/" in x["source"] and x["layout"] in ("agg","pd","pv_d","pd_v")
-          and int(x["completed"])==64]
+    selected=("_screen64/","ind_balanced_online32/","dflash_chat_math64/")
+    main=[x for x in rows if any(tag in x["source"] for tag in selected)
+          and x["layout"] in ("agg","pd","pv_d","pd_v")
+          and int(x["completed"])==int(x["offered"])]
     if not main:
         return
     regimes=sorted({(x["method"],x["workload"],x["qps"]) for x in main})
@@ -245,7 +278,8 @@ def device_timeline(root,profiles):
         indices=physical_labels(run)
         captures.append(dict(name=f"{run['method']} K{run['k']} / {run['workload']} / "
                                   f"{run['layout']} / {run['qps']:g} req/s",
-                             evidence=run["evidence"], uuids=uuids,indices=indices,trace=raw))
+                             evidence=run["evidence"], uuids=uuids,indices=indices,
+                             excerpt_ms=cross.get("excerpt_offset_ns",0)/1e6,trace=raw))
     if not captures:
         return
     doc=json.dumps(captures,separators=(",",":")).replace("</","<\\/")
@@ -267,7 +301,7 @@ let entries=[];
 sources.forEach((x,i)=>capture.add(new Option(x.name,i)));
 function draw(){
   const x=sources[+capture.value],offset=+position.value,span=+win.value;
-  document.getElementById("evidence").textContent=x.evidence+" | P = blue, D = green, V = orange";
+  document.getElementById("evidence").textContent=x.evidence+" | Excerpt starts "+x.excerpt_ms.toFixed(2)+" ms into the capture | P = blue, D = green, V = orange";
   ctx.clearRect(0,0,960,180);entries=[];ctx.font="13px system-ui";
   x.uuids.forEach((id,i)=>{ctx.fillStyle="#353944";ctx.fillText("GPU "+(x.indices[id]??id.slice(4,12)),3,43+i*45);});
   x.trace.forEach(t=>{
@@ -305,25 +339,40 @@ def measured_excerpt(root,profiles):
     if trace is None:
         return
     names=physical_labels(trace)
+    entries=trace["cross_device"]["short_actual_timeline"]
+    sources=sorted({row["source"] for row in entries})
+    ranges={}
+    for source in sources:
+        for role in ("D","V"):
+            values=[(row["start_ns"],row["end_ns"]) for row in entries
+                    if row["source"]==source and row["stage"]==role]
+            ranges[source,role]=merge([np.array(values,dtype=np.int64)]) if values else np.empty((0,2),dtype=np.int64)
+    shared=[(int(lo),int(hi)) for a in sources for b in sources if a!=b
+            for lo,hi in intersection_intervals(ranges[a,"D"],ranges[b,"V"])]
+    if not shared:
+        return
+    start=max(0,max(shared,key=lambda row:row[1]-row[0])[0]/1e6-10)
+    end=min(start+60,350)
     fig,ax=plt.subplots(figsize=(9,2.3),layout="constrained")
     for y,(uuid,index) in enumerate(sorted(names.items(),key=lambda x:x[1])):
         intervals={}
-        for row in trace["cross_device"]["short_actual_timeline"]:
-            if row["gpu"]==uuid and row["start_ns"]<60e6:
-                first=row["start_ns"]/1e6
-                last=min(row["end_ns"]/1e6,60)
+        for row in entries:
+            if row["gpu"]==uuid and row["start_ns"]<end*1e6:
+                first=max(row["start_ns"]/1e6,start)
+                last=min(row["end_ns"]/1e6,end)
                 if last>first:
                     intervals.setdefault(row["stage"],[]).append((first,last-first))
         for stage,values in intervals.items():
             ax.broken_barh(values,(y-.32,.64),color=STAGE.get(stage,STAGE["OTHER"]),lw=0)
     ax.set(yticks=range(len(names)),yticklabels=[f"GPU {i}" for i in sorted(names.values())],
-           xlim=(0,60),xlabel="Time in device capture (ms)",
+           xlim=(start,end),xlabel="Time in selected excerpt (ms)",
            title="Measured Cross-Request Draft–Verify Execution")
     ax.set_ylim(-.65,len(names)-.35)
     ax.invert_yaxis()
     save(root,fig,"fig1b_device_excerpt",
-         "Independent Draft K5, 4K/256, PV/D with two engines on the same GPU pair.\n"
-         "Actual CUPTI intervals. Blue: P. Green: D. Orange: V. Gray: other. Blank does not assert idle.")
+         f"Independent Draft K5, 4K/256, PV/D with two engines. Excerpt starts at "
+         f"{trace['cross_device'].get('excerpt_offset_ns',0)/1e6:.2f} ms in the capture.\n"
+         "Actual CUPTI intervals. Blue: P. Green: D. Orange: V. Purple: mixed. Blank does not assert idle.")
 
 
 def main():
@@ -340,6 +389,7 @@ def main():
     demand(a.out,profiles)
     host_boundaries(a.out,a.raw)
     interference(a.out,a.raw)
+    verify_draft_by_method(a.out,a.raw)
     matched_bars(a.out,read(a.cases)["cases"],a.raw)
     variation(a.out,a.review/"online.csv")
     load_contrast(a.out,a.raw)

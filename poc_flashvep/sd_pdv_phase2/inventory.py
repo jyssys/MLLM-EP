@@ -41,10 +41,19 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True)
     rows=[]
     replay=[]
+    observer_scopes=[]
     for run in sorted((args.root/"runs").iterdir()):
         if not run.is_dir():
             continue
         argv=read(run/"invocation.json").get("argv",[]) if (run/"invocation.json").is_file() else []
+        profiled="--profile" in argv and argv[argv.index("--profile")+1] in ("cupti","nsys")
+        for path in sorted(run.glob("*/plan.json")):
+            obs=path.parent
+            exports=len(list(obs.glob("gpu*.csv")))
+            if profiled or exports:
+                observer_scopes.append(dict(run=run.name,layout=obs.name,
+                                            cohort_receipts=len(list(obs.glob("0*_*.json"))),
+                                            exported_workers=exports))
         for path in sorted(run.glob("*/0*_*.json")):
             value=read_cohort(args.root,path,argv)
             if value:
@@ -69,9 +78,12 @@ def main():
         s["complete_arms"]+=bool(row["offered"] and row["offered"]==row["completed"])
     write_csv(args.out/"cohort_inventory.csv",rows)
     write_csv(args.out/"fixed_work_replay.csv",replay)
+    write_csv(args.out/"observer_attempts.csv",observer_scopes)
     write_json(args.out/"counts.json",dict(request_cohorts=sums,
                completed_fixed_work_roles=len({(r["run"],r["role"]) for r in replay}),
-               completed_fixed_work_runs=len({r["run"] for r in replay})))
+               completed_fixed_work_runs=len({r["run"] for r in replay}),
+               observer_scopes_entered=len(observer_scopes),
+               observer_scopes_with_export=sum(bool(x["exported_workers"]) for x in observer_scopes)))
 
 
 if __name__=="__main__":

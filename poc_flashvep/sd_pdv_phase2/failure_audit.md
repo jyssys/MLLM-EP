@@ -17,6 +17,8 @@ Raw paths are relative to `/home/esjung/external/sd-pdv-phase2-20261210`. This d
 | `runs/dflash_w4_medium_split_retry/pd` | The observer deviation was below 1%, but standalone TTFT p95 varied by 6.03%. | Keep this result diagnostic. Use the qualified low-load capture for the Verify-heavy case. |
 | `runs/dflash_feature_required` and `runs/dflash_feature_full_payload` | Both scopes recorded peer bytes and kept the output IDs. Both failed the full observer gate. | Report the byte contrast as diagnostic. Do not claim a device-time speedup. |
 | `runs/dflash_k_compare_7` and `runs/dflash_k_compare_15` | Both passed the latency and token gates. The receiver's CUPTI DMA records contained a peer endpoint outside its single visible CUDA context. | Do not assign peer bytes to a guessed device. Repeat the kernel comparison with an explicit kernel-only collector. |
+| `runs/k_kernel_dflash_7` and `runs/k_kernel_dflash_15` | In the first kernel-only NIXL run, the receiver reported a fatal CUDA launch error. The second run timed out in the profiled cohort. | Retain the completed clean arms and the failed captures. Use Agg to check K without the cross-process KV path. |
+| `runs/k_agg_dflash_7` and `runs/k_agg_dflash_15` | Both completed with matching K7/K15 output IDs. TTFT p95 observer deviations were 8.67% and 7.91%. | Do not promote either K-only comparison to qualified device demand. Keep the measured work counters. |
 
 The short observation window does not relax the whole-cohort observer gate. The gate uses committed output tokens, not proposed tokens.
 

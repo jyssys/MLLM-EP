@@ -35,7 +35,8 @@ def measured_window(path):
     coverage = (right-left)/(hi-lo)
     interval = {"zero": left, "rows": [{"done": right}]}
     mapped = all("activity_device_uuid" in tag for tag in tags)
-    combined = physical(traces,left,right,with_samples=True) if mapped else None
+    combined = physical(traces,left,right,with_samples=True,
+                        focus_overlap=profile["layout"]=="pv_d2") if mapped else None
     devices = (combined["devices"] if combined else
                {trace.stem: device_fast(trace, interval) for trace in traces})
     if len(devices)!=2 or (profile.get("runtime")=="split_device_v2" and not mapped):
@@ -66,6 +67,9 @@ def measured_window(path):
     valid = whole["passed"] and same_completions and device_ok and unknown <= .05 and coverage >= .98
     deployed = [x for x in profile["rows"] if left <= x["done"] < right and x["status"] == "OK"]
     emissions = sum(left <= t < right for row in profile["rows"] for t in row["token_times"])
+    peer_bytes=(sum(combined["peer_copy_activity_bytes"].values())
+                if combined and not combined["trace_errors"] and not tags[0].get("kernel_only")
+                else None)
     regime = [name+"-heavy" for name,s in shares.items() if s >= .5]
     if all(.20 <= share <= .45 for share in shares.values()):
         regime.append("balanced")
@@ -85,9 +89,14 @@ def measured_window(path):
         physical_shares=shares, exclusive_gpu_ns=total, regimes=regime,
         completed_in_same_time_window=len(deployed), committed_in_same_time_window=emissions,
         gpu_ms_per_emitted_token={role: active[role]/emissions/1e6 for role in shares} if emissions else None,
+        gpu_ms_per_window_completion={role: active[role]/len(deployed)/1e6 for role in shares}
+        if deployed else None,
+        peer_bytes_per_window_emitted_token=peer_bytes/emissions
+        if emissions and peer_bytes is not None else None,
         cohort_speculation=counters(profile), source_run=perf(profile),
         cross_device=(dict(kernel_wall_overlap_ns=combined["kernel_wall_overlap_ns"],
                            short_actual_timeline=combined["short_actual_timeline"],
+                           excerpt_offset_ns=combined["excerpt_offset_ns"],
                            peer_copy_activity_bytes=combined["peer_copy_activity_bytes"],
                            cross_engine_dv_overlap_ns=combined["cross_engine_dv_overlap_ns"],
                            trace_errors=combined["trace_errors"]) if combined else None),
@@ -125,6 +134,9 @@ def summarize_run(path, data):
         count = counters(data)
         result.update(acceptance=count["acceptance"], verify_rounds=count["rounds"],
                       proposed_tokens=count["proposed"], accepted_tokens=count["accepted"])
+        if result["committed"] and count["rounds"]:
+            result.update(proposed_per_committed=count["proposed"]/result["committed"],
+                          verify_rounds_per_committed=count["rounds"]/result["committed"])
     return result
 
 

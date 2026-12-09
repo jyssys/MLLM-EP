@@ -86,7 +86,23 @@ def unpack(path,left,right):
                 records=execs,intervals=np.column_stack((start,end)))
 
 
-def physical(paths,left,right,with_samples=False):
+def timeline_segments(data,source,start_ns,end_ns):
+    records,intervals=data["records"],data["intervals"]
+    in_excerpt=((records["kind"]==b"K")&(intervals[:,0]<end_ns)
+                &(intervals[:,1]>start_ns))
+    for local,uuid in data["mapping"].items():
+        device=in_excerpt&(records["device"]==local)
+        for marker in np.unique(data["markers"][device]):
+            keep=device&(data["markers"]==marker)
+            shapes=data["ranges"].get(int(marker),{}).get("shape") or {}
+            for first,last in merge([intervals[keep]]):
+                yield dict(gpu=uuid,start_ns=max(int(first),start_ns)-start_ns,
+                           end_ns=min(int(last),end_ns)-start_ns,
+                           stage=data["names"][data["labels"][keep][0]],requests=shapes.get("req",[]),
+                           range_id=int(marker),source=source)
+
+
+def physical(paths,left,right,with_samples=False,focus_overlap=False):
     unions=defaultdict(lambda: defaultdict(list))
     copies=defaultdict(dict)
     graph=defaultdict(lambda:[0,0])
@@ -95,6 +111,8 @@ def physical(paths,left,right,with_samples=False):
     peer=defaultdict(int)
     per_engine=defaultdict(list)
     segments=[]
+    excerpt_ns=int(left*1e9)
+    retained=[]
     for path in paths:
         x=unpack(path,left,right)
         if x["invalid"] or x["faults"]:
@@ -126,18 +144,6 @@ def physical(paths,left,right,with_samples=False):
                     compact=merge([x["intervals"][ix]])
                     unions[uuid][label].append(compact)
                     per_engine[(path.stem,label)].append(compact)
-                if with_samples and ix.any():
-                    # Keep a short real device timeline. Do not fabricate events for gaps.
-                    hit=ix&(x["intervals"][:,0]<int((left+.35)*1e9))
-                    for markers in np.unique(x["markers"][hit]):
-                        same=hit&(x["markers"]==markers)
-                        shape=x["ranges"].get(int(markers),{}).get("shape") or {}
-                        for first,last in merge([x["intervals"][same]]):
-                            segments.append(dict(
-                                gpu=uuid, start_ns=int(first)-int(left*1e9),
-                                end_ns=int(last)-int(left*1e9),stage=label,
-                                requests=shape.get("req",[]),range_id=int(markers),
-                                source=path.stem))
                 selected=r[use&device&(r["kind"]==b"M")]
                 for direction in np.unique(selected["graph"]):
                     key=f"{label}:{direction}"
@@ -146,6 +152,12 @@ def physical(paths,left,right,with_samples=False):
         seen=set(int(x) for x in np.unique(r["device"]))
         if not seen<=set(x["mapping"]):
             errors.append(dict(path=str(path),unmapped=sorted(seen-set(x["mapping"]))))
+        if with_samples:
+            if focus_overlap:
+                # Delay the short excerpt until we know where the two engines overlapped.
+                retained.append((x,path.stem))
+            else:
+                segments.extend(timeline_segments(x,path.stem,excerpt_ns,excerpt_ns+350_000_000))
     device_data, by_stage={},defaultdict(list)
     for uuid,parts in unions.items():
         pairs=[]
@@ -178,7 +190,14 @@ def physical(paths,left,right,with_samples=False):
     cross_engine=merge([
         intersection_intervals(merge(per_engine[(d,"D")]),merge(per_engine[(v,"V")]))
         for d in engines for v in engines if d!=v])
+    if retained:
+        if len(cross_engine):
+            lo=int(cross_engine[np.argmax(cross_engine[:,1]-cross_engine[:,0]),0])
+            excerpt_ns=max(excerpt_ns,min(lo-10_000_000,int(right*1e9)-350_000_000))
+        for data,source in retained:
+            segments.extend(timeline_segments(data,source,excerpt_ns,excerpt_ns+350_000_000))
     return dict(devices=device_data,trace_errors=errors,
                 kernel_wall_overlap_ns=overlapping,short_actual_timeline=segments,
+                excerpt_offset_ns=excerpt_ns-int(left*1e9),
                 peer_copy_activity_bytes=dict(peer),
                 cross_engine_dv_overlap_ns=span(cross_engine))
