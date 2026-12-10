@@ -45,7 +45,8 @@ PHASE5_LEDGER=/home/esjung/.venvs/looped-pd-abc/bin/python
 
 "$PHASE5_VLLM" -B -m unittest poc_flashvep.sd_pdv_phase5.test_phase5
 "$PHASE5_LEDGER" -B -m poc_flashvep.sd_pdv_phase5.review \
-  --root "$PHASE5_RAW" --out "$PHASE5_RAW/review_new" --physical
+  --root "$PHASE5_RAW" --out "$PHASE5_RAW/review_new" --physical \
+  --exclusions poc_flashvep/sd_pdv_phase5/artifacts_config/runtime_exclusions.json
 ```
 
 The `plans/*.json` files specify exact offered requests, arrival seeds, GPU
@@ -61,6 +62,18 @@ Use `figures.py` with the exported views and review directory. Its matched
 panels check both the prompt order and the offered arrival schedule. It
 does not interpolate unmeasured regions. Preserve the raw kernel traces
 outside Git and use the receipt index to verify them.
+
+The release includes the derived data needed to regenerate the published
+panels without server logs or a GPU:
+
+```bash
+ARTIFACTS=poc_flashvep/sd_pdv_phase5/artifacts
+REGISTRY=poc_flashvep/sd_pdv_phase5/artifacts_config
+"$PHASE5_LEDGER" -B -m poc_flashvep.sd_pdv_phase5.confirmation \
+  --analysis "$ARTIFACTS" --cells "$REGISTRY/matched_cells.json" --out /tmp/sd_pdv_phase5_confirmation
+"$PHASE5_LEDGER" -B -m poc_flashvep.sd_pdv_phase5.figures \
+  --analysis "$ARTIFACTS" --views "$REGISTRY/views.json" --out /tmp/sd_pdv_phase5_figures
+```
 
 The release contains the [evaluation tables and figures](artifacts/) and
 the [Korean research report](../reports/sd_pdv_phase5_runtime_equalization_and_strong_baseline_summary.md).

@@ -36,6 +36,27 @@ def option(argv,key,default=None):
     return argv[argv.index(key)+1] if key in argv else default
 
 
+def arrival_quartile_metrics(rows, violations):
+    """Separate offered cohorts from good completions in time bins."""
+    ordered=sorted(rows,key=lambda row:row["scheduled"])
+    good_done=[row["done"] for row,fail in zip(rows,violations,strict=True) if not fail]
+    cuts=[len(ordered)*i//4 for i in range(5)]
+    quarterly=[]
+    for start,stop in zip(cuts[:-1],cuts[1:],strict=True):
+        chunk=ordered[start:stop]
+        left=chunk[0]["scheduled"]
+        right=ordered[min(stop,len(ordered)-1)]["scheduled"]
+        out=summarize(chunk,left)
+        elapsed=right-left
+        in_bin=sum(left<=done<right for done in good_done)
+        quarterly.append(dict(offered=out["offered"],completed=out["completed"],
+                              slo_count=out["slo_count"],ttft_p95=out["ttft_ms"]["p95"],
+                              tpot_p95=out["tpot_ms"]["p95"],arrival_bin_s=elapsed,
+                              good_completions_during_bin=in_bin,
+                              goodput_during_arrivals=in_bin/elapsed if elapsed>0 else None))
+    return quarterly
+
+
 def serving_row(path,data,plan,inv):
     devices=registered_devices(plan)
     row=summarize_run(path,data)
@@ -56,17 +77,9 @@ def serving_row(path,data,plan,inv):
     row.update(drift)
     row.update(region.arrivals_analysis(clean,violations))
     row.update(region.pressure_segments(data,violations))
-    if row["offered_window_s"]>=180:
-        offered=sorted(data["rows"],key=lambda request:request["scheduled"])
-        cuts=[len(offered)*i//4 for i in range(5)]
-        quarterly=[]
-        for start,stop in zip(cuts[:-1],cuts[1:],strict=True):
-            chunk=offered[start:stop]
-            out=summarize(chunk,chunk[0]["scheduled"])
-            quarterly.append(dict(offered=out["offered"],completed=out["completed"],
-                                  slo_count=out["slo_count"],ttft_p95=out["ttft_ms"]["p95"],
-                                  tpot_p95=out["tpot_ms"]["p95"]))
-        row["arrival_quartile_metrics"]=json.dumps(quarterly,separators=(",",":"))
+    if row["offered_window_s"]>=180 and len(data["rows"])>=4:
+        row["arrival_quartile_metrics"]=json.dumps(
+            arrival_quartile_metrics(data["rows"],violations),separators=(",",":"))
     row.update(run=path.parent.parent.name,gpus=",".join(map(str,devices)),gpu_budget=len(devices),
                family=family(row["layout"]),evidence=evidence,
                split=data.get("split"),qps=data["qps"],arrival_seed=data.get("arrival_seed"),
@@ -165,7 +178,15 @@ def physical_receipt(path,plan):
         result=physical.shared_profile(path,plan|dict(servers=ranks))
     else:
         result=measure(path)
-    result.update(gpus=",".join(map(str,registered_devices(plan))),
+    devices={}
+    for worker in servers:
+        devices.update(zip(worker.get("target_uuids",(worker["uuid"],)),
+                           worker.get("target_physical_gpus",(worker["gpu"],)),strict=True))
+        if "draft_uuid" in worker:
+            devices[worker["draft_uuid"]]=worker["draft_physical_gpu"]
+        devices.update(zip(worker.get("draft_uuids",()),worker.get("draft_physical_gpus",()),
+                           strict=True))
+    result.update(gpus=",".join(map(str,registered_devices(plan))),physical_gpu_numbers=devices,
                   target_tp=max(s.get("target_tp",1) for s in servers),
                   launch_batch_shapes=launch_batch_shapes(path,servers),
                   copy_window=copy_window(path))

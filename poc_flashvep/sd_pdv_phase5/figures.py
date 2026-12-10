@@ -128,6 +128,8 @@ def timelines(out,profiles):
 
 
 def gpu_numbers(row):
+    if row.get("physical_gpu_numbers"):
+        return row["physical_gpu_numbers"]
     known={}
     path=Path(row["source"])/"plan.json"
     if path.is_file():
@@ -309,8 +311,10 @@ def pressure(out,rows,queues,query):
                      color=color,marker="o",label=label,linestyle=style)
         if row.get("arrival_quartile_metrics"):
             quartiles=json.loads(row["arrival_quartile_metrics"])
-            for ax,field in zip((axes[3],axes[4],axes[5]),("ttft_p95","tpot_p95","completed"),strict=True):
-                ax.plot(range(1,5),[x[field] for x in quartiles],
+            for ax,field in zip((axes[2],axes[3],axes[4],axes[5]),
+                                ("goodput_during_arrivals","ttft_p95","tpot_p95","completed"),
+                                strict=True):
+                ax.plot(range(1,5),[x.get(field) for x in quartiles],
                         color=color,marker="o",label=label,linestyle=style)
     axes[0].set(xlabel="Time since first offered request (s)",ylabel="Unfinished user requests")
     axes[1].set(xlabel="Arrival-order quartile",ylabel="SLO attainment (%)",xticks=[1,2,3,4])
@@ -319,32 +323,48 @@ def pressure(out,rows,queues,query):
             ax.legend(frameon=False,fontsize=8)
         else:
             no_data(ax)
-    bars(axes[2],pairs,"goodput","SLO goodput (req/s)")
-    for j,unit in enumerate(("TTFT p95 (ms)","TPOT p95 (ms/token)","Normal completions"),3):
+    for j,unit in enumerate(("Good completions during arrivals (req/s)","TTFT p95 (ms)",
+                             "TPOT p95 (ms/token)","Normal completions"),2):
         ax=axes[j]
         ax.set(xlabel="Arrival-order quartile",ylabel=unit,xticks=[1,2,3,4])
         if not ax.lines:
             no_data(ax)
     finish(fig,out,"09_sustained","Sustained open-loop serving",
-           "All offered requests remain in the SLO denominator. Quartiles use scheduled arrival order, not completion order.")
+           "The rate counts good completions within each arrival time bin, before drain. "
+           "The other quartile panels group requests by scheduled arrival.")
 
 
 def prefill_recovery(out,rows,groups):
     metrics=[("queue_wait_p_req_s","Prefill queue slope (req/s)"),
              ("queue_wait_d_req_s","Consumer queue slope (req/s)"),
              ("ttft_ms","TTFT p95 (ms)"),("goodput","SLO goodput (req/s)")]
-    fig,axes=plt.subplots(max(1,len(groups)),4,figsize=(13,max(3.2,len(groups)*3.0)),squeeze=False)
+    fig,axes=plt.subplots(max(1,len(groups)),5,figsize=(16,max(3.2,len(groups)*3.0)),squeeze=False)
     if not groups:
-        for ax,_ in zip(axes.flat,metrics,strict=True):
+        for ax in axes.flat:
             no_data(ax)
     for panels,group in zip(axes,groups):
         pairs=[find(rows,x) for x in group["arms"]]
         matched(pairs)
-        for ax,(key,unit) in zip(panels,metrics,strict=True):
+        for ax,(key,unit) in zip(panels[:4],metrics,strict=True):
             bars(ax,pairs,key,unit)
+        ax=panels[4]
+        for label,row in pairs:
+            if not row or not row.get("pressure_quartile_slo_count"):
+                continue
+            hit=json.loads(row["pressure_quartile_slo_count"])
+            total=json.loads(row["pressure_quartile_offered"])
+            held=row.get("eligible_for_placement_comparison")=="False"
+            ax.plot(range(1,5),[100*n/d for n,d in zip(hit,total,strict=True)],
+                    marker="o",linestyle="--" if held else "-",color=FAMILY[row["family"]],label=label)
+        if ax.lines:
+            ax.set(xlabel="Arrival-order quartile",ylabel="SLO attainment (%)",xticks=[1,2,3,4])
+            ax.legend(frameon=False,fontsize=6)
+        else:
+            no_data(ax,"No sustained comparison")
         panels[0].set_title(group["title"],loc="left",fontsize=10)
     finish(fig,out,"07_pdv_recovery","PD/V Prefill queue diagnosis",
-           "Queue slopes use the common middle arrival interval. An observed host queue does not identify GPU interference by itself.")
+           "Queue slopes use the common middle arrival interval. Hatched bars and dashed lines "
+           "mark correctness-held diagnostics.")
 
 
 def regions(out,rows,definitions):

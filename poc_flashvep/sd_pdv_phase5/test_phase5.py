@@ -16,6 +16,7 @@ from .actor_pipeline import Outstanding
 from .native_tp import put_flag,topology
 from .peer_control import layout,packed_cpu_reply,views
 from .ready_wait import wait_reply_or_native
+from .review import arrival_quartile_metrics
 from .shared_actor import collect_batch, patched_proposer, pinned_implementation
 from .serve import drop_prefill_spec_metrics,parse,wait_for_tp_release
 
@@ -153,3 +154,15 @@ class State(TestCase):
             wait_reply_or_native(state)
             self.assertEqual(state.idle_wakeups,1)
             self.assertEqual(receiver.recv(32),b"ready")
+
+
+class Sustained(TestCase):
+    def test_completion_rate_uses_wall_bins_not_offered_group_or_drain(self):
+        done=(3.,1.5,2.5,4.5,8.,5.5,6.5,7.5)
+        rows=[dict(scheduled=float(i),done=t) for i,t in enumerate(done)]
+        failures=[[],["tpot"],[],["ttft"],[],["ttft"],[],[]]
+        summary=dict(offered=2,completed=2,slo_count=1,ttft_ms={"p95":1},tpot_ms={"p95":2})
+        with patch(__package__+".review.summarize",return_value=summary):
+            result=arrival_quartile_metrics(rows,failures)
+        self.assertEqual([x["good_completions_during_bin"] for x in result],[0,2,0,1])
+        self.assertEqual([x["goodput_during_arrivals"] for x in result],[0.,1.,0.,1.])
