@@ -1,0 +1,112 @@
+"""Check group ownership and the pinned Draft queue boundary without GPUs."""
+
+from queue import Queue
+import socket
+from time import monotonic
+from types import SimpleNamespace
+from unittest import TestCase
+
+import torch
+
+from .actor_pipeline import Outstanding
+from .native_tp import put_flag,topology
+from .peer_control import layout,views
+from .ready_wait import wait_reply_or_native
+from .shared_actor import collect_batch, patched_proposer, pinned_implementation
+from .serve import wait_for_tp_release
+
+
+class Topology(TestCase):
+    def test_tp_times_dp(self):
+        self.assertEqual(topology("agg_tp2",list("4567")),
+                         [("agg",("4","5")),("agg",("6","7"))])
+
+    def test_native_pd_tp(self):
+        self.assertEqual(topology("pd_tp2",list("0123")),
+                         [("p",("0","1")),("d",("2","3"))])
+
+    def test_invalid_complete_group(self):
+        for ids in (list("012"),list("01234"),list("0122")):
+            with self.assertRaises(ValueError):
+                topology("agg_tp2",ids)
+
+    def test_release_wait_never_stops_unknown_process(self):
+        def occupied(_):
+            raise RuntimeError("Unknown device owner")
+        with self.assertRaisesRegex(RuntimeError,"Unknown"):
+            wait_for_tp_release(["0","1"],occupied,timeout=0)
+
+    def test_worker_override_preserves_one_flag(self):
+        cmd=["--worker-cls","native_trace"]
+        put_flag(cmd,"--worker-cls","tp")
+        put_flag(cmd,"--worker-cls","profiled_external")
+        self.assertEqual(cmd,["--worker-cls","profiled_external"])
+        with self.assertRaisesRegex(ValueError,"exactly one"):
+            put_flag(cmd+cmd,"--worker-cls","not_applied")
+
+
+class Collection(TestCase):
+    def test_fifo_does_not_take_another_target(self):
+        q = Queue()
+        first = (("propose",0),None,monotonic())
+        other = (("propose",1),None,monotonic())
+        q.put(other)
+        a = SimpleNamespace(policy="fifo")
+        self.assertEqual(collect_batch(first,q,[],None,a),[first])
+        self.assertEqual(q.get_nowait(),other)
+
+    def test_opportunistic_merge_retains_control_and_same_lane(self):
+        q = Queue()
+        backlog = []
+        first = (("propose",0),None,monotonic())
+        q.put((("trace",0),None,monotonic()))
+        q.put((("propose",0),None,monotonic()))
+        other = (("propose",1),None,monotonic())
+        q.put(other)
+        a = SimpleNamespace(policy="opportunistic",merge_us=0,lanes=2)
+        self.assertEqual(collect_batch(first,q,backlog,None,a),[first,other])
+        self.assertEqual([x[0][0] for x in backlog],["trace","propose"])
+
+    def test_pinned_implementation_seams(self):
+        self.assertTrue(callable(pinned_implementation()))
+        for enabled in (False,True):
+            self.assertTrue(callable(patched_proposer(enabled)))
+
+
+class State(TestCase):
+    def test_two_batches_and_no_stale_reply(self):
+        state=Outstanding()
+        state.add(("a","b"),1)
+        with self.assertRaisesRegex(RuntimeError,"Duplicate"):
+            state.add(("a",),2)
+        state.add(("c",),3)
+        with self.assertRaisesRegex(RuntimeError,"excess"):
+            state.add(("d",),4)
+        with self.assertRaisesRegex(RuntimeError,"does not match"):
+            state.done(("a",))
+        self.assertEqual(state.done(("b","a")),1)
+        self.assertEqual(state.ids,{"c"})
+
+    def test_typed_peer_views_preserve_strided_values(self):
+        source={"ids":torch.arange(9,dtype=torch.int64)[::2],
+                "kv":torch.arange(6,dtype=torch.int32).view(2,3).t()}
+        header,extent=layout(source)
+        raw=torch.empty(extent,dtype=torch.uint8)
+        restored=views(raw,header,extent)
+        for key,tensor in source.items():
+            restored[key].copy_(tensor)
+            self.assertTrue(torch.equal(restored[key],tensor))
+        with self.assertRaisesRegex(ValueError,"size"):
+            views(raw,header,extent+1)
+
+    def test_ready_wakeup_leaves_datagram_for_scheduler(self):
+        sender,receiver=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
+        with sender,receiver:
+            jobs=Outstanding()
+            jobs.add(("r",),1)
+            state=SimpleNamespace(ready_sock=receiver,outstanding=jobs,
+                                  idle_wait_s=0.,idle_wakeups=0)
+            sender.send(b"ready")
+            wait_reply_or_native(state)
+            self.assertEqual(state.idle_wakeups,1)
+            self.assertEqual(receiver.recv(32),b"ready")
