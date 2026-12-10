@@ -32,8 +32,15 @@ def number(row,key):
 
 
 def find(rows,query):
-    spec={k:str(v) for k,v in query.items() if k!="label"}
-    hits=[r for r in rows if all(r.get(k)==v for k,v in spec.items())]
+    spec={k:v for k,v in query.items() if k!="label"}
+
+    def same(row,key,value):
+        if isinstance(value,(int,float)) and not isinstance(value,bool):
+            actual=number(row,key)
+            return actual is not None and actual==value
+        return row.get(key)==str(value)
+
+    hits=[r for r in rows if all(same(r,k,v) for k,v in spec.items())]
     if len(hits)>1:
         raise ValueError(f"Specify one serving receipt: {query}")
     return (query.get("label") or query.get("layout") or query["run"],next(iter(hits),None))
@@ -182,7 +189,10 @@ def bars(ax,pairs,key,unit):
         if value is None:
             ax.text(i,0,"N/M",rotation=90,ha="center",va="bottom",color="#697482",fontsize=8)
             continue
-        ax.bar(i,value,width=.68,color=FAMILY.get(r.get("family"),"#607A93"))
+        held=r.get("eligible_for_placement_comparison")=="False"
+        ax.bar(i,value,width=.68,color=FAMILY.get(r.get("family"),"#607A93"),
+               hatch="///" if held else None,edgecolor="#47556A" if held else None,
+               alpha=.55 if held else 1)
     ax.set_xticks(range(len(pairs)),[label for label,_ in pairs],rotation=37,ha="right",fontsize=8)
     ax.set_ylabel(unit)
     ax.grid(axis="y",alpha=.20)
@@ -197,13 +207,15 @@ def comparison(out,rows,spec,stem,title,note):
         for ax,(_,unit) in zip(axes.flat,metrics,strict=True):
             no_data(ax)
             ax.set_ylabel(unit)
+    has_hold=False
     for panels,group in zip(axes,spec):
         pairs=[find(rows,x) for x in group["arms"]]
         matched(pairs)
+        has_hold |= any(r and r.get("eligible_for_placement_comparison")=="False" for _,r in pairs)
         for ax,(key,unit) in zip(panels,metrics,strict=True):
             bars(ax,pairs,key,unit)
         panels[0].set_title(group["title"],loc="left",fontsize=10)
-    finish(fig,out,stem,title,note)
+    finish(fig,out,stem,title,note+(" Hatched bars have a Runtime hold." if has_hold else ""))
 
 
 def batching(out,rows,src,query,context=None):
@@ -348,6 +360,8 @@ def regions(out,rows,definitions):
         elif group.get("correctness_hold") or any(
                 r and r.get("eligible_for_placement_comparison")=="False" for _,r in pairs):
             label,color="Runtime hold","#E4E7EC"
+            if ready:
+                label+="\nEligible leader: "+ready[0][0]
         elif not ready:
             label,color="All SLO-infeasible","#E4E7EC"
         elif len(ready)>1 and float(ready[1][1]["goodput"])>=.95*float(ready[0][1]["goodput"]):
