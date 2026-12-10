@@ -1,0 +1,84 @@
+[
+  {
+    "name": "dflash_3gpu_matched_natural",
+    "runs": [
+      "dflash_3g_high_native",
+      "dflash_3g_high_hybrids"
+    ],
+    "data_role": "direct matched high-load DFlash 3GPU eight-layout comparison"
+  },
+  {
+    "name": "dflash_3gpu_core_repaired",
+    "runs": [
+      "dflash_3g_hybrid_regions",
+      "dflash_3g_shared_graph_online",
+      "df_3g_multidraft_noind_n64"
+    ],
+    "run_layouts": {
+      "dflash_3g_hybrid_regions": [
+        "agg",
+        "1p_2dv",
+        "2p_1dv"
+      ]
+    },
+    "data_role": "frozen native arms, Graph shared Draft, and repaired physical routing on the same GPU set"
+  },
+  {
+    "name": "dflash_4gpu_matched_development",
+    "runs": [
+      "dflash_4g_native_regions",
+      "dflash_4g_other_regions",
+      "dflash_shared_4g_ipc_online"
+    ],
+    "data_role": "matched DFlash 4GPU family and ratio screening"
+  },
+  {
+    "name": "eagle_4gpu_matched_development",
+    "runs": [
+      "eagle_4g_native_regions",
+      "eagle_4g_other_regions",
+      "eagle_shared_4g_ipc_online",
+      "eagle_4g_3pd1v_online"
+    ],
+    "data_role": "matched EAGLE3 4GPU family and ratio screening"
+  },
+  {
+    "name": "dflash_4gpu_matched_pressure",
+    "runs": [
+      "dflash_4g_pressure_native",
+      "dflash_4g_pressure_hybrids"
+    ],
+    "data_role": "same high offered trace as 3GPU native and Hybrid screening"
+  },
+  {
+    "name": "dflash_2gpu_mediumlong_repaired",
+    "runs": ["dflash_2g_mediumlong_fixed", "dflash_2g_mediumlong_cache_repair"],
+    "run_layouts": {"dflash_2g_mediumlong_fixed": ["agg", "pd"]},
+    "data_role": "same 2GPU fixed-output prompts and trace after the split-device startup repair"
+  },
+  {
+    "name": "dflash_2gpu_short_repaired",
+    "runs": ["dflash_2g_short_fixed", "dflash_2g_short_cache_repair"],
+    "run_layouts": {"dflash_2g_short_fixed": ["agg", "pd"]},
+    "data_role": "same short/long fixed-output prompts and trace after the split-device startup repair"
+  },
+  {
+    "name": "dflash_recovery_sustained_s1",
+    "runs": ["dflash_ratio_recovery_w6"],
+    "run_layouts": {"dflash_ratio_recovery_w6": ["agg", "2p_1dv"]},
+    "repeat_group": "dflash_recovery_sustained",
+    "data_role": "first cold-server start restricted to the same SD controls as starts two and three; the broader first comparison remains a separate row"
+  },
+  {
+    "name": "dflash_pdv_ratio_confirm_s1",
+    "runs": ["dflash_pdv_ratio_target_s1"],
+    "run_layouts": {"dflash_pdv_ratio_target_s1": ["agg", "2p_1dv", "1pd_2v_replicas", "2pd_1v"]},
+    "repeat_group": "dflash_pdv_ratio_target",
+    "data_role": "same fixed PD/V and native SD arms as starts two and three; the wider first comparison remains separate"
+  },
+  {
+    "name": "dflash_4gpu_q95_sustained_native_and_pdv",
+    "runs": ["dflash_4g_sustained_w6", "dflash_4g_sustained_pd_v_w6"],
+    "data_role": "exact matched Q9.5 pressure trace and GPU 0–3. The 2PD/2V arm entered only after passing the separate long Greedy gate."
+  }
+]

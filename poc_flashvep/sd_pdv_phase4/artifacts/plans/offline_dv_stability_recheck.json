@@ -1,0 +1,52 @@
+{
+  "name": "offline_dv_stability_recheck",
+  "gpus": "3",
+  "cpu": "70-79",
+  "start_epoch": 1796892723.3156118,
+  "cutoff_epoch": 1796932323.3156118,
+  "data_role": "Offline D/V stability control; same shapes, more settling and longer sample. Keep original failing runs.",
+  "runs": [
+    {
+      "name": "dflash_replay_dv_recheck",
+      "module": "poc_flashvep.sd_pdv_phase2.interference",
+      "args": [
+        "--method",
+        "dflash",
+        "--k",
+        "15",
+        "--roles",
+        "D,V",
+        "--port",
+        "29380",
+        "--pool",
+        "/home/esjung/external/sd-pdv-discovery-20261210/manifests/w3.screen.json",
+        "--settle-s",
+        "4",
+        "--seconds",
+        "20"
+      ],
+      "env": {}
+    },
+    {
+      "name": "eagle_replay_dv_recheck",
+      "module": "poc_flashvep.sd_pdv_phase2.interference",
+      "args": [
+        "--method",
+        "eagle3",
+        "--k",
+        "5",
+        "--roles",
+        "D,V",
+        "--port",
+        "29390",
+        "--pool",
+        "/home/esjung/external/sd-pdv-discovery-20261210/manifests/w3.screen.json",
+        "--settle-s",
+        "4",
+        "--seconds",
+        "20"
+      ],
+      "env": {}
+    }
+  ]
+}

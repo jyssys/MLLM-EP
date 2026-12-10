@@ -1,0 +1,52 @@
+{
+  "name": "offline_pair_replay_first",
+  "gpus": "3",
+  "cpu": "66-71,72-79",
+  "start_epoch": 1796892723.3156118,
+  "cutoff_epoch": 1796932323.3156118,
+  "data_role": "OFFLINE_REPLAY; same w3 prompt Selection, actual Native proposer and verifier; never a serving arm.",
+  "runs": [
+    {
+      "name": "dflash_replay_pv",
+      "module": "poc_flashvep.sd_pdv_phase2.interference",
+      "args": [
+        "--method",
+        "dflash",
+        "--k",
+        "15",
+        "--roles",
+        "P,V",
+        "--port",
+        "29070",
+        "--pool",
+        "/home/esjung/external/sd-pdv-discovery-20261210/manifests/w3.screen.json",
+        "--settle-s",
+        "2.5",
+        "--seconds",
+        "14"
+      ],
+      "env": {}
+    },
+    {
+      "name": "eagle_replay_pd",
+      "module": "poc_flashvep.sd_pdv_phase2.interference",
+      "args": [
+        "--method",
+        "eagle3",
+        "--k",
+        "5",
+        "--roles",
+        "P,D",
+        "--port",
+        "29080",
+        "--pool",
+        "/home/esjung/external/sd-pdv-discovery-20261210/manifests/w3.screen.json",
+        "--settle-s",
+        "2.5",
+        "--seconds",
+        "14"
+      ],
+      "env": {}
+    }
+  ]
+}

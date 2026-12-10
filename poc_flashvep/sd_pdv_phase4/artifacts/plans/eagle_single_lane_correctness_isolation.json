@@ -1,0 +1,86 @@
+{
+  "name": "eagle_single_lane_correctness_isolation",
+  "gpus": "0,1,2",
+  "cpu": "0-63",
+  "start_epoch": 1796892723.3156118,
+  "cutoff_epoch": 1796932323.3156118,
+  "data_role": "Single-lane correctness diagnostic only. Both Draft weights load; all requests stay on one fixed Draft lane per run. Compare to existing same-trace AR; do not count as online 1:N or as a performance candidate.",
+  "runs": [
+    {
+      "name": "eagle_long_primary_lane_only",
+      "module": "poc_flashvep.sd_pdv_phase4.serve",
+      "args": [
+        "--method",
+        "eagle3",
+        "--k",
+        "5",
+        "--layouts",
+        "1pv_2d",
+        "--workloads",
+        "w1:1.0,w6:2.6",
+        "--pools",
+        "/home/esjung/external/sd-pdv-phase4-20261210/development",
+        "--split",
+        "screen",
+        "--port",
+        "48650",
+        "--n",
+        "16",
+        "--warm",
+        "8",
+        "--cap",
+        "0",
+        "--seed",
+        "453201",
+        "--monitor-memory",
+        "--cache",
+        "/home/esjung/external/sd-pdv-phase4-20261210/cache_eagle3",
+        "--batch-invariant",
+        "--correctness-only",
+        "--timeout",
+        "140"
+      ],
+      "env": {
+        "SD4_DIAGNOSTIC_LANE": "0"
+      }
+    },
+    {
+      "name": "eagle_long_secondary_lane_only",
+      "module": "poc_flashvep.sd_pdv_phase4.serve",
+      "args": [
+        "--method",
+        "eagle3",
+        "--k",
+        "5",
+        "--layouts",
+        "1pv_2d",
+        "--workloads",
+        "w1:1.0,w6:2.6",
+        "--pools",
+        "/home/esjung/external/sd-pdv-phase4-20261210/development",
+        "--split",
+        "screen",
+        "--port",
+        "48710",
+        "--n",
+        "16",
+        "--warm",
+        "8",
+        "--cap",
+        "0",
+        "--seed",
+        "453201",
+        "--monitor-memory",
+        "--cache",
+        "/home/esjung/external/sd-pdv-phase4-20261210/cache_eagle3",
+        "--batch-invariant",
+        "--correctness-only",
+        "--timeout",
+        "140"
+      ],
+      "env": {
+        "SD4_DIAGNOSTIC_LANE": "1"
+      }
+    }
+  ]
+}
