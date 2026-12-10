@@ -1,6 +1,8 @@
 """Check group ownership and the pinned Draft queue boundary without GPUs."""
 
 from queue import Queue
+import json
+from pathlib import Path
 import socket
 import sys
 from time import monotonic
@@ -50,7 +52,8 @@ class Topology(TestCase):
         command=["phase5","--gpus","0,1","--method","dflash","--layouts","agg",
                  "--port","10080","--out","/tmp/p5_parse_only","--pools","/tmp",
                  "--workloads","w4:2.5","--n","64"]
-        with patch.object(sys,"argv",command):
+        with (patch.object(sys,"argv",command),
+              patch.object(Path,"read_text",return_value=json.dumps({"rows":[{}]*80}))):
             args=parse()
         self.assertEqual(args.n,64)
         self.assertFalse(args.native_nccl_only)
