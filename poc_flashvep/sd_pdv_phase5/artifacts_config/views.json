@@ -1,0 +1,963 @@
+{
+  "physical": [
+    {
+      "source": "/home/esjung/external/sd-pdv-phase5-20261211/runs/eagle_pipe2_inv_physical_recovery_cli/pipe2_fixed",
+      "label": "EAGLE3 K5 · 2 GPUs · two cohorts"
+    },
+    {
+      "source": "/home/esjung/external/sd-pdv-phase5-20261211/runs/three_dflash_sync_shared_clc_control/2pv_1d",
+      "label": "DFlash K15 · 3 GPUs · synchronous shared Draft"
+    },
+    {
+      "source": "/home/esjung/external/sd-pdv-phase5-20261211/runs/three_dflash_shared_clc_batch_invariant_cli/2pv_1d",
+      "label": "DFlash K15 · 3 GPUs · asynchronous shared Draft"
+    },
+    {
+      "source": "/home/esjung/external/sd-pdv-phase5-20261211/runs/three_dflash_tp2_d_clc_inv_cli/pv_tp2_d",
+      "label": "DFlash K15 · 3 GPUs · TP2 + asynchronous Draft"
+    },
+    {
+      "source": "/home/esjung/external/sd-pdv-phase5-20261211/runs/three_dflash_sync_shared_graph_clc_full/2pv_1d",
+      "label": "DFlash K15 · chosen synchronous path with Draft Graph"
+    }
+  ],
+  "native": [
+    {
+      "title": "2 GPUs · DFlash K15 · 1K/512 · 3.75 req/s",
+      "arms": [
+        {
+          "run": "dflash_native2_strong_screen",
+          "layout": "agg",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Agg DP2"
+        },
+        {
+          "run": "dflash_native2_strong_screen",
+          "layout": "agg_tp2",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Agg TP2"
+        },
+        {
+          "run": "dflash_native2_strong_screen",
+          "layout": "pd",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Native P/DV"
+        }
+      ]
+    },
+    {
+      "title": "2 GPUs · DFlash K15 · 16K/128 · 1.50 req/s",
+      "arms": [
+        {
+          "run": "dflash_native2_strong_screen",
+          "layout": "agg",
+          "workload": "w1",
+          "qps": 1.5,
+          "label": "Agg DP2"
+        },
+        {
+          "run": "dflash_native2_strong_screen",
+          "layout": "agg_tp2",
+          "workload": "w1",
+          "qps": 1.5,
+          "label": "Agg TP2"
+        },
+        {
+          "run": "dflash_native2_strong_screen",
+          "layout": "pd",
+          "workload": "w1",
+          "qps": 1.5,
+          "label": "Native P/DV"
+        }
+      ]
+    },
+    {
+      "title": "4 GPUs · DFlash K15 · Natural EOS · 9.50 req/s",
+      "arms": [
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Agg DP4"
+        },
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Agg TP2×DP2"
+        },
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "2P/2DV TP1"
+        },
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "pd_tp2",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "P TP2 / DV TP2"
+        }
+      ]
+    },
+    {
+      "title": "2 GPUs · DFlash K15 · Natural EOS Math/Chat · 7.2 req/s",
+      "arms": [
+        {
+          "run": "dflash_two_math_chat_matched",
+          "layout": "agg",
+          "workload": "natural",
+          "qps": 7.2,
+          "label": "Agg DP2"
+        },
+        {
+          "run": "dflash_two_math_chat_matched",
+          "layout": "agg_tp2",
+          "workload": "natural",
+          "qps": 7.2,
+          "label": "Agg TP2"
+        },
+        {
+          "run": "dflash_two_math_chat_matched",
+          "layout": "pd",
+          "workload": "natural",
+          "qps": 7.2,
+          "label": "Native P/DV"
+        }
+      ]
+    },
+    {
+      "title": "4 GPUs · DFlash K15 · matched sustained N1792 · 9.50 req/s",
+      "arms": [
+        {
+          "label": "Native 2P/2DV",
+          "run": "matched_phase4_pdv_reproduction",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Agg SD TP2×DP2",
+          "run": "sustained4_native_sd_tp",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "P TP2 / DV TP2",
+          "run": "sustained4_native_sd_tp",
+          "layout": "pd_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Agg AR TP2×DP2",
+          "run": "sustained4_native_ar_tp2dp2",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        }
+      ]
+    },
+    {
+      "title": "2 GPUs · EAGLE3 K5 · Natural EOS · 3.60 req/s",
+      "arms": [
+        {
+          "label": "Agg DP2",
+          "run": "eagle_two_native_matched_pipeline_screen",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "Agg TP2",
+          "run": "eagle_two_native_matched_pipeline_screen",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "Native P/DV",
+          "run": "eagle_two_native_matched_pipeline_screen",
+          "layout": "pd",
+          "workload": "w6",
+          "qps": 3.6
+        }
+      ]
+    }
+  ],
+  "mine_star": [
+    {
+      "title": "2 GPUs · 1K/512 · 3.75 req/s",
+      "arms": [
+        {
+          "run": "dflash_two_gpu_actor_baselines",
+          "layout": "agg",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Agg DP2"
+        },
+        {
+          "run": "dflash_two_gpu_actor_baselines",
+          "layout": "pv_d",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Previous PV/D"
+        },
+        {
+          "run": "dflash_two_gpu_actor_twobatch",
+          "layout": "pv_shared_ref",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Actor two cohorts"
+        }
+      ]
+    },
+    {
+      "title": "3 GPUs · Natural EOS · 6.40 req/s",
+      "arms": [
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "2p_1dv",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Native 2P/1DV"
+        },
+        {
+          "run": "three_dflash_pipe2_vs_shared_async",
+          "layout": "pv_tp2_d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "TP2+Draft · two cohorts"
+        },
+        {
+          "run": "three_dflash_pipe2_vs_shared_async",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "2PV/1D · two cohorts"
+        },
+        {
+          "run": "three_dflash_star_graph_sync_screen",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "2PV/1D · Graph"
+        }
+      ]
+    },
+    {
+      "title": "5 GPUs · Natural EOS · 10.50 req/s",
+      "arms": [
+        {
+          "run": "five_dflash_native_dp_vs_pd",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "Native Agg DP5"
+        },
+        {
+          "run": "five_dflash_native_dp_vs_pd",
+          "layout": "2p_3dv",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "Native 2P/3DV"
+        },
+        {
+          "run": "five_dflash_tp_based_and_shared",
+          "layout": "pv_tp4_d",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "TP4 + Draft"
+        },
+        {
+          "run": "five_dflash_tp_based_and_shared",
+          "layout": "4pv_1d",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "4PV/1D · asynchronous"
+        },
+        {
+          "run": "five_shared_sync_screen",
+          "layout": "4pv_1d",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "4PV/1D · synchronous"
+        },
+        {
+          "label": "4PV/1D · Draft Graph",
+          "run": "five_star_native_draft_graph_matched",
+          "layout": "4pv_1d",
+          "workload": "w6",
+          "qps": 10.5
+        }
+      ]
+    },
+    {
+      "title": "2 GPUs · EAGLE3 K5 · Natural EOS · 3.60 req/s",
+      "arms": [
+        {
+          "label": "Native P/DV",
+          "run": "eagle_two_native_matched_pipeline_screen",
+          "layout": "pd",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "Previous PV/D",
+          "run": "eagle_two_pipeline_matched_screen",
+          "layout": "pv_d",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "Two cohorts · fixed",
+          "run": "eagle_two_pipeline_matched_screen",
+          "layout": "pipe2_fixed",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "Two cohorts · Prefill-aware",
+          "run": "eagle_two_pipeline_matched_screen",
+          "layout": "pipe2_balanced",
+          "workload": "w6",
+          "qps": 3.6
+        }
+      ]
+    }
+  ],
+  "batching": [
+    {
+      "run": "three_dflash_star_fifo_matched",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4,
+      "label": "FIFO"
+    },
+    {
+      "run": "three_dflash_star_bounded_matched",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4,
+      "label": "Bounded 250 μs"
+    },
+    {
+      "run": "three_dflash_star_large_window_cli",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4,
+      "label": "Bounded 1 ms"
+    },
+    {
+      "run": "three_dflash_star_opportunistic_cli",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4,
+      "label": "Opportunistic"
+    },
+    {
+      "run": "three_dflash_pipe2_vs_shared_async",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4,
+      "label": "Two cohorts"
+    },
+    {
+      "run": "three_dflash_star_graph_sync_screen",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4,
+      "label": "250 μs + Graph"
+    }
+  ],
+  "ablation": [
+    {
+      "title": "3 GPUs · DFlash K15 · Natural EOS · 6.40 req/s",
+      "arms": [
+        {
+          "run": "three_dflash_star_phase4_control",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Phase IV path"
+        },
+        {
+          "run": "three_dflash_star_bounded_matched",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Bounded 250 μs"
+        },
+        {
+          "run": "three_dflash_pipe2_vs_shared_async",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Two cohorts"
+        },
+        {
+          "run": "three_dflash_star_peer_medium_window_cli",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Peer control"
+        },
+        {
+          "run": "three_dflash_star_graph_sync_screen",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Native Draft Graph"
+        },
+        {
+          "run": "three_dflash_graph_async_screen",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Graph + two cohorts"
+        },
+        {
+          "run": "three_dflash_actor_host_reply_screen",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Graph + host reply"
+        }
+      ]
+    },
+    {
+      "title": "4 GPUs · DFlash K15 · matched Natural EOS N64 · 9.50 req/s",
+      "arms": [
+        {
+          "label": "Old 3PV/1D",
+          "run": "four_dflash_shared_runtime_screen",
+          "layout": "3pv_1d",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Graph 3PV/1D",
+          "run": "four_star_native_draft_graph_online",
+          "layout": "3pv_1d",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Agg SD TP2×DP2",
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        }
+      ]
+    }
+  ],
+  "pdv": [
+    {
+      "title": "4 GPUs · DFlash K15 · Natural EOS · 9.50 req/s",
+      "arms": [
+        {
+          "run": "matched_phase4_pdv_reproduction",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Native 2P/2DV"
+        },
+        {
+          "run": "matched_phase4_pdv_reproduction",
+          "layout": "2pd_2v",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Previous 2PD/2V"
+        }
+      ]
+    },
+    {
+      "title": "4 GPUs · matched Prefill token limits · N128",
+      "arms": [
+        {
+          "run": "four_dflash_pdv_prefill_2048",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Native · 2048"
+        },
+        {
+          "run": "four_dflash_pdv_prefill_2048",
+          "layout": "2pd_2v",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "PD/V · 2048"
+        },
+        {
+          "run": "four_dflash_pdv_prefill_8192",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Native · 8192"
+        },
+        {
+          "run": "four_dflash_pdv_prefill_8192",
+          "layout": "2pd_2v",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "PD/V · 8192"
+        },
+        {
+          "run": "four_dflash_pdv_prefill_16384",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Native · 16384"
+        },
+        {
+          "run": "four_dflash_pdv_prefill_16384",
+          "layout": "2pd_2v",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "PD/V · 16384"
+        }
+      ]
+    }
+  ],
+  "pressure": [
+    {
+      "label": "SD 2P/1DV",
+      "run": "sustained3_native_sd",
+      "layout": "2p_1dv",
+      "workload": "w6",
+      "qps": 6.4
+    },
+    {
+      "label": "Agg SD DP3",
+      "run": "sustained3_native_sd",
+      "layout": "agg",
+      "workload": "w6",
+      "qps": 6.4
+    },
+    {
+      "label": "Agg AR DP3",
+      "run": "sustained3_native_ar",
+      "layout": "agg",
+      "workload": "w6",
+      "qps": 6.4
+    },
+    {
+      "label": "Graph 2PV/1D",
+      "run": "sustained3_frozen_pv",
+      "layout": "2pv_1d",
+      "workload": "w6",
+      "qps": 6.4
+    }
+  ],
+  "regions": [
+    {
+      "title": "0.55 req/s · N32",
+      "arms": [
+        {
+          "run": "dflash_p32_native_equal_h100",
+          "layout": "agg",
+          "workload": "p32_short",
+          "qps": 0.55,
+          "label": "Agg DP2"
+        },
+        {
+          "run": "dflash_p32_native_equal_h100",
+          "layout": "agg_tp2",
+          "workload": "p32_short",
+          "qps": 0.55,
+          "label": "Agg TP2"
+        },
+        {
+          "run": "dflash_p32_native_equal_h100",
+          "layout": "pd",
+          "workload": "p32_short",
+          "qps": 0.55,
+          "label": "Native P/DV"
+        },
+        {
+          "run": "dflash_p32_native_equal_h100",
+          "layout": "pd_v",
+          "workload": "p32_short",
+          "qps": 0.55,
+          "label": "PD/V"
+        },
+        {
+          "run": "dflash_p32_actor_locality",
+          "layout": "pv_shared_ref",
+          "workload": "p32_short",
+          "qps": 0.55,
+          "label": "Graph PV/D"
+        }
+      ],
+      "budget": 2,
+      "scenario": "32K short answer"
+    },
+    {
+      "title": "3.75 req/s · N48",
+      "arms": [
+        {
+          "run": "dflash_requested_kv_equal40",
+          "layout": "agg",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Agg DP2"
+        },
+        {
+          "run": "dflash_requested_kv_equal40",
+          "layout": "pd",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "Native P/DV"
+        },
+        {
+          "run": "dflash_requested_kv_equal40",
+          "layout": "pv_d",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "PV/D"
+        },
+        {
+          "run": "dflash_requested_kv_equal40",
+          "layout": "pd_v",
+          "workload": "w4",
+          "qps": 3.75,
+          "label": "PD/V"
+        }
+      ],
+      "budget": 2,
+      "scenario": "1K/512"
+    },
+    {
+      "title": "14 req/s · N64",
+      "arms": [
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "agg",
+          "workload": "w4",
+          "qps": 14,
+          "label": "Agg DP3"
+        },
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "1p_2dv",
+          "workload": "w4",
+          "qps": 14,
+          "label": "Native 1P/2DV"
+        },
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "2p_1dv",
+          "workload": "w4",
+          "qps": 14,
+          "label": "Native 2P/1DV"
+        },
+        {
+          "run": "three_dflash_star_graph_sync_screen",
+          "layout": "2pv_1d",
+          "workload": "w4",
+          "qps": 14,
+          "label": "Graph PV/D"
+        },
+        {
+          "run": "three_dflash_pdv_ratio_online_screen",
+          "layout": "2pd_1v",
+          "workload": "w4",
+          "qps": 14,
+          "label": "2PD/1V"
+        }
+      ],
+      "budget": 3,
+      "scenario": "1K/512"
+    },
+    {
+      "title": "6.4 req/s · N64",
+      "arms": [
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Agg DP3"
+        },
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "1p_2dv",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Native 1P/2DV"
+        },
+        {
+          "run": "three_dflash_native_matched_screen",
+          "layout": "2p_1dv",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Native 2P/1DV"
+        },
+        {
+          "run": "three_dflash_star_graph_sync_screen",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "Graph PV/D"
+        },
+        {
+          "run": "three_dflash_pdv_ratio_online_screen",
+          "layout": "2pd_1v",
+          "workload": "w6",
+          "qps": 6.4,
+          "label": "2PD/1V"
+        }
+      ],
+      "budget": 3,
+      "scenario": "Natural EOS LongBench"
+    },
+    {
+      "title": "9.5 req/s · N64",
+      "arms": [
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Agg DP4"
+        },
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Agg TP2×DP2"
+        },
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Native 2P/2DV"
+        },
+        {
+          "run": "four_dflash_best_native_screen",
+          "layout": "pd_tp2",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Native P TP2 / DV TP2"
+        },
+        {
+          "run": "four_star_native_draft_graph_online",
+          "layout": "3pv_1d",
+          "workload": "w6",
+          "qps": 9.5,
+          "label": "Graph PV/D"
+        }
+      ],
+      "budget": 4,
+      "scenario": "Natural EOS LongBench"
+    },
+    {
+      "title": "10.5 req/s · N48",
+      "arms": [
+        {
+          "run": "five_dflash_native_dp_vs_pd",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "Agg DP5"
+        },
+        {
+          "run": "five_dflash_native_dp_vs_pd",
+          "layout": "2p_3dv",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "Native 2P/3DV"
+        },
+        {
+          "run": "five_dflash_native_dp_vs_pd",
+          "layout": "3p_2dv",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "Native 3P/2DV"
+        },
+        {
+          "run": "five_star_native_draft_graph_matched",
+          "layout": "4pv_1d",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "Graph PV/D"
+        },
+        {
+          "run": "five_dflash_tp_based_and_shared",
+          "layout": "pv_tp4_d",
+          "workload": "w6",
+          "qps": 10.5,
+          "label": "TP4 + Draft"
+        }
+      ],
+      "budget": 5,
+      "scenario": "Natural EOS LongBench"
+    },
+    {
+      "title": "3.6 req/s · N48",
+      "arms": [
+        {
+          "label": "Agg DP2",
+          "run": "dflash_requested_kv_equal40",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "Native P/DV",
+          "run": "dflash_requested_kv_equal40",
+          "layout": "pd",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "PV/D",
+          "run": "dflash_requested_kv_equal40",
+          "layout": "pv_d",
+          "workload": "w6",
+          "qps": 3.6
+        },
+        {
+          "label": "PD/V",
+          "run": "dflash_requested_kv_equal40",
+          "layout": "pd_v",
+          "workload": "w6",
+          "qps": 3.6
+        }
+      ],
+      "budget": 2,
+      "scenario": "Natural EOS LongBench"
+    },
+    {
+      "title": "6.4 req/s · N1280",
+      "arms": [
+        {
+          "label": "SD 2P/1DV",
+          "run": "sustained3_native_sd",
+          "layout": "2p_1dv",
+          "workload": "w6",
+          "qps": 6.4
+        },
+        {
+          "label": "Agg SD DP3",
+          "run": "sustained3_native_sd",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 6.4
+        },
+        {
+          "label": "Agg AR DP3",
+          "run": "sustained3_native_ar",
+          "layout": "agg",
+          "workload": "w6",
+          "qps": 6.4
+        },
+        {
+          "label": "Graph 2PV/1D",
+          "run": "sustained3_frozen_pv",
+          "layout": "2pv_1d",
+          "workload": "w6",
+          "qps": 6.4
+        }
+      ],
+      "budget": 3,
+      "scenario": "Natural EOS sustained"
+    },
+    {
+      "title": "9.5 req/s · N1792",
+      "arms": [
+        {
+          "label": "Native 2P/2DV",
+          "run": "matched_phase4_pdv_reproduction",
+          "layout": "2p_2dv",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Agg SD TP2×DP2",
+          "run": "sustained4_native_sd_tp",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "P TP2 / DV TP2",
+          "run": "sustained4_native_sd_tp",
+          "layout": "pd_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Agg AR TP2×DP2",
+          "run": "sustained4_native_ar_tp2dp2",
+          "layout": "agg_tp2",
+          "workload": "w6",
+          "qps": 9.5
+        },
+        {
+          "label": "Previous 2PD/2V",
+          "run": "matched_phase4_pdv_reproduction",
+          "layout": "2pd_2v",
+          "workload": "w6",
+          "qps": 9.5
+        }
+      ],
+      "budget": 4,
+      "scenario": "Natural EOS sustained"
+    },
+    {
+      "title": "17 req/s · N64",
+      "budget": 4,
+      "scenario": "1K/512",
+      "arms": [
+        {
+          "label": "Agg SD DP4",
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg",
+          "workload": "w4",
+          "qps": 17
+        },
+        {
+          "label": "Agg SD TP2×DP2",
+          "run": "four_dflash_best_native_screen",
+          "layout": "agg_tp2",
+          "workload": "w4",
+          "qps": 17
+        },
+        {
+          "label": "Native 2P/2DV",
+          "run": "four_dflash_best_native_screen",
+          "layout": "2p_2dv",
+          "workload": "w4",
+          "qps": 17
+        },
+        {
+          "label": "P TP2 / DV TP2",
+          "run": "four_dflash_best_native_screen",
+          "layout": "pd_tp2",
+          "workload": "w4",
+          "qps": 17
+        },
+        {
+          "label": "Graph 3PV/1D",
+          "run": "four_star_native_draft_graph_online",
+          "layout": "3pv_1d",
+          "workload": "w4",
+          "qps": 17
+        }
+      ]
+    }
+  ],
+  "batching_context": "3 GPUs, DFlash K15, Natural EOS LongBench, 6.4 requests/s, N64."
+}
