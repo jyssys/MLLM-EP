@@ -298,9 +298,18 @@ def main():
     p.add_argument("--root",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--physical",action="store_true")
+    p.add_argument("--exclusions",type=Path,help="Explicit Runtime holds. Keep raw SLO metrics.")
     a=p.parse_args()
     a.out.mkdir(parents=True)
     online,queues,batches,gates,failures,profiles,weights=read_all(a.root,a.physical)
+    rules=read(a.exclusions) if a.exclusions else []
+    for row in online:
+        if row["evidence"] not in ("NATIVE_ONLINE_MEASURED","CUSTOM_ONLINE_MEASURED"):
+            continue
+        matching=[r for r in rules if all(row[k]==v for k,v in r["match"].items())]
+        row["eligible_for_placement_comparison"]=not matching
+        if matching:
+            row["runtime_hold"]=" | ".join(r["reason"] for r in matching)
     for name,rows in (("serving",online),("queues",queues),("draft_batches",batches),
                       ("physical",[physical.profile_row(p) for p in profiles])):
         if rows:

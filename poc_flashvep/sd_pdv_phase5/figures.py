@@ -336,16 +336,17 @@ def prefill_recovery(out,rows,groups):
 
 
 def regions(out,rows,definitions):
-    fig,ax=plt.subplots(figsize=(10,4))
     entries=[]
-    for i,group in enumerate(definitions):
+    for group in definitions:
         pairs=[find(rows,x) for x in group["arms"]]
         matched(pairs)
-        ready=[(n,r) for n,r in pairs if r and r["eligibility_at_least_90"]=="True"]
+        ready=[(n,r) for n,r in pairs if r and r["eligibility_at_least_90"]=="True"
+               and r.get("eligible_for_placement_comparison")!="False"]
         ready.sort(key=lambda p:-float(p[1]["goodput"]))
         if any(r is None for _,r in pairs):
             label,color="Unmeasured","#E4E7EC"
-        elif group.get("correctness_hold"):
+        elif group.get("correctness_hold") or any(
+                r and r.get("eligible_for_placement_comparison")=="False" for _,r in pairs):
             label,color="Runtime hold","#E4E7EC"
         elif not ready:
             label,color="All SLO-infeasible","#E4E7EC"
@@ -355,16 +356,38 @@ def regions(out,rows,definitions):
             label,r=ready[0]
             color=FAMILY[r["family"]]
             label+="\nScreen leader" if group.get("screen",True) else "\nConfirmed"
-        entries.append((i,group["title"],label,color))
-    for i,title,label,color in entries:
-        ax.add_patch(Rectangle((i-.49,-.45),.98,.90,facecolor=color,alpha=.45,edgecolor="white"))
-        ax.text(i,0,label,ha="center",va="center",fontsize=9)
-    if entries:
-        ax.set(xlim=(-.5,len(entries)-.5),ylim=(-.5,.5))
-        ax.set_xticks(range(len(entries)),[x[1] for x in entries],rotation=28,ha="right",fontsize=8)
-        ax.set_yticks([])
+        entries.append((group,label,color))
+    if entries and all("budget" in g and "scenario" in g for g,_,_ in entries):
+        budgets=sorted({g["budget"] for g,_,_ in entries})
+        scenarios=list(dict.fromkeys(g["scenario"] for g,_,_ in entries))
+        lookup={(g["budget"],g["scenario"]):(g["title"],label,color) for g,label,color in entries}
+        if len(lookup)!=len(entries):
+            raise ValueError("One registered region status per budget and scenario.")
+        fig,ax=plt.subplots(figsize=(max(8,2.4*len(scenarios)),.8*len(budgets)+2.1))
+        for y,budget in enumerate(budgets):
+            for x,scenario in enumerate(scenarios):
+                title,label,color=lookup.get((budget,scenario),("","Unmeasured","#EEF0F3"))
+                ax.add_patch(Rectangle((x-.49,y-.49),.98,.98,facecolor=color,alpha=.42,edgecolor="white"))
+                ax.text(x,y-.11 if title else y,label,ha="center",va="center",fontsize=8)
+                if title:
+                    ax.text(x,y+.33,title,ha="center",va="center",fontsize=7,color="#47556A")
+        ax.set(xlim=(-.5,len(scenarios)-.5),ylim=(len(budgets)-.5,-.5))
+        ax.set_xticks(range(len(scenarios)),scenarios,fontsize=8)
+        ax.set_yticks(range(len(budgets)),[str(x) for x in budgets],fontsize=8)
+        ax.set_ylabel("Physical GPUs")
+        ax.tick_params(length=0)
     else:
-        no_data(ax)
+        fig,ax=plt.subplots(figsize=(10,4))
+        for i,(_,label,color) in enumerate(entries):
+            ax.add_patch(Rectangle((i-.49,-.45),.98,.90,facecolor=color,alpha=.45,edgecolor="white"))
+            ax.text(i,0,label,ha="center",va="center",fontsize=9)
+        if entries:
+            ax.set(xlim=(-.5,len(entries)-.5),ylim=(-.5,.5))
+            ax.set_xticks(range(len(entries)),[x[0]["title"] for x in entries],
+                          rotation=28,ha="right",fontsize=8)
+            ax.set_yticks([])
+        else:
+            no_data(ax)
     finish(fig,out,"10_regions","Registered architecture regions",
            "Same GPU budget and request trace within each cell. A screen leader is not an independently confirmed winner.")
 

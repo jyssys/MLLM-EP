@@ -20,6 +20,8 @@ def one_receipt(rows,entry,cell):
                and int(r["offered"])==cell["offered"] and r["evidence"] in ONLINE]
     if len(selection)!=1:
         raise ValueError(f"{cell['name']}: expected one serving receipt for {entry}; got {len(selection)}")
+    if selection[0].get("eligible_for_placement_comparison")=="False":
+        raise ValueError(f"{cell['name']}: a Runtime hold excludes {entry}")
     return selection[0]
 
 
