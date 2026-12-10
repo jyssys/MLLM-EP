@@ -2,9 +2,11 @@
 
 from queue import Queue
 import socket
+import sys
 from time import monotonic
 from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 
 import torch
 
@@ -13,7 +15,7 @@ from .native_tp import put_flag,topology
 from .peer_control import layout,views
 from .ready_wait import wait_reply_or_native
 from .shared_actor import collect_batch, patched_proposer, pinned_implementation
-from .serve import wait_for_tp_release
+from .serve import parse,wait_for_tp_release
 
 
 class Topology(TestCase):
@@ -43,6 +45,15 @@ class Topology(TestCase):
         self.assertEqual(cmd,["--worker-cls","profiled_external"])
         with self.assertRaisesRegex(ValueError,"exactly one"):
             put_flag(cmd+cmd,"--worker-cls","not_applied")
+
+    def test_native_control_does_not_consume_request_count(self):
+        command=["phase5","--gpus","0,1","--method","dflash","--layouts","agg",
+                 "--port","10080","--out","/tmp/p5_parse_only","--pools","/tmp",
+                 "--workloads","w4:2.5","--n","64"]
+        with patch.object(sys,"argv",command):
+            args=parse()
+        self.assertEqual(args.n,64)
+        self.assertFalse(args.native_nccl_only)
 
 
 class Collection(TestCase):

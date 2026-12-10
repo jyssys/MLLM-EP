@@ -40,7 +40,8 @@ def wait_for_tp_release(devices, check, timeout=20):
 
 
 def parse():
-    own = argparse.ArgumentParser(add_help=False)
+    # Do not consume Phase IV's --n as an abbreviation of --native-nccl-only.
+    own = argparse.ArgumentParser(add_help=False,allow_abbrev=False)
     own.add_argument("--layouts", required=True)
     own.add_argument("--draft-tp", choices=("default", "one", "match"), default="default")
     own.add_argument("--shared-policy",choices=("phase4","fifo","opportunistic","bounded","adaptive"),
