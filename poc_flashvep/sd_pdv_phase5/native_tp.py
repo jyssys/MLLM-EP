@@ -9,22 +9,24 @@ NATIVE_TP = {
     "agg_tp2": ("agg", 2),
     "agg_tp4": ("agg", 4),
     "agg_tp8": ("agg", 8),
-    "pd_tp2": ("pd", 2),
+    "pd_tp2": ("pd", (2,2)),
+    "pd_p_tp2": ("pd", (2,1)),
+    "pd_dv_tp2": ("pd", (1,2)),
 }
 
 
 def topology(layout, gpus):
     family, tp = NATIVE_TP[layout]
-    if len(gpus) % tp or len(set(gpus)) != len(gpus):
+    if len(set(gpus)) != len(gpus):
         raise ValueError("The physical GPUs must form disjoint, complete TP groups.")
-    groups = [tuple(gpus[i:i+tp]) for i in range(0, len(gpus), tp)]
     if family == "pd":
-        if len(groups) != 2:
-            raise ValueError("Use one equal-sized TP group per Native P/DV stage.")
-        roles = ("p", "d")
-    else:
-        roles = ("agg",) * len(groups)
-    return list(zip(roles, groups, strict=True))
+        p_tp,dv_tp=tp
+        if len(gpus)!=p_tp+dv_tp:
+            raise ValueError("Use one complete TP group per Native P/DV stage.")
+        return [("p",tuple(gpus[:p_tp])),("d",tuple(gpus[p_tp:]))]
+    if len(gpus)%tp:
+        raise ValueError("The physical GPUs must form complete TP groups.")
+    return [("agg",tuple(gpus[i:i+tp])) for i in range(0,len(gpus),tp)]
 
 
 def replace_flag(command, flag, value):

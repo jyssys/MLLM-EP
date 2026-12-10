@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from html import escape
 import json
 from pathlib import Path
 
@@ -97,14 +98,7 @@ def timelines(out,profiles):
         excerpt=row.get("actual_excerpt") or {"segments":row["cross_device"]["short_actual_timeline"]}
         trace=excerpt["segments"]
         devices=sorted(set(s["gpu"] for s in trace))
-        known={}
-        path=Path(row["source"])/"plan.json"
-        if path.is_file():
-            for worker in json.loads(path.read_bytes())["servers"]:
-                known.update(zip(worker.get("target_uuids",[worker["uuid"]]),
-                                 worker.get("target_physical_gpus",[worker["gpu"]]),strict=True))
-                if "draft_uuid" in worker:
-                    known[worker["draft_uuid"]]=worker["draft_physical_gpu"]
+        known=gpu_numbers(row)
         for index,gpu in enumerate(devices):
             for item in (s for s in trace if s["gpu"]==gpu):
                 color=ROLE[labels.get(item["stage"],"Other")]
@@ -114,6 +108,7 @@ def timelines(out,profiles):
                                            else str(uid)[:12] for uid in devices])
         ax.set_xlabel("Time within selected excerpt (ms)")
         ax.set_ylabel("Physical GPU")
+        ax.set_facecolor("#F1F3F6")
         title=row.get("display") or f"{row['layout']} · {row['method']} K{row['k']}"
         ax.set_title(title+" · "+row["evidence"].replace("_"," ").title(),loc="left",fontsize=10)
     if not profiles:
@@ -121,7 +116,64 @@ def timelines(out,profiles):
     fig.legend([Line2D([],[],color=ROLE[k],lw=6) for k in ("P","D","V","Mixed","Other")],
                ["P","D","V","Mixed","Other"],loc="upper right",ncols=5,frameon=False)
     finish(fig,out,"02_physical_overlap","Draft and Verify on physical GPUs",
-           "CUPTI intervals, not host RPC intervals. Diagnostic captures do not qualify. Raw ranges retain request IDs.")
+           "CUPTI intervals, not host RPC intervals. These excerpts show an overlap event, not its frequency.")
+    interactive_trace(out,profiles)
+
+
+def gpu_numbers(row):
+    known={}
+    path=Path(row["source"])/"plan.json"
+    if path.is_file():
+        for worker in json.loads(path.read_bytes())["servers"]:
+            known.update(zip(worker.get("target_uuids",[worker["uuid"]]),
+                             worker.get("target_physical_gpus",[worker["gpu"]]),strict=True))
+            if "draft_uuid" in worker:
+                known[worker["draft_uuid"]]=worker["draft_physical_gpu"]
+    return known
+
+
+def interactive_trace(out,profiles):
+    chunks=["<!doctype html><html lang='en'><meta charset='utf-8'>",
+            "<title>Physical GPU traces</title><style>"
+            "body{font:16px system-ui;color:#243042;max-width:1120px;margin:3em auto;padding:0 1em}"
+            "details{border-top:1px solid #ced7e4;padding:1em 0} summary{cursor:pointer}"
+            "svg{display:block;width:100%;margin-top:1em} rect:hover{stroke:#272a30;stroke-width:1}"
+            "</style><h1>Physical GPU traces</h1>",
+            "<p>Measured CUPTI excerpts. Expand a capture and hover over an interval to inspect its GPU, "
+            "stage, range ID, and requests. Ranges do not show host wait time.</p>"]
+    for row in profiles:
+        excerpt=row.get("actual_excerpt") or {"segments":row["cross_device"]["short_actual_timeline"]}
+        segments=excerpt["segments"]
+        end=max((s["end_ns"] for s in segments),default=0)
+        if not end:
+            continue
+        known=gpu_numbers(row)
+        ids=sorted({s["gpu"] for s in segments},key=lambda v:str(known.get(v,v)))
+        height=60+42*len(ids)
+        title=row.get("display") or f"{row['layout']} / {row['method']} K{row['k']}"
+        chunks.append(f"<details><summary>{escape(title)} — {escape(row['evidence'])}</summary>"
+                      f"<svg role='img' aria-label='GPU kernel timeline' viewBox='0 0 1010 {height}'>")
+        for index,uid in enumerate(ids):
+            y=18+42*index
+            gpu="GPU "+str(known[uid]) if uid in known else str(uid)[:12]
+            chunks.append(f"<text x='4' y='{y+19}'>{escape(gpu)}</text>")
+            for s in (x for x in segments if x["gpu"]==uid):
+                color=ROLE.get(s["stage"],ROLE["Mixed"] if "MIX" in s["stage"] else ROLE["Other"])
+                start,stop=s["start_ns"],s["end_ns"]
+                label=(f"{gpu} · {s['stage']} · {start/1e6:.5f}–{stop/1e6:.5f} ms "
+                       f"· range {s.get('range_id','unknown')} · "
+                       +", ".join(map(str,s.get("requests",[]))))
+                chunks.append(f"<rect x='{110+870*start/end:.5f}' y='{y}' "
+                              f"width='{870*(stop-start)/end:.5f}' height='29' fill='{color}'>"
+                              f"<title>{escape(label)}</title></rect>")
+        for tick in range(6):
+            x=110+tick*174
+            chunks.append(f"<text x='{x}' y='{height-18}' text-anchor='middle'>"
+                          f"{tick*end/5e6:.2f}</text>")
+        chunks.append(f"<text x='545' y='{height-1}' text-anchor='middle'>Time in excerpt (ms)</text>"
+                      "</svg></details>")
+    chunks.append("</html>")
+    (out/"02_physical_overlap.html").write_text("\n".join(chunks),encoding="utf-8")
 
 
 def bars(ax,pairs,key,unit):
@@ -154,7 +206,7 @@ def comparison(out,rows,spec,stem,title,note):
     finish(fig,out,stem,title,note)
 
 
-def batching(out,rows,src,query):
+def batching(out,rows,src,query,context=None):
     pairs=[]
     for item in query:
         label,row=find(rows,item)
@@ -164,8 +216,8 @@ def batching(out,rows,src,query):
                    "merge_pct":100*float(batch["merge_fraction"]),
                    "weighted_pct":100*float(batch["request_weighted_merge_fraction"])}
         pairs.append((label,batch))
-    fig,axes=plt.subplots(1,4,figsize=(12.8,3.8))
-    for ax,key,unit in zip(axes,("merge_pct","weighted_pct","batch_p95","queue_wait_p95_ms"),
+    fig,axes=plt.subplots(1,5,figsize=(16.2,4.5))
+    for ax,key,unit in zip(axes[:4],("merge_pct","weighted_pct","batch_p95","queue_wait_p95_ms"),
                           ("Merged batches (%)","Rows in merged batches (%)",
                            "Draft batch p95 (requests)","Draft queue wait p95 (ms)"),strict=True):
         if pairs:
@@ -173,8 +225,21 @@ def batching(out,rows,src,query):
         else:
             no_data(ax)
             ax.set_ylabel(unit)
+    ax=axes[-1]
+    for label,row in pairs:
+        if row and row.get("batch_size_histogram"):
+            hist={int(k):v for k,v in json.loads(row["batch_size_histogram"]).items()}
+            total=sum(hist.values())
+            sizes=list(range(1,max(hist)+1))
+            ax.step(sizes,[100*hist.get(n,0)/total for n in sizes],where="mid",label=label)
+    ax.set(xlabel="Draft requests per batch",ylabel="Batch share (%)")
+    if ax.lines:
+        ax.legend(fontsize=6,frameon=False)
+    else:
+        no_data(ax)
     finish(fig,out,"03_shared_batching","Shared Drafter batch formation",
-           "Cohort telemetry excludes harness warm-up. A merged batch contains requests from two or more Target workers.")
+           (context+" " if context else "")+
+           "Telemetry excludes warm-up. A merged batch contains requests from two or more Target workers.")
 
 
 def costs(out,profiles,actor_rows):
@@ -212,22 +277,29 @@ def costs(out,profiles,actor_rows):
 def pressure(out,rows,queues,query):
     pairs=[find(rows,x) for x in query]
     matched(pairs)
-    fig,axes=plt.subplots(1,3,figsize=(12.7,4))
-    for label,row in pairs:
+    fig,grid=plt.subplots(2,3,figsize=(12.7,7.1))
+    axes=grid.flat
+    for index,(label,row) in enumerate(pairs):
         if not row:
             continue
         color=FAMILY[row["family"]]
+        style=("-","--",":","-.")[index%4]
         data=[x for x in queues if x["source"]==row["source"]]
         if data:
             axes[0].plot([float(x["t"]) for x in data],[float(x["users"]) for x in data],
-                         color=color,label=label)
+                         color=color,label=label,linestyle=style)
         try:
             hit=json.loads(row["pressure_quartile_slo_count"])
             full=json.loads(row["pressure_quartile_offered"])
         except (KeyError,ValueError):
             continue
         axes[1].plot(range(1,5),[100*x/y for x,y in zip(hit,full,strict=True)],
-                     color=color,marker="o",label=label)
+                     color=color,marker="o",label=label,linestyle=style)
+        if row.get("arrival_quartile_metrics"):
+            quartiles=json.loads(row["arrival_quartile_metrics"])
+            for ax,field in zip((axes[3],axes[4],axes[5]),("ttft_p95","tpot_p95","completed"),strict=True):
+                ax.plot(range(1,5),[x[field] for x in quartiles],
+                        color=color,marker="o",label=label,linestyle=style)
     axes[0].set(xlabel="Time since first offered request (s)",ylabel="Unfinished user requests")
     axes[1].set(xlabel="Arrival-order quartile",ylabel="SLO attainment (%)",xticks=[1,2,3,4])
     for ax in axes[:2]:
@@ -236,6 +308,11 @@ def pressure(out,rows,queues,query):
         else:
             no_data(ax)
     bars(axes[2],pairs,"goodput","SLO goodput (req/s)")
+    for j,unit in enumerate(("TTFT p95 (ms)","TPOT p95 (ms/token)","Normal completions"),3):
+        ax=axes[j]
+        ax.set(xlabel="Arrival-order quartile",ylabel=unit,xticks=[1,2,3,4])
+        if not ax.lines:
+            no_data(ax)
     finish(fig,out,"09_sustained","Sustained open-loop serving",
            "All offered requests remain in the SLO denominator. Quartiles use scheduled arrival order, not completion order.")
 
@@ -304,11 +381,17 @@ def main():
     queues=read_table(a.analysis/"queues.csv")
     tele={r["cohort"]:r for r in read_table(a.analysis/"draft_batches.csv")}
     traces=json.loads((a.analysis/"physical.json").read_text())
-    trace_pick=[p for p in traces if p["source"] in view.get("physical",[])]
+    trace_by_source={p["source"]:p for p in traces}
+    trace_pick=[]
+    for entry in view.get("physical",[]):
+        source=entry if isinstance(entry,str) else entry["source"]
+        if source in trace_by_source:
+            row=trace_by_source[source]
+            trace_pick.append(row if isinstance(entry,str) else row|{"display":entry["label"]})
     topologies(a.out)
     timelines(a.out,trace_pick)
     batch=view.get("batching",[])
-    batching(a.out,online,tele,batch)
+    batching(a.out,online,tele,batch,view.get("batching_context"))
     actor=[(label,tele.get(r["source"]) if r else None) for label,r in (find(online,x) for x in batch)]
     costs(a.out,trace_pick,actor)
     for key,stem,title,note in (

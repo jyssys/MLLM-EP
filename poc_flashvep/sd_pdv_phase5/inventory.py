@@ -15,6 +15,25 @@ def hash_file(path):
     with path.open("rb") as stream:
         return file_digest(stream,"sha256").hexdigest()
 
+def publish_plans(root,out):
+    """Export registered commands without copying models or full token traces."""
+    registered={f.stem:load(f) for f in sorted((root/"plans").glob("*.json"))}
+    with (out/"registered_plans.json").open("x") as stream:
+        json.dump(registered,stream,indent=2)
+    invocations=[]
+    for path in sorted((root/"plans").glob("*.results.jsonl")):
+        scope=path.name.removesuffix(".results.jsonl")
+        with path.open() as stream:
+            invocations.extend(json.loads(line)|{"scope":scope} for line in stream if line.strip())
+    with (out/"executed_invocations.jsonl").open("x") as stream:
+        for record in invocations:
+            stream.write(json.dumps(record,separators=(",",":"))+"\n")
+    source_hashes={f.parent.name:load(f) for f in sorted(
+        (root/"runs").glob("*/phase5_source_sha256.json"))}
+    with (out/"source_hashes.json").open("x") as stream:
+        json.dump(source_hashes,stream,indent=2)
+    return invocations
+
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -23,6 +42,7 @@ def main():
     p.add_argument("--analysis",type=Path,required=True)
     a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=True)
+    invocations=publish_plans(a.root,a.out)
     leases=[]
     for f in sorted((a.root/"leases").glob("*.json")):
         receipt=load(f)
@@ -57,6 +77,8 @@ def main():
         "reservation_receipts":len(leases),
         "started_reservations":sum(row["start_epoch"] is not None for row in leases),
         "online_arms_with_receipts":len({(r["run"],r["layout"]) for r in rows}),
+        "measured_serving_cohorts":sum(r["evidence"] in (
+            "NATIVE_ONLINE_MEASURED","CUSTOM_ONLINE_MEASURED") for r in rows),
         "cohorts_including_correctness_and_observer":len(rows),
         "offered_generation_requests_excluding_warmup":sum(int(r["offered"]) for r in rows),
         "normal_completions_excluding_warmup":sum(int(r["completed"]) for r in rows),
@@ -64,6 +86,8 @@ def main():
         "paired_greedy_gates_total":len(gated),
         "physical_profiles_qualified":sum(x["evidence"]=="QUALIFIED_PHYSICAL_PROFILE" for x in physical),
         "physical_profiles_with_analyzable_records":len(physical),
+        "begun_invocations":sum("exit_status" in x for x in invocations),
+        "nonzero_invocations":sum(x.get("exit_status",0)!=0 for x in invocations),
         "sum_of_gpu_seconds_excludes_approved_burner":True,
         "notes":"Lease cost includes startup, warm-up, runs, scoped drain and burner restart. "
                 "Online receipt counts exclude upstream references and fixed-work replay.",

@@ -25,8 +25,19 @@
 - 수정하지 않은 MineDraft 경로는 64건 중 0건을 완료했다. Target의 slot mapping에서 KV block table 인덱스 오류가 발생했다. 같은 실행의 AR DP2와 표준 SD DP2는 각각 64/64건을 완료했다.
 - 기존 Phase II의 2줄 MQ 호환 수정과 등록된 KV 설정을 재사용했다. 수정한 비교에서는 세 방식 모두 64/64건을 완료했다. MineDraft는 1/64건, 표준 SD DP2는 6/64건, AR DP2는 57/64건이 SLO를 충족했다. 이 비교는 2 GPU, Qwen3-8B와 독립 Qwen3-0.6B, K5, 4K/256, 1.35 req/s다. 원본 실행의 결과와 직접 차이를 계산하지 않는다. Warm-up 요청 수와 KV 설정도 달라졌다.
 - TETRIS는 비활성화했다. 이 결과를 MineDraft 전체 또는 Phase V의 EAGLE3/DFlash 배치와 비교하지 않는다.
+- 호환 경로에서 AR과 전체 출력 토큰열이 일치한 요청은 MineDraft 28/64건, 표준 SD 27/64건이었다. 완료 수와 별개의 결과다. 이 구형 Runtime의 결과는 정식 기준선 순위에 넣지 않았다.
 
 Raw: `runs/official_minedraft_openloop_r1/`, `runs/official_minedraft_compat_openloop/`. 호환 변경의 SHA-256은 `reference_invocation.json`에 있다.
+
+## StarSD 실행 경계
+
+고정 커밋의 Vicuna-7B와 EAGLE 예제를 GPU 5–7에서 실행했다. Draft 서버 하나에 독립 Target 두 개를 연결했다. 두 Target은 각각 한 시퀀스를 생성했다. 출력은 33토큰과 35토큰이었다. 2/2가 완료됐다.
+
+공개 예제는 Draft 체크포인트에서 Tokenizer를 찾지 못했다. 호환되는 Vicuna Tokenizer와 고정 로컬 Embedding 경로를 지정했다. 환경 의존성을 별도로 보충했다. 마지막 연결 오류는 실험 Harness가 숫자 Loopback 주소와 문자 `localhost`를 다르게 처리한 문제였다. 두 값을 같은 Loopback 주소로 제한한 뒤 실행했다.
+
+두 클라이언트의 Host 실행 구간은 1.279초 겹쳤다. 이는 물리 Kernel 겹침의 증거가 아니다. 하나의 Draft Forward에 두 Target의 요청이 합류했다는 증거도 아니다. 이 결과는 공개 데모의 다중 클라이언트 연결과 생성만 확인한다. 정식 Open-loop SLO 순위에 포함하지 않는다.
+
+Raw: `runs/official_starsd_two_clients_r5/`. 고정 코드와 호환 변경의 SHA-256은 `reference_invocation.json`에 있다. 첫 실패들도 보존했다.
 
 ## SwiftSpec 설치 확인
 

@@ -30,8 +30,14 @@ class WeightAudit:
         runner=self.model_runner
         spec=getattr(runner,"speculator",None)
         target=storage(runner.get_model())
-        draft=storage(getattr(spec,"model",None))
+        draft_model=getattr(spec,"model",None)
+        draft=storage(draft_model)
         shared={key:value for key,value in draft.items() if key in target}
+        shard_modules=Counter()
+        for module in draft_model.modules() if draft_model is not None else ():
+            tp=getattr(module,"tp_size",None)
+            if isinstance(tp,int) and any(True for _ in module.parameters(recurse=False)):
+                shard_modules[f"{type(module).__name__}:tp{tp}"]+=1
         cfg=getattr(self.vllm_config,"speculative_config",None)
         draft_parallel=getattr(cfg,"draft_parallel_config",None)
         print("SD5 WEIGHT_STORAGE "+json.dumps(dict(
@@ -39,7 +45,8 @@ class WeightAudit:
             target_tp=self.vllm_config.parallel_config.tensor_parallel_size,
             configured_draft_tp=getattr(draft_parallel,"tensor_parallel_size",None),
             target_bytes=size(target),draft_visible_bytes=size(draft),
-            alias_bytes=size(shared),unique_bytes=size(target|draft)),sort_keys=True),flush=True)
+            alias_bytes=size(shared),unique_bytes=size(target|draft),
+            draft_tp_parameter_modules=dict(shard_modules)),sort_keys=True),flush=True)
         return result
 
 

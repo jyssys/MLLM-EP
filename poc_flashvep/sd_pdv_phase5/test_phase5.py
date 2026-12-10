@@ -29,6 +29,14 @@ class Topology(TestCase):
         self.assertEqual(topology("pd_tp2",list("0123")),
                          [("p",("0","1")),("d",("2","3"))])
 
+    def test_native_heterogeneous_pd_tp(self):
+        self.assertEqual(topology("pd_p_tp2",list("012")),
+                         [("p",("0","1")),("d",("2",))])
+        self.assertEqual(topology("pd_dv_tp2",list("012")),
+                         [("p",("0",)),("d",("1","2"))])
+        with self.assertRaises(ValueError):
+            topology("pd_dv_tp2",list("0123"))
+
     def test_invalid_complete_group(self):
         for ids in (list("012"),list("01234"),list("0122")):
             with self.assertRaises(ValueError):

@@ -86,3 +86,30 @@ Keep the fresh confirmation manifests separate from the Phase IV
 pressure trace. Check both source IDs and prompt fingerprints against
 the prior catalog before serving. A sustained trace may repeat the
 registered bank. Repetitions do not increase the unique problem count.
+
+### Locked test cells
+
+- The 3-GPU development decision uses DFlash K15, Natural EOS LongBench,
+  6.4 req/s, N64. Compare each variant on GPUs 0–2 with the same offered
+  trace. Require all requests to complete. Require an independent N48
+  full-output match before using a variant in the formal comparison.
+- Order passing variants by SLO eligibility, then measured SLO goodput,
+  then E2E p95. If no new variant is eligible, keep the leading new arm
+  as the negative control. Keep Native DP3 and both registered Native
+  worker ratios in the main comparison. A legal heterogeneous-TP arm
+  can enter only if it passes its matching AR gate and its development
+  measurements support it.
+- Use the fresh `confirm` bank at 6.4 req/s for three N128 starts with
+  arrival seeds 571201, 571312 and 571423. Include 1K/512 at 14 req/s
+  as a fixed-output sensitivity under the same frozen configuration.
+  Score it separately from Natural EOS.
+- Use the separate registered Natural EOS `pressure` bank at 6.4 req/s
+  for N1280 with seed 571534. Measure the actual arrival interval and
+  compare against the 180-second threshold.
+- Use the Phase IV trace, seed 465491, and 9.5 req/s for the 4-GPU PD/V
+  recovery test. Select the Prefill cap on the N128 prefix by eligibility,
+  then goodput, then TTFT p95. After the long Greedy gate, run N1792
+  with that cap. Keep the original-cap replay as a matched control.
+  This scope tests recovery on a reused workload, not held-out
+  generalization. Keep matched Native TP2×DP2 and, if correct, the
+  Stage TP2 P/DV control at the same physical GPU budget.

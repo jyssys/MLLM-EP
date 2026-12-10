@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import mean,quantiles
 
 from ..sd_pdv_motivation_discovery.analyze import greedy,read
+from ..sd_pdv_motivation_discovery.serve import summarize
 from ..sd_pdv_phase2.review import summarize_run,write_csv,write_json
 from ..sd_pdv_phase3.overlap import measure
 from ..sd_pdv_phase3.reporting import queue_metrics,reasons
@@ -23,7 +24,7 @@ def registered_devices(plan):
 def family(layout):
     if layout.startswith("agg_tp"):
         return "Agg"
-    if layout=="pd_tp2":
+    if layout in ("pd_tp2","pd_p_tp2","pd_dv_tp2"):
         return "P/DV"
     if layout.startswith("pipe2_"):
         return "PV/D"
@@ -54,6 +55,17 @@ def serving_row(path,data,plan,inv):
     row.update(drift)
     row.update(region.arrivals_analysis(clean,violations))
     row.update(region.pressure_segments(data,violations))
+    if row["offered_window_s"]>=180:
+        offered=sorted(data["rows"],key=lambda request:request["scheduled"])
+        cuts=[len(offered)*i//4 for i in range(5)]
+        quarterly=[]
+        for start,stop in zip(cuts[:-1],cuts[1:],strict=True):
+            chunk=offered[start:stop]
+            out=summarize(chunk,chunk[0]["scheduled"])
+            quarterly.append(dict(offered=out["offered"],completed=out["completed"],
+                                  slo_count=out["slo_count"],ttft_p95=out["ttft_ms"]["p95"],
+                                  tpot_p95=out["tpot_ms"]["p95"]))
+        row["arrival_quartile_metrics"]=json.dumps(quarterly,separators=(",",":"))
     row.update(run=path.parent.parent.name,gpus=",".join(map(str,devices)),gpu_budget=len(devices),
                family=family(row["layout"]),evidence=evidence,
                split=data.get("split"),qps=data["qps"],arrival_seed=data.get("arrival_seed"),
@@ -63,6 +75,7 @@ def serving_row(path,data,plan,inv):
                duration_class="SUSTAINED" if row["offered_window_s"]>=180 else "SCREEN_OR_REPEAT",
                gpu_normalized_goodput=row["goodput"]/len(devices),
                target_tp=max(w.get("target_tp",1) for w in workers),
+               tp_by_worker=",".join(str(w.get("target_tp",1)) for w in workers),
                draft_tp_request=workers[0].get("draft_tp_request"),
                worker_roles=",".join(w["role"] for w in workers),
                per_engine_kv_gib=plan["kv_gib"],requested_total_kv_gib=inv.get("requested_total_kv_gib"),
@@ -78,6 +91,7 @@ def serving_row(path,data,plan,inv):
                single_view="--shared-single-view" in argv,
                actor_pipeline=option(argv,"--actor-pipeline"),
                actor_wakeup="--actor-wakeup" in argv,
+               actor_cpu_reply="--actor-cpu-reply" in argv,
                missing_queue_scrapes=len(data.get("queue",()))-len(full),
                natural_eos=any(x.get("natural") for x in data["rows"]))
     errors=Counter(k for e in violations for k in e)
@@ -124,11 +138,17 @@ def draft_batches(path,data):
             committed=data["summary"]["committed_tokens"]
             byte_fields[key]=total
             byte_fields[key+"_per_committed"]=total/committed if committed else None
+    graphs=[x.get("full_graph_forwards") for x in selected]
+    if all(x is not None for x in graphs):
+        byte_fields.update(full_graph_forwards=sum(graphs),
+                           full_graph_batch_fraction=sum(x>0 for x in graphs)/len(graphs))
     return dict(cohort=str(path),scope="after_warmup_first_offered_to_last_completion",
                 batches=len(counts),merged_batches=len(merged),
                 merge_fraction=len(merged)/len(counts),draft_rows=sum(counts),merged_rows=sum(merged),
                 request_weighted_merge_fraction=sum(merged)/sum(counts),
                 batch_mean=mean(counts),batch_p95=field_p95(counts),
+                batch_size_histogram=json.dumps(dict(sorted(Counter(counts).items())),
+                                                 separators=(",",":")),
                 queue_wait_mean_ms=mean(waits),queue_wait_p95_ms=field_p95(waits),
                 host_marshal_mean_ms=mean(x["marshal_ms"] for x in selected),
                 host_submit_mean_ms=mean(x["submit_ms"] for x in selected),
@@ -183,7 +203,9 @@ def launch_batch_shapes(path,servers):
 
 
 def correctness_key(row):
-    return (row["target_tp"],row["prompt_order_sha256"],row["arrival_schedule_sha256"],
+    # Mixed TP handoff needs a reference with the same stage TP on each side.
+    tp=(row["tp_by_worker"] if row["layout"] in ("pd_p_tp2","pd_dv_tp2") else row["target_tp"])
+    return (tp,row["prompt_order_sha256"],row["arrival_schedule_sha256"],
             row["graph"],row["native_nccl_only"],row["apc"],row["batch_invariant"])
 
 
@@ -215,7 +237,7 @@ def read_all(root,with_profiles):
             if row["evidence"]=="CORRECTNESS_ONLY" and not data.get("expected_cancellation"):
                 key=correctness_key(row)
                 if row["method"]=="ar" and row["completed"]==row["offered"]:
-                    references.setdefault(key,[]).append((f,data["rows"],row["gpus"]))
+                    references.setdefault(key,[]).append((f,data["rows"],row["gpus"],row["layout"]))
                 elif row["method"]!="ar":
                     candidates.append((row,f,data["rows"]))
         if with_profiles and any(base.glob("gpu*.csv")):
@@ -233,7 +255,7 @@ def read_all(root,with_profiles):
     for row,f,rows in candidates:
         matches=references.get(correctness_key(row),[])
         if matches:
-            ref=next((x for x in matches if x[2]==row["gpus"]),matches[0])
+            ref=min(matches,key=lambda x:(x[2]!=row["gpus"],x[3]!=row["layout"]))
             exact=greedy(dict(rows=rows),dict(rows=ref[1]))
             gates.append(dict(candidate=str(f),reference=str(ref[0]),target_tp=row["target_tp"],
                               candidate_gpus=row["gpus"],ar_gpus=ref[2],method=row["method"],
