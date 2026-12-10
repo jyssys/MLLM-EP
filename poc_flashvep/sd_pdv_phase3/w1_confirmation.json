@@ -1,0 +1,49 @@
+{
+  "id": "w1_k5_confirm",
+  "gpus": "2,3",
+  "workload": "w3",
+  "qps": 4.5,
+  "split": "confirm",
+  "warm": 16,
+  "seqs": 32,
+  "timeout": 420,
+  "basis": "4K/256, Independent Draft K5. Native P/DV attained 64/64 at 4.5 req/s in development. Keep the latest ring transport and Native host async option fixed. The optional Draft decode graph remains an exploratory ablation.",
+  "starts": [
+    {
+      "id": "s1",
+      "n": 128,
+      "seed": 746213,
+      "groups": [
+        {"id":"sd","method":"draft_model","layouts":"dynamic,pd,agg","options":["--k","5","--transport","ring","--cpu-async"]},
+        {"id":"ar","method":"ar","layouts":"agg,pd"}
+      ]
+    },
+    {
+      "id": "s2",
+      "n": 128,
+      "seed": 746217,
+      "groups": [
+        {"id":"ar","method":"ar","layouts":"pd,agg"},
+        {"id":"sd","method":"draft_model","layouts":"agg,dynamic,pd","options":["--k","5","--transport","ring","--cpu-async"]}
+      ]
+    },
+    {
+      "id": "s3",
+      "n": 128,
+      "seed": 746231,
+      "groups": [
+        {"id":"sd","method":"draft_model","layouts":"pd,agg,dynamic","options":["--k","5","--transport","ring","--cpu-async"]},
+        {"id":"ar","method":"ar","layouts":"agg,pd"}
+      ]
+    },
+    {
+      "id": "long",
+      "n": 512,
+      "seed": 746233,
+      "groups": [
+        {"id":"sd","method":"draft_model","layouts":"dynamic,agg,pd","options":["--k","5","--transport","ring","--cpu-async"]},
+        {"id":"ar","method":"ar","layouts":"agg"}
+      ]
+    }
+  ]
+}

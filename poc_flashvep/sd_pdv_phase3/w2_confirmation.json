@@ -1,0 +1,188 @@
+{
+  "id": "w2_k8_confirm",
+  "gpus": "6,7",
+  "workload": "w4",
+  "qps": 5.5,
+  "split": "confirm",
+  "warm": 16,
+  "seqs": 48,
+  "timeout": 420,
+  "basis": {
+    "3.75": {
+      "k8_high_load_calibration/agg": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/k8_high_load_calibration/agg/00_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 3.75
+      },
+      "k8_high_load_calibration/pd": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/k8_high_load_calibration/pd/00_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 3.75
+      },
+      "w2_ar_high_load_calibration/agg": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/w2_ar_high_load_calibration/agg/00_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 3.75
+      },
+      "w2_ar_high_load_calibration/pd": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/w2_ar_high_load_calibration/pd/00_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 3.75
+      }
+    },
+    "4.75": {
+      "k8_high_load_calibration/agg": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/k8_high_load_calibration/agg/01_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 4.75
+      },
+      "k8_high_load_calibration/pd": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/k8_high_load_calibration/pd/01_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 4.75
+      },
+      "w2_ar_high_load_calibration/agg": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/w2_ar_high_load_calibration/agg/01_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 4.75
+      },
+      "w2_ar_high_load_calibration/pd": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/w2_ar_high_load_calibration/pd/01_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 4.75
+      }
+    },
+    "5.5": {
+      "k8_high_load_calibration/agg": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/k8_high_load_calibration/agg/02_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 5.5
+      },
+      "k8_high_load_calibration/pd": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/k8_high_load_calibration/pd/02_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 5.5
+      },
+      "w2_ar_high_load_calibration/agg": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/w2_ar_high_load_calibration/agg/02_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 5.5
+      },
+      "w2_ar_high_load_calibration/pd": {
+        "source": "/home/esjung/external/sd-pdv-phase3-20261210/runs/w2_ar_high_load_calibration/pd/02_w4_0.json",
+        "attainment": 1.0,
+        "completed": 64,
+        "qps": 5.5
+      }
+    }
+  },
+  "starts": [
+    {
+      "id": "s1",
+      "n": 128,
+      "seed": 741133,
+      "groups": [
+        {
+          "id": "sd",
+          "method": "draft_model",
+          "layouts": "dynamic,pd,agg",
+          "options": [
+            "--k",
+            "8",
+            "--transport",
+            "ring",
+            "--cpu-async"
+          ]
+        },
+        {
+          "id": "ar",
+          "method": "ar",
+          "layouts": "agg,pd"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "n": 128,
+      "seed": 741137,
+      "groups": [
+        {
+          "id": "ar",
+          "method": "ar",
+          "layouts": "pd,agg"
+        },
+        {
+          "id": "sd",
+          "method": "draft_model",
+          "layouts": "agg,dynamic,pd",
+          "options": [
+            "--k",
+            "8",
+            "--transport",
+            "ring",
+            "--cpu-async"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "n": 128,
+      "seed": 741139,
+      "groups": [
+        {
+          "id": "sd",
+          "method": "draft_model",
+          "layouts": "pd,agg,dynamic",
+          "options": [
+            "--k",
+            "8",
+            "--transport",
+            "ring",
+            "--cpu-async"
+          ]
+        },
+        {
+          "id": "ar",
+          "method": "ar",
+          "layouts": "agg,pd"
+        }
+      ]
+    },
+    {
+      "id": "long",
+      "n": 512,
+      "seed": 741143,
+      "groups": [
+        {
+          "id": "sd",
+          "method": "draft_model",
+          "layouts": "dynamic,agg,pd",
+          "options": [
+            "--k",
+            "8",
+            "--transport",
+            "ring",
+            "--cpu-async"
+          ]
+        },
+        {
+          "id": "ar",
+          "method": "ar",
+          "layouts": "agg"
+        }
+      ]
+    }
+  ]
+}

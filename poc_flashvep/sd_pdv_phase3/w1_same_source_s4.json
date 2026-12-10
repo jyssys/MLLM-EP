@@ -1,0 +1,23 @@
+{
+  "id": "w1_k5_confirm",
+  "gpus": "2,3",
+  "workload": "w3",
+  "qps": 4.5,
+  "split": "confirm",
+  "warm": 16,
+  "seqs": 32,
+  "timeout": 420,
+  "qualifies_in_place_of": "s1",
+  "basis": "Keep s1 as evidence. Its scheduler source hash differs from s2, s3, and N512. Add one new server start with the same source as s2 and s3. Do not change any other serving setting. Use the next seed after the N512 seed.",
+  "starts": [
+    {
+      "id": "s4",
+      "n": 128,
+      "seed": 746234,
+      "groups": [
+        {"id":"ar","method":"ar","layouts":"agg,pd"},
+        {"id":"sd","method":"draft_model","layouts":"pd,dynamic,agg","options":["--k","5","--transport","ring","--cpu-async"]}
+      ]
+    }
+  ]
+}
