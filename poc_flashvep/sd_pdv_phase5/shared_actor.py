@@ -92,8 +92,24 @@ class AccountedActor(base.Actor):
         self.last_seen = {}
         self.merged_rows = 0
         self.histogram = {}
+        self.graph_forwards = 0
+        self.counts_graph_replay = False
         self._propose = patched_proposer(a.single_view)
         self._stream = a.telemetry.open("x",buffering=256*1024) if a.telemetry else None
+
+    def allocate(self,count,width):
+        super().allocate(count,width)
+        manager=getattr(self.draft,"query_cudagraph_manager",None)
+        if self._stream and self.a.method=="dflash" and manager is not None:
+            replay=manager.run_fullgraph
+
+            def run_graph(descriptor):
+                result=replay(descriptor)
+                self.graph_forwards+=1
+                return result
+
+            manager.run_fullgraph=run_graph
+            self.counts_graph_replay=True
 
     def propose(self, messages, ready_times):
         begin = monotonic()
@@ -105,6 +121,7 @@ class AccountedActor(base.Actor):
         self.histogram[rows] = self.histogram.get(rows,0)+1
         marshal, launch, encode = self.host_marshal_s,self.host_submit_s,self.host_result_s
         cpu,peer,reply=self.total_payload_bytes,self.peer_bytes,self.result_payload_bytes
+        graphs=self.graph_forwards
         features=sum(size for msg in messages for key,(_,_,size) in msg[-1].items()
                      if key.startswith("aux") or key=="last_hidden_states")
         outputs = self._propose(self,messages,ready_times)
@@ -116,6 +133,7 @@ class AccountedActor(base.Actor):
                 submit_ms=(self.host_submit_s-launch)*1000,
                 feature_bytes=features,cpu_payload_bytes=self.total_payload_bytes-cpu,
                 peer_payload_bytes=self.peer_bytes-peer,reply_bytes=self.result_payload_bytes-reply,
+                full_graph_forwards=self.graph_forwards-graphs if self.counts_graph_replay else None,
                 encode_ms=(self.host_result_s-encode)*1000),separators=(",",":"))+"\n")
         return outputs
 
@@ -125,6 +143,7 @@ class AccountedActor(base.Actor):
         return super().stats() | dict(
             policy=self.a.policy,merge_window_us=self.a.merge_us,
             merged_rows=self.merged_rows,batch_rows_histogram=self.histogram,
+            full_graph_forwards=self.graph_forwards if self.counts_graph_replay else None,
             single_frame_no_concat=self.a.single_view)
 
 

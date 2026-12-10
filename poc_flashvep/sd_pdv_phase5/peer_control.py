@@ -1,6 +1,8 @@
 """Keep Draft features and batch control tensors on peer GPUs."""
 
+from inspect import getsource
 import os
+from textwrap import dedent
 from time import monotonic
 
 import torch
@@ -45,6 +47,20 @@ def read_control(actor,lane,frame,extent):
     return views(source[:extent].to(actor.device,non_blocking=True),header,extent)
 
 
+def packed_cpu_reply():
+    """Keep a scheduler-only reply on the host after the actor encodes it."""
+    source=dedent(getsource(base.Proxy.propose))
+    old="out = decode(reply[2], self.device)"
+    warmup="return torch.zeros((n, self.k), dtype=torch.int64, device=self.device)"
+    if source.count(old)!=1 or source.count(warmup)!=1:
+        raise RuntimeError("The pinned Draft reply boundary changed.")
+    scope=vars(base).copy()
+    source=source.replace(old,'out = decode(reply[2], "cpu")')
+    source=source.replace(warmup,warmup.replace("self.device",'"cpu"'))
+    exec(compile(source,"<phase5-packed-cpu-reply>","exec"),scope)
+    return scope["propose"]
+
+
 class Proxy(base.Proxy):
     def __init__(self,config,device):
         super().__init__(config,device)
@@ -54,16 +70,21 @@ class Proxy(base.Proxy):
         self.control_buffer=None
         self.ready_event=None
         self.event_wait_s=0.
+        self._cpu_reply=packed_cpu_reply() if os.environ.get("SD5_ACTOR_CPU_REPLY")=="1" else None
 
     def propose(self,input_batch,attn_metadata,slot_mappings,last_hidden_states,
                 aux_hidden_states,num_sampled,num_rejected,last_sampled,next_prefill_tokens,
-                temperature,seeds,**kwargs):
+                temperature,seeds,*,cpu_reply=False,**kwargs):
         batch=input_batch
         if (not self.peer_control or kwargs.get("dummy_run") or kwargs.get("is_profile") or
                 all(r.startswith("_warmup_") for r in batch.req_ids)):
-            return super().propose(
-                batch,attn_metadata,slot_mappings,last_hidden_states,aux_hidden_states,num_sampled,
-                num_rejected,last_sampled,next_prefill_tokens,temperature,seeds,**kwargs)
+            args=(batch,attn_metadata,slot_mappings,last_hidden_states,aux_hidden_states,num_sampled,
+                  num_rejected,last_sampled,next_prefill_tokens,temperature,seeds)
+            if cpu_reply:
+                if self._cpu_reply is None:
+                    raise RuntimeError("The host reply control is not enabled.")
+                return self._cpu_reply(self,*args,**kwargs)
+            return super().propose(*args,**kwargs)
         if kwargs.get("mm_inputs") is not None:
             raise ValueError("Peer control supports text only.")
         started=monotonic()
@@ -113,7 +134,7 @@ class Proxy(base.Proxy):
         reply=self.conn.recv()
         if reply[:2]!=("tokens",self.tick):
             raise RuntimeError(f"Invalid peer-control reply: {reply[:2]!r}")
-        tokens=base.decode(reply[2],self.device)
+        tokens=base.decode(reply[2],"cpu" if cpu_reply else self.device)
         if tokens.shape!=(n,self.k):
             raise ValueError("Unexpected Draft proposal shape.")
         self.tick+=1

@@ -14,7 +14,7 @@ import torch
 
 from .actor_pipeline import Outstanding
 from .native_tp import put_flag,topology
-from .peer_control import layout,views
+from .peer_control import layout,packed_cpu_reply,views
 from .ready_wait import wait_reply_or_native
 from .shared_actor import collect_batch, patched_proposer, pinned_implementation
 from .serve import parse,wait_for_tp_release
@@ -96,6 +96,7 @@ class Collection(TestCase):
         self.assertTrue(callable(pinned_implementation()))
         for enabled in (False,True):
             self.assertTrue(callable(patched_proposer(enabled)))
+        self.assertIn("cpu",packed_cpu_reply().__code__.co_consts)
 
 
 class State(TestCase):

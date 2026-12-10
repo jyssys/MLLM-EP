@@ -209,6 +209,7 @@ class Proxy(StagedProxy):
         self.leader = self.group.rank_in_group==0
         self.ready_path = os.environ["SD5_DV_READY_SOCKET"]
         self.coordinator_ready = False
+        self.cpu_reply = self._cpu_reply is not None
         self.send_timeout = 10.
         self.transfer = torch.cuda.Stream(device)
         self.executor = ThreadPoolExecutor(1,thread_name_prefix="sd5-external") if self.leader else None
@@ -234,7 +235,10 @@ class Proxy(StagedProxy):
                 old_blocks=self.blocks
                 self.blocks=SimpleNamespace(input_block_tables=(pages,))
                 try:
-                    tokens = super().propose(batch,None,None,*inputs,**kwargs).cpu().tolist()
+                    reply = super().propose(batch,None,None,*inputs,cpu_reply=self.cpu_reply,**kwargs)
+                    if self.cpu_reply and reply.device.type!="cpu":
+                        raise RuntimeError("The scheduler reply unexpectedly left the host.")
+                    tokens = reply.cpu().tolist()
                 finally:
                     self.blocks=old_blocks
             packet = dict(ids=batch.req_ids,tokens=tokens)

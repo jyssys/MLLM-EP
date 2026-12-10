@@ -51,6 +51,7 @@ def parse():
     own.add_argument("--peer-control",action="store_true")
     own.add_argument("--actor-pipeline",choices=("fixed","ready","balanced"))
     own.add_argument("--actor-wakeup",action="store_true")
+    own.add_argument("--actor-cpu-reply",action="store_true")
     own.add_argument("--prefill-batch",type=int,choices=(2048,4096,8192,16384))
     own.add_argument("--prefill-no-draft",action="store_true")
     own.add_argument("--pending-batches",type=int,choices=(1,2))
@@ -68,6 +69,7 @@ def parse():
     a.peer_control = x.peer_control
     a.actor_pipeline = x.actor_pipeline
     a.actor_wakeup = x.actor_wakeup
+    a.actor_cpu_reply = x.actor_cpu_reply
     a.prefill_batch = x.prefill_batch
     a.native_nccl_only = x.native_nccl_only
     if a.native_nccl_only and not a.correctness_only:
@@ -79,8 +81,8 @@ def parse():
     if x.prefill_no_draft:
         a.producer_spec = False
     a.layouts = layouts
-    if a.actor_wakeup and not a.actor_pipeline:
-        own.error("Stage-ready wakeup requires an external Draft pipeline.")
+    if (a.actor_wakeup or a.actor_cpu_reply) and not a.actor_pipeline:
+        own.error("Stage-ready wakeup and host-only replies require an external Draft pipeline.")
     if (a.peer_control and (a.shared_policy=="phase4" or a.shared_transport!="mapped_host"
                             or a.shared_control!="packed")):
         own.error("Peer control needs the Phase V actor with mapped_host and packed settings.")
@@ -137,7 +139,8 @@ def run():
             lane=child["draft_actor_lane"]
             child["env"].update(SD5_DV_POLICY=a.actor_pipeline,
                                 SD5_DV_READY_SOCKET=a.actor_socket+f".r{lane}",
-                                SD5_ACTOR_WAKEUP=str(int(a.actor_wakeup)))
+                                SD5_ACTOR_WAKEUP=str(int(a.actor_wakeup)),
+                                SD5_ACTOR_CPU_REPLY=str(int(a.actor_cpu_reply)))
             cmd=child["cmd"]
             worker="ProfiledWorker" if a.profile=="cupti" else "Worker"
             if child.get("target_physical_gpus"):
