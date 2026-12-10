@@ -8,6 +8,7 @@ from statistics import mean,quantiles
 
 from ..sd_pdv_motivation_discovery.analyze import greedy,read
 from ..sd_pdv_motivation_discovery.serve import summarize
+from ..sd_pdv_phase2.activity import merge,span,unpack
 from ..sd_pdv_phase2.review import summarize_run,write_csv,write_json
 from ..sd_pdv_phase3.overlap import measure
 from ..sd_pdv_phase3.reporting import queue_metrics,reasons
@@ -166,8 +167,35 @@ def physical_receipt(path,plan):
         result=measure(path)
     result.update(gpus=",".join(map(str,registered_devices(plan))),
                   target_tp=max(s.get("target_tp",1) for s in servers),
-                  launch_batch_shapes=launch_batch_shapes(path,servers))
+                  launch_batch_shapes=launch_batch_shapes(path,servers),
+                  copy_window=copy_window(path))
     return result
+
+
+def copy_window(path):
+    files=sorted(path.glob("gpu*.csv"))
+    tags=[read(f.with_suffix(".ranges.json")) for f in files]
+    if not tags or any(t.get("kernel_only",False) or "activity_device_uuid" not in t for t in tags):
+        return dict(status="KERNEL_ONLY_OR_MISSING")
+    cohort=read(sorted(path.glob("0*_*.json"))[1])
+    lo,hi=cohort["window"]
+    left=max(lo,max(t["clock_start"][1]*1e-9 for t in tags))
+    right=min(hi,min(t["clock_end"][1]*1e-9 for t in tags))
+    copies,kernels=[],[]
+    for file in files:
+        trace=unpack(file,left,right)
+        kinds=trace["records"]["kind"]
+        copies.append(trace["intervals"][kinds==b"X"])
+        kernels.append(trace["intervals"][kinds==b"K"])
+    total=sum(len(x) for x in copies)
+    if not total:
+        return dict(status="NO_PEER_COPY_RECORDS")
+    return dict(status="PHYSICAL_COPY_INTERVALS",peer_records=total,
+                peer_union_ms=span(merge(copies))/1e6,
+                peer_outside_any_captured_kernel_ms=(span(merge(copies+kernels))
+                                                    -span(merge(kernels)))/1e6,
+                boundary="This is elapsed copy activity with no captured GPU kernel. "
+                         "It is not an end-to-end dependency or synchronization measurement.")
 
 
 def launch_batch_shapes(path,servers):
