@@ -81,6 +81,17 @@ class Collection(TestCase):
         self.assertEqual(collect_batch(first,q,backlog,None,a),[first,other])
         self.assertEqual([x[0][0] for x in backlog],["trace","propose"])
 
+    def test_bounded_wait_uses_one_clock_read_per_deadline_decision(self):
+        q=Queue()
+        first=(("propose",0),None,0.)
+        other=(("propose",1),None,.000240)
+        q.put(other)
+        a=SimpleNamespace(policy="bounded",merge_us=250,lanes=2)
+        actor=SimpleNamespace(last_seen={})
+        with patch(__package__+".shared_actor.monotonic",side_effect=[.000249,.000251]) as now:
+            self.assertEqual(collect_batch(first,q,[],actor,a),[first,other])
+        self.assertEqual(now.call_count,1)
+
     def test_pinned_implementation_seams(self):
         self.assertTrue(callable(pinned_implementation()))
         for enabled in (False,True):

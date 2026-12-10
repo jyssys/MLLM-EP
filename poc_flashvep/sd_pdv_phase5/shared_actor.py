@@ -22,8 +22,9 @@ def collect_batch(first, entries, backlog, actor, a):
     seen = {lane}
     while len(waiting) < a.lanes:
         try:
-            if can_wait and deadline > monotonic():
-                item = entries.get(timeout=deadline-monotonic())
+            remaining=deadline-monotonic()
+            if can_wait and remaining>0:
+                item = entries.get(timeout=remaining)
             else:
                 item = entries.get_nowait()
         except Empty:
