@@ -21,6 +21,11 @@ worktree. New Runtime code is in this directory. Raw receipts are in
 - `shared_actor.py` separates FIFO, opportunistic and bounded collection.
   `peer_control.py` stages metadata on a persistent peer buffer and waits for
   the specific staging event. The underlying proposer and verifier are Native.
+  The optional host-only reply avoids sending CPU proposal IDs to the
+  Target device and back before the scheduler consumes them.
+- `confirmation.py` pairs measured starts by physical GPU set, offered
+  count, prompt order, arrival schedule and seed. Its timing summaries
+  use the median and range across server starts, not pooled requests.
 
 The event-aware path supports text Greedy requests. It does not establish
 stochastic exactness. Static batch and memory knobs do not change the
@@ -56,3 +61,8 @@ Use `figures.py` with the exported views and review directory. Its matched
 panels check both the prompt order and the offered arrival schedule. It
 does not interpolate unmeasured regions. Preserve the raw kernel traces
 outside Git and use the receipt index to verify them.
+
+The release contains the [evaluation tables and figures](artifacts/) and
+the [Korean research report](../reports/sd_pdv_phase5_runtime_equalization_and_strong_baseline_summary.md).
+Use the recorded exclusions when preparing comparative tables. Keep
+the raw SLO metrics of excluded paths for failure analysis.

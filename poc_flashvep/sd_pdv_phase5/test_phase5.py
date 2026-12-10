@@ -17,7 +17,7 @@ from .native_tp import put_flag,topology
 from .peer_control import layout,packed_cpu_reply,views
 from .ready_wait import wait_reply_or_native
 from .shared_actor import collect_batch, patched_proposer, pinned_implementation
-from .serve import parse,wait_for_tp_release
+from .serve import drop_prefill_spec_metrics,parse,wait_for_tp_release
 
 
 class Topology(TestCase):
@@ -55,6 +55,15 @@ class Topology(TestCase):
         self.assertEqual(cmd,["--worker-cls","profiled_external"])
         with self.assertRaisesRegex(ValueError,"exactly one"):
             put_flag(cmd+cmd,"--worker-cls","not_applied")
+
+    def test_prefill_only_does_not_request_speculative_metrics(self):
+        cmd=["--per-request-spec-decode-metrics","detailed","--other","value"]
+        prefill={"role":"p","cmd":cmd.copy()}
+        verify={"role":"d","cmd":cmd+["--speculative-config","{}"]}
+        drop_prefill_spec_metrics(prefill)
+        drop_prefill_spec_metrics(verify)
+        self.assertEqual(prefill["cmd"],["--other","value"])
+        self.assertEqual(verify["cmd"][:2],cmd[:2])
 
     def test_native_control_does_not_consume_request_count(self):
         command=["phase5","--gpus","0,1","--method","dflash","--layouts","agg",

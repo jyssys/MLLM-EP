@@ -39,6 +39,14 @@ def wait_for_tp_release(devices, check, timeout=20):
         sleep(.25)
 
 
+def drop_prefill_spec_metrics(plan):
+    cmd=plan["cmd"]
+    flag="--per-request-spec-decode-metrics"
+    if plan["role"]=="p" and "--speculative-config" not in cmd and flag in cmd:
+        i=cmd.index(flag)
+        del cmd[i:i+2]
+
+
 def parse():
     # Do not consume Phase IV's --n as an abbreviation of --native-nccl-only.
     own = argparse.ArgumentParser(add_help=False,allow_abbrev=False)
@@ -153,6 +161,8 @@ def run():
 
     def tune_prefill(plan,a):
         for child in plan:
+            if not a.producer_spec:
+                drop_prefill_spec_metrics(child)
             if a.native_nccl_only and child.get("target_tp",1)>1:
                 child["cmd"].append("--disable-custom-all-reduce")
                 child["env"].update(NCCL_ALGO="Ring",NCCL_PROTO="Simple")
