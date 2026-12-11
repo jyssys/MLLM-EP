@@ -102,6 +102,8 @@ class ExperimentContract(unittest.TestCase):
         self.assertEqual(stat["queue_peak"],{"p":40.})
         self.assertAlmostEqual(stat["queue_growth_req_s"]["p"],2.)
         self.assertEqual(stat["ordered_arrival_quartiles"][0],dict(offered=128,completed=127,passed=127))
+        self.assertEqual(sum(stat["nonexclusive_slo_failures"].values()),1)
+        self.assertEqual(stat["nonexclusive_slo_failures"]["incomplete"],1)
 
     def test_remote_account_excludes_common_and_unresolved_work(self):
         a=dict(end=100)

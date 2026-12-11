@@ -43,14 +43,23 @@ def online_diagnostics(data,full,slo,arrival_window):
             if x@x>0:
                 growth[r]=float(x@y/(x@x))
     rows=full["rows"]
-    pass_mask=slo.pass_vector(cases_output(rows),[r[1] for r in rows],
-                              np.asarray([r[6] for r in rows],dtype=bool))
+    values=cases_output(rows)
+    caps=np.asarray([r[1] for r in rows])
+    complete=np.asarray([r[6] for r in rows],dtype=bool)
+    pass_mask=slo.pass_vector(values,caps,complete)
+    limits=(slo.ttft_ms,slo.tpot_ms,slo.e2e_slack_ms+caps*slo.e2e_per_cap_ms,slo.burst_ms)
+    why={m:int(np.count_nonzero(complete & ~(values[:,i]<=cap)))
+         for i,(m,cap) in enumerate(zip(METRICS,limits,strict=True))}
+    if not slo.consider_burst:
+        why.pop("request_burst_p95_ms")
+    why["incomplete"]=int(np.count_nonzero(~complete))
     segments=[]
     if len(rows)>=512:
         for idx in np.array_split(np.arange(len(rows)),4):
             segments.append(dict(offered=len(idx),passed=int(pass_mask[idx].sum()),
                                  completed=sum(rows[i][6] for i in idx)))
-    return dict(queue_peak=peak,queue_growth_req_s=growth,ordered_arrival_quartiles=segments)
+    return dict(queue_peak=peak,queue_growth_req_s=growth,ordered_arrival_quartiles=segments,
+                nonexclusive_slo_failures=why)
 
 
 def read_arms(raw,lock_sha,cases,locked_at):
@@ -390,12 +399,14 @@ def main():
     a=p.parse_args()
     lock=read(a.lock)
     cases={r["case"]:r for r in lock["cases"]}
-    arms,excluded=read_arms(a.raw,digest(a.lock),cases,lock["completed_epoch"])
+    lock_sha=digest(a.lock)
+    arms,excluded=read_arms(a.raw,lock_sha,cases,lock["completed_epoch"])
     table=summarize_configs(arms,cases)
     choices,predictions,regions=results_for_lock(cases,table)
     paired=paired_policy_results(cases,arms,choices)
     controlled=controlled_speculation(cases,table)
     write(a.out/"evaluation.json",dict(
+        lock_sha256=lock_sha,evaluation_source_sha256=digest(Path(__file__)),
         online_layout_starts=len(arms),excluded=excluded,layouts=table,choices=choices,paired=paired,
         regions=regions,predictions=predictions,prediction_metrics=metrics(predictions),
         policy_metrics=summarize_policies(choices,cases),
