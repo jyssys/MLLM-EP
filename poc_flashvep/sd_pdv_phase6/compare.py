@@ -78,6 +78,12 @@ def compare(pd, pv):
             pv_feature_bytes=b.get("recurrent_v_to_d_feature_bytes"),
             pv_proposal_bytes=b.get("recurrent_d_to_v_proposal_bytes"),
             pv_init_feature_bytes=b.get("initial_draft_feature_bytes"),
+            pd_accepted_rate=a.get("acceptance_receipt",{}).get("draft_acceptance_rate"),
+            pv_accepted_rate=b.get("acceptance_receipt",{}).get("draft_acceptance_rate"),
+            pv_protocol_ms_per_token=v/MS/max(1,b["output_tokens"]),
+            pv_protocol_ms_per_remote_call=v/MS/b["rounds"] if b["rounds"] else None,
+            pv_draft_calls_per_committed=b["rounds"]/max(1,b["output_tokens"]),
+            pv_verifications_per_committed=b["engine_verify_rounds"]/max(1,b["output_tokens"]),
             pv_largest_burst_ms=sum(b["largest_burst_ns"].values())/MS)
         if "kv_backend_service_us" not in a:
             out["kv_backend_ms"]=None
@@ -94,11 +100,21 @@ def compare(pd, pv):
                    paired=len(rows),stream_matched=pair_count,identical_outputs=identical_output,
                    pd_slo_but_not_pv=len(bursts),
                    strict_cycles_larger=sum(x["protocol_ms"]>x["kv_ms"] for x in rows))
+    total_protocol_delta=sum(x["added_protocol_ms"] for x in rows)
+    total_e2e_delta=sum(x["e2e_delta_ms"] for x in rows)
+    summary.update(observed_paired_accounting=dict(protocol_minus_kv_ms=total_protocol_delta,
+                   pv_minus_pd_e2e_ms=total_e2e_delta,
+                   ratio_of_signed_sums=(total_protocol_delta/total_e2e_delta
+                                         if abs(total_e2e_delta)>1e-9 else None),
+                   boundary="Descriptive matched component delta, not a causal counterfactual."))
     for key in ("kv_ms","kv_backend_ms","kv_before_first_ms","kv_after_first_ms",
                 "v_to_d_ms","d_to_v_ms","protocol_ms","added_protocol_ms",
                 "paired_ratio","generation_protocol_fraction","e2e_protocol_fraction",
                 "draft_queue_ms","actor_staging_or_reply_decode_ms","pv_output","e2e_delta_ms","pv_rounds",
-                "target_blocking_copy_or_prior_gpu_ms"):
+                "target_blocking_copy_or_prior_gpu_ms","pd_accepted_rate","pv_accepted_rate",
+                "pv_protocol_ms_per_token","pv_protocol_ms_per_remote_call","pv_draft_calls_per_committed",
+                "pv_verifications_per_committed","kv_bytes","pv_feature_bytes","pv_proposal_bytes",
+                "pv_init_feature_bytes"):
         summary[key]=dist(x[key] for x in rows if x[key] is not None)
     for key in ("paired_ratio","added_protocol_ms"):
         pairs=[(x[key],x["prompt_sha256"]) for x in rows if x[key] is not None]

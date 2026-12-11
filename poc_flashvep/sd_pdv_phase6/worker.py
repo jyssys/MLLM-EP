@@ -11,12 +11,13 @@ from vllm.distributed.kv_transfer.kv_connector.v1.nixl.pull_scheduler import Nix
 from vllm.v1.core.sched.scheduler import Scheduler
 from vllm.v1.worker.gpu_worker import Worker as VllmWorker
 
-from ..sd_pdv_phase2.placement import Worker as Placed
+from ..sd_pdv_phase2.placement import PlacementMixin, Worker as Placed
 from ..sd_pdv_phase2.trace import Worker as Physical
 from ..sd_pdv_phase2.trace import PlacedWorker as PhysicalPlaced
 from ..sd_pdv_phase4 import shared_draft
 from ..sd_pdv_phase4.actor_trace import Worker as PhysicalShared
 from ..sd_pdv_phase4.shared_draft import Proxy, Worker as Shared
+from ..sd_pdv_phase5.peer_control import Worker as Peer
 from .events import Sink, Switch
 
 
@@ -328,14 +329,45 @@ class ProtocolMixin:
                     if not sink.on or not self.sd6_ids:
                         return old(*args, **kwargs)
                     tick = proposer.tick
+                    prior_events=getattr(proposer,"event_wait_s",None)
                     start = monotonic_ns()
                     result = old(*args,**kwargs)
                     if tick != proposer.tick:
+                        event_wait=(round((proposer.event_wait_s-prior_events)*1e9)
+                                    if prior_events is not None else None)
                         sink.emit("remote_call", start,end=monotonic_ns(),b=self.sd6_batch,
-                                  lane=proposer.lane,tick=tick)
+                                  lane=proposer.lane,tick=tick,sender_event_wait_ns=event_wait)
                     return result
                 return tracked
             replace(proposer, "propose", boundary)
+        elif isinstance(proposer,PlacementMixin):
+            def placed_span(old):
+                def tracked(*args, **kwargs):
+                    if not sink.on or not self.sd6_ids:
+                        return old(*args, **kwargs)
+                    counters=("target_to_draft_bytes","draft_to_target_bytes","feature_bytes")
+                    before=[getattr(proposer,k) for k in counters]
+                    start=monotonic_ns()
+                    result=old(*args, **kwargs)
+                    sink.emit("placed_draft_host",start,end=monotonic_ns(), b=self.sd6_batch,
+                              **{k:getattr(proposer,k)-n for k,n in zip(counters,before,strict=True)})
+                    return result
+                return tracked
+
+            def peer_submit(old):
+                def tracked(payload):
+                    if not sink.on or not self.sd6_ids:
+                        return old(payload)
+                    start=monotonic_ns()
+                    result=old(payload)
+                    sink.emit("placed_pack_and_copy_submit",start,end=monotonic_ns(),
+                              b=self.sd6_batch,packed_bytes=result[1])
+                    return result
+                return tracked
+
+            replace(proposer,"propose",placed_span)
+            if proposer.peer is not None:
+                replace(proposer.peer,"copy",peer_submit)
         else:
             replace(proposer, "propose", span("draft_submit"))
         for attr, event in (("observe_verification", "draft_rollback"),
@@ -369,6 +401,10 @@ class NativeEvents(ProtocolMixin, VllmWorker):
 
 
 class SharedEvents(ProtocolMixin, Shared):
+    pass
+
+
+class PeerEvents(ProtocolMixin, Peer):
     pass
 
 

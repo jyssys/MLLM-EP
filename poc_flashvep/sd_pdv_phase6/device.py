@@ -123,6 +123,8 @@ def analyze(folder, subset_limit=64):
     need={trace.alias(r.get(k)) for r in sample for k in ("emitter_id","p_id")}
     need.discard(None)
     request_intervals=defaultdict(list)
+    request_streams=defaultdict(list)
+    control_copies=defaultdict(list)
     device, stages, errors, copies = defaultdict(list),defaultdict(lambda:defaultdict(list)),[],[]
     draft_stages,verify_stages=[],[]
     for f,x in zip(files,bundle,strict=True):
@@ -168,7 +170,14 @@ def analyze(folder, subset_limit=64):
                                    destination_tensor_uuid=shape.get("destination_tensor_uuid"),
                                    bytes=int(records[selected]["extra"].sum()),
                                    union_ns=duration(merge([xspan[selected]]))))
+                if mark["label"]=="PACK_CONTROL_D2H":
+                    for device_id,stream_id in set(zip(records[selected]["device"].tolist(),
+                                                       records[selected]["stream"].tolist())):
+                        actual=selected&(records["device"]==device_id)&(records["stream"]==stream_id)
+                        control_copies[shape["lane"],shape["tick"]].append((
+                            f.stem,device_id,stream_id,merge([xspan[actual]])))
         lookup=x["ranges"]
+        has_pack_mark=any(m["label"]=="PACK_CONTROL_D2H" for m in lookup.values())
         # The marks include only batch-membership metadata, not prompt text.
         relevant={i for i,r in lookup.items() if need.intersection((r.get("shape") or {}).get("req",()))}
         for ident in relevant:
@@ -187,6 +196,10 @@ def analyze(folder, subset_limit=64):
                 spans=[(int(l),int(r),mapped) for l,r in merge([xspan[sel]])]
                 for req in need.intersection(shape.get("req",())):
                     request_intervals[req].extend(spans)
+                    if has_pack_mark:
+                        for d,s in set(zip(records[sel]["device"].tolist(),records[sel]["stream"].tolist())):
+                            match=sel&(records["device"]==d)&(records["stream"]==s)
+                            request_streams[req,f.stem,d,s].append(merge([xspan[match]]))
     active={g:merge(parts) for g,parts in device.items()}
     target_any=merge([active[g] for g in target if g in active])
     draft_any=merge([active[g] for g in draft if g in active])
@@ -242,6 +255,27 @@ def analyze(folder, subset_limit=64):
                 g,b,_=trace.requests[req]["batch_keys"][0]
                 lookup[g,b,req]=request_intervals[req]
         result,_=request_row(row,trace,by_batch,lookup)
+        req=result.get("engine_id")
+        if req and control_copies:
+            dur=defaultdict(int)
+            recorded=0
+            for key,marks in control_copies.items():
+                ids=trace.tx.get(key,{}).get("ids",())
+                if req not in ids or trace.tx[key]["prefill"][ids.index(req)] or key not in trace.packed:
+                    continue
+                pack=trace.packed[key]
+                a,b=pack["copy_enter"],pack["copy_return"]
+                if not left<=a<b<=right or len(marks)!=1:
+                    continue
+                file,d,s,copy=marks[0]
+                block=intervals([(a,b)])
+                stream=merge(request_streams[req,file,d,s])
+                dur["host_blocking_ns"]+=b-a
+                dur["raw_control_dma_ns"]+=duration(intersect(copy,block))
+                dur["same_cuda_stream_request_kernel_overlap_ns"]+=duration(intersect(stream,block))
+                recorded+=1
+            if recorded:
+                result["marked_pack_control"]=dict(records=recorded,**dur)
         trials.append(result)
     excerpt_start=left if example is None else max(left,example["start_ns"]-30_000_000)
     excerpt_end=min(right,excerpt_start+120_000_000)

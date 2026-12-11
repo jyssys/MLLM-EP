@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from .account import Trace, actor_spans, partition
+from .account import Trace, actor_spans, pack_execution_overlap, partition
 from .compare import cluster_interval
 from .device import exclusive, intervals
 
@@ -34,3 +34,9 @@ class SpanTest(TestCase):
     def test_physical_gpu_labels_exclude_double_counting(self):
         self.assertEqual(exclusive({"P":[intervals([(1,5)])],"V":[intervals([(4,7)])]}),
                          {"P":3,"V":2,"OVERLAP":1})
+
+    def test_pack_device_overlap_does_not_count_as_copy_time(self):
+        self.assertEqual(pack_execution_overlap([(10,24,"copy_call",3)],
+                         [(2,17,"verify_kernel",6),(22,26,"prefill_kernel",6)]),
+                         {"blocking_host_interval_ns":14,
+                          "device_overlap_ns":{"verify_kernel":7,"unattributed":5,"prefill_kernel":2}})

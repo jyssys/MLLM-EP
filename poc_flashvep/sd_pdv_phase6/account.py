@@ -1,6 +1,7 @@
 """Join request, scheduler, NIXL and actor observations by ID."""
 
 import argparse
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from hashlib import sha256
@@ -172,7 +173,8 @@ def actor_spans(trace, key):
         proto.append((extra["t"],extra["end"],"injected_delay",5))
     return dict(k=key,spans=proto,values=values,target_gpu=call["gpu"],draft_gpu=gpu,tx=tx,rx=rx,
                 draft_host_submit_ns=values[5]-values[4],
-                result_materialize_ns=values[7]-values[6],batch=call["b"])
+                result_materialize_ns=values[7]-values[6],batch=call["b"],
+                sender_event_wait_ns=call.get("sender_event_wait_ns"))
 
 
 def one(items,event):
@@ -229,6 +231,7 @@ def request_row(row, trace, protocol, physical=None):
             ordered(spans,exports[0],p_ready,"kv_descriptor_delivery")
             result["kv_export_ns"]=exports[0]
     candidate_batches=[]
+    verify_submissions=[]
     for req,events in ((pref,p_events),(main,emitted)) if pref else ((main,emitted),):
         targets=[]
         for gpu,b,j in events.get("batch_keys",()):
@@ -236,17 +239,21 @@ def request_row(row, trace, protocol, physical=None):
             desc=batch["batch"]
             p=desc["prefill"][j]
             for event in ("target_submit","sample_submit","sample_inner","sample_postprocess",
-                          "draft_submit","draft_rollback","context_kv","context_anchor"):
+                          "draft_submit","draft_rollback","context_kv","context_anchor",
+                          "placed_draft_host","placed_pack_and_copy_submit"):
                 if event in batch:
                     e=batch[event]
                     category=event
                     if event=="target_submit":
                         category="prefill_submit_host" if p else "verify_or_ar_submit_host"
                         targets.append(e["t"])
+                        if not p and desc["candidates"][j] and req==main:
+                            verify_submissions.append(e["t"])
                     elif event=="draft_submit" and p:
                         category="local_draft_init_submit_host"
                     ordered(spans,e["t"],e["end"],category,
-                            0 if event=="sample_submit" else 1 if event=="target_submit" else 2)
+                            0 if event=="sample_submit" else 1 if event=="target_submit" else
+                            3 if event=="placed_pack_and_copy_submit" else 2)
             candidate_batches.append((gpu,b,req))
         if targets:
             ready=ns_value(one(events,"kv_scheduler_ready"))
@@ -274,6 +281,8 @@ def request_row(row, trace, protocol, physical=None):
     if post and poll and post["t"]<=poll["t"]:
         result["kv_post_to_poll_ns"]=poll["t"]-post["t"]
 
+    verify_submissions.sort()
+    submit_gaps=[]
     for gpu,b,req in candidate_batches:
         for item,j in protocol.get((gpu,b,req),()):
             # The initial draft handoff can have a larger payload and is not
@@ -283,6 +292,11 @@ def request_row(row, trace, protocol, physical=None):
                 name="initial_"+kind if initial else kind
                 ordered(spans,l,r,name,level)
             remote.append((item,initial,j))
+            ended=item["values"][-1]
+            pos=bisect_left(verify_submissions,ended)
+            if not initial and pos<len(verify_submissions):
+                submit_gaps.append(verify_submissions[pos]-ended)
+                ordered(spans,ended,verify_submissions[pos],"proposal_return_to_verify_submit",1)
         for l,r,stage in (physical or {}).get((gpu,b,req),()):
             ordered(spans,l,r,stage,6)
 
@@ -304,6 +318,9 @@ def request_row(row, trace, protocol, physical=None):
     ttft=partition(left,first,spans)
     generation=partition(first,last,spans)
     vk=[item for item,init,_ in remote if not init]
+    known_event_wait=[x["sender_event_wait_ns"] for x in vk if x["sender_event_wait_ns"] is not None]
+    if len(known_event_wait)==len(vk) and vk:
+        result["remote_sender_event_wait_ns"]=sum(known_event_wait)
     payload=[]
     for item,initial,j in remote:
         tokens=sum(item["tx"]["tokens"])
@@ -322,6 +339,11 @@ def request_row(row, trace, protocol, physical=None):
     strict_names=("v_to_d_control_protocol","d_to_v_reply_protocol")
     stage_names=("actor_input_staging","target_reply_decode_submit")
     metrics=bench.request_metrics(row)
+    detailed=row.get("speculative_decoding")
+    if detailed:
+        result["acceptance_receipt"]={k:detailed.get(k) for k in (
+            "num_spec_steps","num_draft_tokens","num_accepted_draft_tokens",
+            "draft_acceptance_rate","mean_acceptance_length","acceptance_histogram")}
     gaps=[(b-a,a,b) for a,b in zip(row["token_times"],row["token_times"][1:]) if b>a]
     burst_partition={}
     if gaps:
@@ -343,6 +365,8 @@ def request_row(row, trace, protocol, physical=None):
                   matched_engine_tokens=sum(x["n"] for x in commits),
                   remote_observed_calls=len(remote),actor_first_ready_ns=min(
                       (item["values"][2] for item,_,_ in remote),default=None),
+                  matched_proposal_return_to_verify_submit=len(submit_gaps),
+                  p95_proposal_return_to_verify_submit_ns=bench.percentile(submit_gaps,.95),
                   v_to_d_exposed_ns=e2e.get(strict_names[0],0),
                   d_to_v_exposed_ns=e2e.get(strict_names[1],0),
                   dv_remote_protocol_ns=sum(e2e.get(k,0) for k in strict_names),

@@ -87,6 +87,7 @@ def breakdown_groups():
         ("Initial KV dependency","#7DA6C4",lambda k:k=="initial_kv_dependency"),
         ("Initial Draft prep.","#59A394",lambda k:k.startswith("initial_") or k in {"draft_init_kernel","local_draft_init_submit_host"}),
         ("Target kernel / host submit",ROLE["P"],lambda k:k.startswith(("prefill_","verify_","ar_kernel","target_mixed"))),
+        ("Proposal return to verify submit","#9B6C79",lambda k:k=="proposal_return_to_verify_submit"),
         ("Draft kernel / host path",ROLE["D"],lambda k:k.startswith(("draft_execute","draft_kernel","draft_submit","draft_rollback","draft_mixed","draft_feature","context_"))),
         ("Remote host messages","#8C6CB2",lambda k:k in {"v_to_d_control_protocol","d_to_v_reply_protocol"}),
         ("Target packing / device wait",ROLE["V"],lambda k:k.startswith(("target_pack_","target_control_","target_blocking_"))),
@@ -302,6 +303,33 @@ def physical(root,records):
     html_timeline(root,record)
 
 
+def service_demand(root,records):
+    selected=sorted((p for p in records if "physicalk_" in p["source"] and
+                     p.get("window_committed_tokens",0)>0),key=lambda p:(p["method"],p["k"]))
+    if not selected:
+        return
+    color=[ROLE["P"],ROLE["D"],ROLE["V"],ROLE["Idle"]]
+    fig,ax=plt.subplots(figsize=(8.4,3.5),layout="constrained")
+    for i,p in enumerate(selected):
+        n=p["window_committed_tokens"]
+        spent=[sum(d["stage_ns"].get(key,0) for d in p["devices"].values()) for key in ("P","D","V")]
+        spent.append(sum(d["kernel_active_ns"] for d in p["devices"].values())-sum(spent))
+        left=0
+        for value,fc in zip(spent,color,strict=True):
+            size=value/n/MS
+            ax.barh(i,size,left=left,height=.53,color=fc,
+                    hatch="//" if p["evidence"]!="QUALIFIED_PHYSICAL_PROFILE" else None)
+            left+=size
+    ax.set_yticks(range(len(selected)),[f"{METHOD[r['method']]} K{r['k']}" for r in selected])
+    ax.invert_yaxis()
+    ax.set_xlabel("Physical GPU-ms per emitted committed token in the capture")
+    ax.legend(handles=[Patch(fc=c,label=k) for c,k in zip(color,("P","D","V","Mixed / other"),strict=True)]+[
+        Patch(fc="white",ec="#777",hatch="//",label="Diagnostic")],frameon=False,ncols=5,fontsize=8)
+    fig.suptitle("Stage Service Demand under a Controlled K Sweep")
+    save(fig,root,"13_k_physical_service_demand",
+         "Matched shape, offered load, physical GPU group and Native P/DV. The denominator is committed tokens emitted during the common capture, not future output. Mixed and unclassified GPU time remains separate. Hatched bars did not pass the observer gate.")
+
+
 def html_timeline(root,record):
     gpus=source_lines(record)
     blocks=record["actual_excerpt"]
@@ -330,7 +358,8 @@ def replay(root,replays):
         for role,stats in data["summary"].items():
             if "p95_ratio" in stats:
                 points.append((data["method"],pair,role,stats["p95_ratio"],stats["clean_drift"],
-                               min(stats["n"].values()),stats.get("exact_replay")))
+                               min(stats["n"][key] for key in ("co",role+"0",role+"1")),
+                               stats.get("exact_replay")))
     if not points:
         missing(root,"08_interference","Cross-stage Interference","No controlled replay with comparable standalone intervals.")
         return
@@ -496,6 +525,7 @@ def main():
     full_parts(a.out,parts,rounds)
     communication(a.out,pairs)
     physical(a.out,devices)
+    service_demand(a.out,devices)
     replay(a.out,replays)
     tail(a.out,pressures,paired_tail)
     region(a.out,regions)

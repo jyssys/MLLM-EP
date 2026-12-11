@@ -53,7 +53,7 @@ def main():
 
     def parse():
         a=parser()
-        if chosen.observer!="off" and (a.actor_pipeline or a.peer_control):
+        if (chosen.observer!="off" and a.actor_pipeline) or (chosen.observer=="cupti" and a.peer_control):
             opt.error("Use the synchronous retained engine paths for the observer.")
         if chosen.observer=="host":
             a.profile="host"
@@ -73,12 +73,12 @@ def main():
                 if worker.get("draft_residency")=="one_shared_actor":
                     if a.shared_policy=="phase4":
                         raise RuntimeError("Use a Phase V Shared Drafter policy for this trace.")
-                    worker_type="Shared"
+                    worker_type="Peer" if worker.get("draft_control_transport")=="peer_control_ready_event" else "Shared"
                 elif "draft_physical_gpu" in worker:
                     worker_type="Placed"
                 else:
                     worker_type="Native"
-                if chosen.delay_us and worker_type!="Shared":
+                if chosen.delay_us and worker_type not in {"Shared","Peer"}:
                     raise RuntimeError("Delay injection requires the Shared Drafter protocol.")
                 prefix=a.out/layout/f"events-{worker['gpu']}.jsonl"
                 env=worker["env"]
