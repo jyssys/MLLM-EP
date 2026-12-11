@@ -38,11 +38,20 @@ def gpu_set(cohort):
                              *([worker["draft_physical_gpu"]] if "draft_physical_gpu" in worker else [])]})
 
 
+def latency_shares(partitions):
+    sums=defaultdict(int)
+    for p in partitions:
+        for name,value in p.items():
+            sums[name]+=value
+    total=sum(sums.values())
+    return {k:v/total for k,v in sums.items()} if total else {}
+
+
 def compare(pd, pv):
     keys=("method","k","workload","qps","prompt_order_sha256","arrival_sha256")
     if any(pd[k]!=pv[k] for k in keys) or gpu_set(pd)!=gpu_set(pv):
         raise ValueError("Matched comparison must use the same prompts, arrivals and physical GPUs.")
-    rows, bursts = [], []
+    rows, bursts, exact_bursts = [], [], []
     pair_count=0
     identical_output=0
     for a,b in zip(pd["rows"],pv["rows"],strict=True):
@@ -90,6 +99,8 @@ def compare(pd, pv):
         rows.append(out)
         if out["pd_slo"] and not out["pv_slo"]:
             bursts.append(b["largest_burst_ns"])
+            if exact:
+                exact_bursts.append(b["largest_burst_ns"])
     qualified=(pd["gate"]["valid_request_accounting"] and
                pv["gate"]["valid_request_accounting"] and len(rows)>=16
                and len(rows)==len(pd["rows"])==identical_output)
@@ -99,6 +110,7 @@ def compare(pd, pv):
                    observation="QUALIFIED_PAIRED_HOST" if qualified else "DIAGNOSTIC",
                    paired=len(rows),stream_matched=pair_count,identical_outputs=identical_output,
                    pd_slo_but_not_pv=len(bursts),
+                   same_output_pd_slo_but_not_pv=len(exact_bursts),
                    strict_cycles_larger=sum(x["protocol_ms"]>x["kv_ms"] for x in rows))
     total_protocol_delta=sum(x["added_protocol_ms"] for x in rows)
     total_e2e_delta=sum(x["e2e_delta_ms"] for x in rows)
@@ -120,12 +132,9 @@ def compare(pd, pv):
         pairs=[(x[key],x["prompt_sha256"]) for x in rows if x[key] is not None]
         summary[key+"_median_ci95"]=cluster_interval([x for x,_ in pairs],[y for _,y in pairs])
     if bursts:
-        sums=defaultdict(int)
-        for gap in bursts:
-            for name,value in gap.items():
-                sums[name]+=value
-        total=sum(sums.values())
-        summary["violating_largest_burst_interval_fraction"]={k:x/total for k,x in sums.items()} if total else {}
+        summary["violating_largest_burst_interval_fraction"]=latency_shares(bursts)
+    if exact_bursts:
+        summary["same_output_violating_largest_burst_interval_fraction"]=latency_shares(exact_bursts)
     return summary,rows
 
 

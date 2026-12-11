@@ -9,6 +9,7 @@ from statistics import mean, median
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch, Patch
 import numpy as np
 
@@ -190,24 +191,28 @@ def short(row):
     return f"{METHOD.get(row['method'],row['method'])} K{row['k']} · {row['workload']}"
 
 
-def communication(root,pairs):
+def communication(root,pairs,primary_cases=()):
     if not pairs:
         missing(root,"05_communication_crossover","Communication Cost Crossover","No matched communication measurement.")
         missing(root,"06_communication_share","Contribution to User-visible Latency","No matched communication measurement.")
         return
     fig,axes=plt.subplots(1,2,figsize=(11,4.05),layout="constrained")
     for ax,mode in zip(axes,("output","input"),strict=True):
-        selected=[p for p in pairs if p["workload"].startswith("i") and p["paired"] and
+        selected=[p for p in pairs if (not primary_cases or p.get("case") in primary_cases)
+                  and p["workload"].startswith("i") and p["paired"] and
                   (p["workload"].startswith("i1k_") if mode=="output" else p["workload"].endswith("_o64"))]
-        for (m,k),group in groups(selected,lambda p:(p["method"],p["k"])).items():
+        ticks=set()
+        for (m,k,q,devices),group in groups(selected,lambda p:(
+                p["method"],p["k"],p["qps"],tuple(p["gpus"]))).items():
             for key,color in (("kv_ms",ROLE["P"]),("protocol_ms",ROLE["D"])):
                 def x(row):
                     return row["pv_output"]["p50"] if mode=="output" else int(row["workload"].split("k")[0][1:])*1024
                 group=sorted(group,key=x)
+                ticks.update(x(r) for r in group)
                 qual=[g for g in group if g["observation"]=="QUALIFIED_PAIRED_HOST"]
                 ax.plot([x(g) for g in qual],[g[key]["p50"] for g in qual],color=color,marker="o",
                         linewidth=1 if m=="dflash" else .8,alpha=.88,linestyle="-" if k==15 else ":",
-                        label=f"{METHOD.get(m,m)} K{k} · {'KV' if key=='kv_ms' else 'D/V'}")
+                        label=f"{METHOD.get(m,m)} K{k} · {q:g} req/s · {'KV' if key=='kv_ms' else 'D/V'}")
                 diag=[g for g in group if g["observation"]!="QUALIFIED_PAIRED_HOST"]
                 ax.scatter([x(g) for g in diag],[g[key]["p50"] for g in diag],
                            edgecolors=color,facecolors="none",marker="o",s=31)
@@ -215,12 +220,17 @@ def communication(root,pairs):
             ax.text(.5,.5,"No length-controlled measurement",transform=ax.transAxes,ha="center")
         else:
             ax.set_xscale("log",base=2)
+            xlabels=sorted(ticks)
+            ax.set_xticks(xlabels,[f"{int(x):,}" if mode=="output" else f"{int(x)//1024}K"
+                                   for x in xlabels])
         ax.set_xlabel("Actual output tokens" if mode=="output" else "Actual input tokens")
         ax.set_title("Fixed 1K input" if mode=="output" else "Fixed 64-token output")
         ax.set_ylabel("Per-request exposed median (ms)")
         ax.grid(alpha=.2,linewidth=.7)
     h,l=axes[0].get_legend_handles_labels()
     if h:
+        h.append(Line2D([],[],marker="o",color="#444",markerfacecolor="none",linestyle="none"))
+        l.append("Diagnostic only")
         fig.legend(h,l,loc="outside lower center",frameon=False,ncols=3,fontsize=8)
     fig.suptitle("Initial KV Handoff vs. Repeated D/V Host Messages")
     save(fig,root,"05_communication_crossover",
@@ -235,7 +245,7 @@ def communication(root,pairs):
             v=q[k]
             ax.barh(j+(i-.5)*.28,100*v["p50"],height=.24,color=color,alpha=.8,hatch=hatch)
             ax.plot([100*v["p50"],100*v["p95"]],[j+(i-.5)*.28]*2,"-",color="#303745",lw=.8)
-    ax.set_yticks(range(len(picked)),[short(q) for q in picked])
+    ax.set_yticks(range(len(picked)),[f"{short(q)} · {q['qps']:g} req/s" for q in picked])
     ax.set_xlabel("Share of observed latency (%)")
     ax.invert_yaxis()
     ax.legend(handles=[Patch(fc=ROLE["D"],label="Generation"),Patch(fc=ROLE["P"],label="E2E"),
@@ -412,7 +422,7 @@ def tail(root,pressure,pair):
         part.text(.5,.5,"No paired breakdown of violating requests",ha="center",va="center")
     fig.suptitle("Tail Streaming Latency")
     save(fig,root,"09_streaming_tail",
-         "The empirical CDF uses the per-request p95 of positive delivery gaps. It excludes zero gaps inside a burst. The right panel uses the largest observed gap per matched violating request, not the p95 gap or an additive across-request causal effect.")
+         "The empirical CDF uses the per-request p95 of positive delivery gaps. It excludes zero gaps inside a burst. The right panel uses the largest gap per matched violating request from a separate instrumented repeat, not the p95 gap or an additive across-request causal effect.")
 
 
 def region(root,cells):
@@ -427,25 +437,40 @@ def region(root,cells):
         fig,axes=plt.subplots(2,max(1,len(budgets)),figsize=(max(7,2.45*len(budgets)),6.0),
                              squeeze=False,layout="constrained")
         for j,b in enumerate(budgets):
+            cohort=sorted((c for c in representative if c["gpu_budget"]==b),
+                          key=lambda c:(c["duration_class"]!="SUSTAINED",-c["qps"],c["arrival_sha256"]))
+            anchor=cohort[0]
             for i,metric in enumerate(("tpot_ms_p95","e2e_ms_p95")):
                 ax=axes[i,j]
-                for cell in (c for c in representative if c["gpu_budget"]==b):
+                for cell in cohort:
                     for d in cell["deployments"]:
                         if d["family"] not in {"Agg","P/DV"}:
                             continue
                         ax.scatter(d["ttft_ms_p95"],d[metric],c=ARCH[d["family"]],s=23,
                                    marker="o" if d["every_start_slo"] else "x",alpha=.78)
+                ready=[d for d in anchor["deployments"]
+                       if d["family"] in {"Agg","P/DV"} and d["every_start_slo"]]
+                boundary=sorted((d for d in ready if not any(
+                    e["ttft_ms_p95"]<=d["ttft_ms_p95"] and e[metric]<=d[metric] and
+                    (e["ttft_ms_p95"]<d["ttft_ms_p95"] or e[metric]<d[metric]) for e in ready)),
+                    key=lambda d:d["ttft_ms_p95"])
+                if boundary:
+                    ax.plot([d["ttft_ms_p95"] for d in boundary],[d[metric] for d in boundary],
+                            color="#303641",lw=.75,marker="o",mfc="none",ms=7,mew=.7)
+                    ax.text(.03,.05,f"Frontier: {anchor['qps']:g} req/s",transform=ax.transAxes,fontsize=7)
                 ax.set(xscale="log",yscale="log",xlabel="TTFT p95 (ms)")
                 if j==0:
                     ax.set_ylabel("TPOT p95 (ms/token)" if i==0 else "E2E p95 (ms)")
                 if i==0:
                     ax.set_title(f"{b} physical GPUs")
                 ax.grid(alpha=.19,linewidth=.6)
-        fig.legend(handles=[Patch(fc=ARCH[k],label=k) for k in ("Agg","P/DV")],frameon=False,
-                   loc="outside lower center",ncols=2)
+        fig.legend(handles=[Patch(fc=ARCH[k],label=k) for k in ("Agg","P/DV")]+[
+                   Line2D([],[],color="#303641",marker="o",mfc="none",label="One matched SLO-eligible frontier"),
+                   Line2D([],[],color="#303641",marker="x",ls="none",label="Below SLO eligibility")],
+                   frameon=False,loc="outside lower center",ncols=4,fontsize=8)
         fig.suptitle("Agg vs. P/DV · DFlash K15 Natural-EOS Latency Trade-offs")
         save(fig,root,"10_pareto",
-             "Points are measured matched-cell medians. Colors distinguish the family. An x is a deployment below 90% joint SLO attainment in at least one start. The per-cell Pareto frontier is recorded in region_cells.json; the plot does not join unmatched workloads as a frontier.")
+             "Points are measured matched-cell medians. Each outlined frontier contains only eligible Agg and P/DV deployments in one matched cell at the annotated QPS per budget. Select a sustained cell first, then the highest measured QPS. The plot does not join unmatched workloads as a frontier.")
     else:
         missing(root,"10_pareto","Agg vs. P/DV Latency Trade-off","No matched DFlash K15 Natural-EOS cell.")
     good=(representative or cells)
@@ -523,7 +548,7 @@ def main():
     regions=read(Path(opt["regions"])) if opt.get("regions") else []
     boundaries(a.out)
     full_parts(a.out,parts,rounds)
-    communication(a.out,pairs)
+    communication(a.out,pairs,opt.get("primary_communication_cases",()))
     physical(a.out,devices)
     service_demand(a.out,devices)
     replay(a.out,replays)

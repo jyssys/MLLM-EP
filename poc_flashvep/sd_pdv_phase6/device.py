@@ -127,6 +127,9 @@ def analyze(folder, subset_limit=64):
     control_copies=defaultdict(list)
     device, stages, errors, copies = defaultdict(list),defaultdict(lambda:defaultdict(list)),[],[]
     draft_stages,verify_stages=[],[]
+    mixed_pv=defaultdict(list)
+    mixed_batches=defaultdict(set)
+    shapes=defaultdict(list)
     for f,x in zip(files,bundle,strict=True):
         if x["invalid"] or x["faults"]:
             errors.append(str(f)+": CUPTI fault or invalid interval")
@@ -135,6 +138,13 @@ def analyze(folder, subset_limit=64):
         kernel=records["kind"]==b"K"
         if not set(records[kernel]["device"].tolist())<=set(x["mapping"]):
             errors.append(str(f)+": unmapped kernel device")
+        pv_markers=set()
+        for mid,tag in x["ranges"].items():
+            shape=tag.get("shape") or {}
+            counts=shape.get("counts",())
+            if tag["label"]=="TARGET" and len(counts)>=2 and counts[0] and counts[1]:
+                pv_markers.add(mid)
+        mixed_attributed=np.isin(x["markers"],list(pv_markers))
         for g in draft:
             draft_stages.extend(stage_intervals(x,g,"D",f.stem))
         if draft:
@@ -143,10 +153,19 @@ def analyze(folder, subset_limit=64):
         for local,uid in x["mapping"].items():
             mask=records["device"]==local
             device[uid].append(xspan[kernel&mask])
+            cpv=kernel&mask&mixed_attributed
+            if cpv.any():
+                mixed_pv[uid].append(merge([xspan[cpv]]))
+                mixed_batches[uid].update((f.stem,int(m)) for m in x["markers"][cpv])
             for code,key in enumerate(x["names"]):
                 active=kernel&mask&(x["labels"]==code)
                 if active.any():
                     stages[uid][key].append(xspan[active])
+                    if key in ("P","D","V","MIX") and not (key=="D" and draft and uid not in draft):
+                        for marker in np.unique(x["markers"][active]):
+                            shape=(x["ranges"].get(int(marker),{}).get("shape") or {})
+                            if shape.get("req"):
+                                shapes[uid,key].append(len(shape["req"]))
             m=mask&(records["kind"]==b"M")
             if m.any():
                 copies.append(dict(device=uid,kind="LOCAL_COPY",n=int(m.sum()),
@@ -204,6 +223,10 @@ def analyze(folder, subset_limit=64):
     target_any=merge([active[g] for g in target if g in active])
     draft_any=merge([active[g] for g in draft if g in active])
     window_ns=right-left
+    arrivals_start=round(cohort["zero"]*1e9)
+    arrivals_end=round(max(r["scheduled"] for r in cohort["rows"])*1e9)
+    arrival_capture=intervals([(max(left,arrivals_start),min(right,arrivals_end))]) if (
+        max(left,arrivals_start)<min(right,arrivals_end)) else intervals([])
     both=duration(intersect(target_any,draft_any))
     t_only=duration(target_any)-both
     d_only=duration(draft_any)-both
@@ -228,7 +251,11 @@ def analyze(folder, subset_limit=64):
             example=dict(start_ns=l,end_ns=r,draft_requests=sorted(d[2]),verify_requests=sorted(v[2]))
     overlap_ns=duration(intervals(overlap))
     counts={g:dict(kernel_active_ns=duration(interval),active_fraction=duration(interval)/window_ns,
-                  stage_ns=exclusive(stages[g]))
+                  stage_ns=exclusive(stages[g]),pv_mixed_batch_kernel_ns=duration(merge(mixed_pv[g])),
+                  pv_mixed_batch_ranges=len(mixed_batches[g]),
+                  observed_batch_width={key:dict(n=len(values),p50=float(np.median(values)),
+                                          p95=float(np.percentile(values,95)))
+                                          for (gpu,key),values in shapes.items() if gpu==g and values})
             for g,interval in active.items()}
     missing=(set(target)|set(draft)) - counts.keys()
     unknown=sum(v["stage_ns"].get("UNCLASSIFIED",0) for v in counts.values())
@@ -285,6 +312,9 @@ def analyze(folder, subset_limit=64):
                 source=str(cohort_path),layout=cohort["layout"],method=cohort["method"],k=cohort["k"],
                 workload=cohort["workload"],qps=cohort["qps"],window_ns=window_ns,
                 planned_coverage=window_ns/requested,host_clock_scales=[x[3] for x in tags],
+                capture_inside_arrivals_fraction=duration(arrival_capture)/window_ns,
+                device_active_inside_arrivals_ns={g:duration(intersect(u,arrival_capture))
+                                                  for g,u in active.items()},
                 clock_gate=aligned,window_committed_tokens=emissions,window_completed=completed,
                 full_gate=gate,device_ids=target|draft,target_device_ids=target,draft_device_ids=draft,
                 devices=counts,joint=joint if draft else None,unknown_stage_fraction=fraction,

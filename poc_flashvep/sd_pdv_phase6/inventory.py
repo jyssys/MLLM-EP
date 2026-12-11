@@ -29,14 +29,18 @@ def reservations(root):
 
 def include(path):
     return (path.name in {"invocation.json","plan.json","result.json","phase6_observer.json",
-                         "arm_failures.json","cleanup.json","phase_shapes.json","device_memory.json"}
+                         "arm_failures.json","cleanup.json","phase_shapes.json","device_memory.json",
+                         "phase5_source_sha256.json","phase6_source_sha256.json","owned_processes.json"}
+            or path.name.endswith((".shared_draft_metrics.json",".shared_actor.json"))
             or path.suffix in {".jsonl",".log"} or path.name.startswith(("0","gpu")))
 
 
 def scan(root):
-    for files in ("plans","leases","runs"):
+    for files in ("plans","leases","runs","jobs"):
         for path in sorted((root/files).rglob("*")):
             if not path.is_file():
+                continue
+            if files=="jobs" and path.name not in {"transcript.log","launch.json","status.json"}:
                 continue
             if files!="runs" or include(path):
                 yield str(path.relative_to(root)),path.stat().st_size,stream_hash(path)

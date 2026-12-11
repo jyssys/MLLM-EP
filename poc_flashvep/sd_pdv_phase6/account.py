@@ -1,14 +1,14 @@
 """Join request, scheduler, NIXL and actor observations by ID."""
 
 import argparse
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from hashlib import sha256
 import json
 from pathlib import Path
 
-from ..sd_pdv_motivation_discovery.analyze import compare_gate
+from ..sd_pdv_motivation_discovery.analyze import compare_gate, greedy
 from ..sd_pdv_motivation_discovery.serve import bench
 from ..sd_pdv_phase3.reporting import reasons
 from ..sd_pdv_phase4.region import arrival_key, prompt_key
@@ -32,10 +32,10 @@ def json_lines(path):
             yield json.loads(line)
 
 
-def partition(left, right, spans):
+def partition_segments(left, right, spans):
     """Use only one attribution at any instant. Keep gaps and tied overlaps."""
     if right <= left:
-        return {}
+        return []
     marks = defaultdict(list)
     marks[left]
     marks[right]
@@ -44,7 +44,7 @@ def partition(left, right, spans):
         if a < b:
             marks[a].append(((priority,key),1))
             marks[b].append(((priority,key),-1))
-    active, total = Counter(), Counter()
+    active, parts = Counter(), []
     start = left
     for t, updates in sorted(marks.items()):
         if t>start:
@@ -54,13 +54,38 @@ def partition(left, right, spans):
                 name=keys[0] if len(keys)==1 else "overlap_unresolved"
             else:
                 name="unattributed"
-            total[name] += t-start
+            if parts and parts[-1][2]==name:
+                parts[-1]=(parts[-1][0],t,name)
+            else:
+                parts.append((start,t,name))
         for key,change in updates:
             active[key]+=change
             if not active[key]:
                 del active[key]
         start=t
+    return parts
+
+
+def select_partition(left,right,segments,ends):
+    if right<=left:
+        return {}
+    total=Counter()
+    at=bisect_right(ends,left)
+    while at<len(segments):
+        a,b,name=segments[at]
+        if a>=right:
+            break
+        total[name]+=min(b,right)-max(a,left)
+        at+=1
+    missing=right-left-sum(total.values())
+    if missing:
+        total["unattributed"]+=missing
     return dict(total)
+
+
+def partition(left,right,spans):
+    segments=partition_segments(left,right,spans)
+    return select_partition(left,right,segments,[r for _,r,_ in segments])
 
 
 @dataclass
@@ -314,9 +339,11 @@ def request_row(row, trace, protocol, physical=None):
         result["engine_first_commit_ns"]=commits[0]["t"]
         result["engine_last_commit_ns"]=commits[-1]["t"]
     ordered(spans,last,end,"finish_delivery",2)
-    e2e=partition(left,end,spans)
-    ttft=partition(left,first,spans)
-    generation=partition(first,last,spans)
+    timeline=partition_segments(left,end,spans)
+    cutoffs=[r for _,r,_ in timeline]
+    e2e=select_partition(left,end,timeline,cutoffs)
+    ttft=select_partition(left,first,timeline,cutoffs)
+    generation=select_partition(first,last,timeline,cutoffs)
     vk=[item for item,init,_ in remote if not init]
     known_event_wait=[x["sender_event_wait_ns"] for x in vk if x["sender_event_wait_ns"] is not None]
     if len(known_event_wait)==len(vk) and vk:
@@ -348,7 +375,7 @@ def request_row(row, trace, protocol, physical=None):
     burst_partition={}
     if gaps:
         _,a,b=max(gaps)
-        burst_partition=partition(to_ns(a),to_ns(b),spans)
+        burst_partition=select_partition(to_ns(a),to_ns(b),timeline,cutoffs)
     result.update(matched=bool(main and v_admit and commits and
                    sum(x["n"] for x in commits)==len(row["output_ids"]) and
                    v_admit>=to_ns(row["emitter_send"]) and commits[0]["t"]<=first),
@@ -378,7 +405,7 @@ def request_row(row, trace, protocol, physical=None):
                   closure_ttft=abs(sum(ttft.values())/MS-metrics["ttft_ms"])/max(1.,metrics["ttft_ms"]))
     rounds=[]
     for a,b in zip(commits,commits[1:]):
-        interval=partition(a["t"],b["t"],spans)
+        interval=select_partition(a["t"],b["t"],timeline,cutoffs)
         rounds.append(dict(req=row["requested_id"],start_ns=a["t"],end_ns=b["t"],
                            candidate_tokens=b["candidates"],committed=b["n"],components_ns=interval))
     return result,rounds
@@ -398,6 +425,10 @@ def qualified_cohort(folder, part):
     except (ValueError,TypeError) as exc:
         return active,dict(passed=False,reason=str(exc))
     result.update(prompt_match=prompt_match,arrival_match=arrival_match,complete=finished)
+    if prompt_match:
+        result["active_before_exact"]=greedy(active,before)["exact"]
+        result["active_after_exact"]=greedy(active,after)["exact"]
+        result["clean_exact"]=greedy(before,after)["exact"]
     result["passed"] &= prompt_match and arrival_match and finished
     if not active.get("host_observer"):
         marks=sorted(folder.glob("gpu*.ranges.json"))

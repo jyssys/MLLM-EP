@@ -1,14 +1,46 @@
 """Analyze only explicit Phase VI case pairs and device capture rosters."""
 
 import argparse
+from collections import defaultdict
 from pathlib import Path
 import traceback
 
-from .account import examine, read
-from .compare import compare
+from .account import MS, examine, read
+from .compare import compare, dist
 from .device import analyze
 from .evidence import csv_out, dump
 from .gates import cancellations, exact_arms
+
+
+def component_rows(identity, boundary, partitions):
+    """Include zero contributions and report disjoint means, not additive tails."""
+    total = sum(sum(p.values()) for p in partitions)
+    if not partitions or total <= 0:
+        return
+    names = sorted({key for part in partitions for key in part})
+    for name in [*names, "full_interval"]:
+        times = [sum(p.values()) if name == "full_interval" else p.get(name, 0) for p in partitions]
+        count = len(times)
+        yield dict(**identity, boundary=boundary, component=name, observations=count,
+                   nonzero=sum(t > 0 for t in times), mean_ms=sum(times) / count / MS,
+                   fraction_of_pooled_interval=sum(times) / total,
+                   **{k + "_ms": v for k, v in dist(t / MS for t in times).items()})
+
+
+def latency_tables(cohorts, rounds):
+    by_request = defaultdict(list)
+    for row in rounds:
+        if row["candidate_tokens"] > 0:
+            by_request[row["req"]].append(row["components_ns"])
+    for cohort in cohorts:
+        identity = {k:cohort[k] for k in ("source", "method", "k", "layout", "workload", "qps")}
+        identity["evidence"] = ("QUALIFIED_HOST_ACCOUNTING" if cohort["gate"]["valid_request_accounting"]
+                                else "DIAGNOSTIC")
+        rows = [row for row in cohort["rows"] if row.get("matched")]
+        for name in ("ttft", "generation", "e2e"):
+            yield from component_rows(identity, name, [row[name] for row in rows])
+        yield from component_rows(identity, "engine_commit_to_commit_with_proposals",
+                                  [p for row in rows for p in by_request[row["request"]]])
 
 
 def main():
@@ -21,7 +53,7 @@ def main():
     a.out.mkdir(parents=True)
     use=a.raw/"runs"
     inputs={}
-    failures, pair_summary, paired, correctness=[],[],[],[]
+    failures, pair_summary, paired, correctness, components=[],[],[],[],[]
 
     def get(arm):
         if arm not in inputs:
@@ -30,6 +62,7 @@ def main():
                 raise ValueError("No complete active receipt.")
             f=a.out/(arm.replace("/","_")+"_host.json")
             dump(f,dict(cohorts=cohorts,rounds=rounds,errors=errors))
+            components.extend(latency_tables(cohorts,rounds))
             inputs[arm]=cohorts
         return inputs[arm]
 
@@ -73,6 +106,7 @@ def main():
             failure("cancel",arm,exc)
     dump(a.out/"paired_comparisons.json",pair_summary)
     csv_out(a.out/"paired_requests.csv",paired)
+    csv_out(a.out/"latency_components.csv",components)
     dump(a.out/"correctness.json",correctness)
     dump(a.out/"analysis_failures.json",failures)
 

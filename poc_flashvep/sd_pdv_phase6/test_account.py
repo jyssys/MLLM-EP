@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from .account import Trace, actor_spans, pack_execution_overlap, partition
+from .account import Trace, actor_spans, pack_execution_overlap, partition, partition_segments, select_partition
 from .compare import cluster_interval
 from .device import exclusive, intervals
 
@@ -40,3 +40,11 @@ class SpanTest(TestCase):
                          [(2,17,"verify_kernel",6),(22,26,"prefill_kernel",6)]),
                          {"blocking_host_interval_ns":14,
                           "device_overlap_ns":{"verify_kernel":7,"unattributed":5,"prefill_kernel":2}})
+
+    def test_cached_segments_match_direct_splits(self):
+        spans=[(0,10,"host",1),(2,4,"kv",2),(3,5,"kernel",2),(11,14,"queue",2)]
+        parts=partition_segments(-2,16,spans)
+        ends=[b for a,b,k in parts]
+        for lo in range(-2,16):
+            for hi in range(lo,17):
+                self.assertEqual(select_partition(lo,hi,parts,ends),partition(lo,hi,spans))
