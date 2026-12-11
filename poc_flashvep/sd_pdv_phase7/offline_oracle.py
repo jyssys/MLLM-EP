@@ -49,8 +49,8 @@ def acceptance_comparison(model,method,k,rows):
     # Track only requests that completed before the scored request arrived.
     schedule=sorted((r[4]+r[7][2]/1000,r[8][1],r[8][2]) for r in raw)
     for r in raw:
-        whilst=r[4]
-        while idx<len(schedule) and schedule[idx][0]<whilst:
+        arrival_time=r[4]
+        while idx<len(schedule) and schedule[idx][0]<arrival_time:
             _,d,a=schedule[idx]
             prior_draft+=d
             prior_accepts+=a
@@ -72,6 +72,9 @@ def run(raw,lock_file,history,training,out):
     gate=read(lock_file)
     if digest(history/"history_receipt.json")!=gate["training_receipt"]["history"]:
         raise ValueError("The oracle must reuse the frozen training data.")
+    for key,want in gate["training_receipt"].get("history_digests",{}).items():
+        if digest(history/f"history_{key}.json")!=want:
+            raise ValueError("A training dataset changed after selection.")
     params=read(training/"model_parameters.json")["M2"]
     physical=read(training/"physical_training_anchors.json")
     kv=read(training/"kv_training_anchors.json")

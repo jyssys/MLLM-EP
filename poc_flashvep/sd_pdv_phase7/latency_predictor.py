@@ -57,6 +57,8 @@ def feature_vector(method,k,layout,x,inputs,demand,knob):
        log1p(q),log1p(q_p),log1p(q_v),lp,lv,p_v_colocation*lp,p_v_colocation*lv,
        lp*lv,lp**2,lv**2,x["natural"],float(x["arrival"]=="constant"),
        float(x["arrival"]=="bursty"),*x["domain"][:-1],
+       log1p(x.get("interarrival_cv",1.)),log1p(x.get("interarrival_p95_ratio",3.)),
+       log1p(x.get("burst8",1.5)),
        log1p(x["input_mean"]/1024)*float(layout.family=="P/DV")]
     if knob!="M0":
         a_load=demand["p_pressure"]+demand["dv_pressure"]

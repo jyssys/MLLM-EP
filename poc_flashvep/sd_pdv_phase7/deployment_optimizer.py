@@ -10,7 +10,7 @@ import numpy as np
 
 from .candidate_registry import context_feasible, job_key, native_layout
 from .common import digest, fingerprint, read, stable_rank, write
-from .history_dataset import input_row, summarize_inputs
+from .history_dataset import arrival_features, input_row, summarize_inputs
 from .latency_predictor import FEATURE_KNOBS, METRICS, Learner, SLO, known_inputs, measured
 from .service_demand_model import load_kv, load_physical
 
@@ -91,7 +91,8 @@ def case_features(case):
     inputs=[input_row(r,True) for r in sample]
     # The client knows its scheduled arrivals. Future execution timing and
     # natural output lengths are not deployment inputs.
-    features=summarize_inputs(inputs,case["n"],case["qps"],case["arrival"],case["arrival_window_s"])
+    features=(summarize_inputs(inputs,case["n"],case["qps"],case["arrival"],case["arrival_window_s"])
+              |arrival_features(case["arrival_schedule"]))
     return case | dict(inputs=inputs,features=features)
 
 
@@ -162,9 +163,21 @@ def fit(history,physical,out,kv=()):
         for key,rows in tr.items():
             subset=sorted(rows,key=lambda r:stable_rank(77181,r["path"]))[:n]
             equal[key]=validate(Learner(subset,physical,"M2",choices["M2"],kv=kv),val)
+    ab={}
+    def calibration_key(row):
+        return (row["method"],row["k"],row["layout"],row["workload"],
+                row["manifest_sha256"],row["prompt_set_hash"])
+    calib={calibration_key(r):r for r in history["A"]}
+    online={calibration_key(r):r for r in history["B"] if r["name"].startswith("b_histb_cal_")}
+    comparable=sorted(calib.keys()&online.keys())
+    if len(comparable)>=8:
+        for key,pool in (("A",calib),("B",online)):
+            subset=[pool[k] for k in comparable]
+            ab[key]=validate(Learner(subset,physical,"M2",choices["M2"],kv=kv),val)
     write(out/"validation.json",dict(epoch=time(),recipe=choices,family="same-scope Ridge plus optional local blend",
         empirical_bands={k:reports[k][str(b)]["error_band"] for k,b in choices.items()},
         tuned=reports,equal_history=equal,equal_history_train_cohorts=n,development_train_counts=counts,
+        same_input_A_B=ab,same_input_A_B_count=len(comparable),
         development_validation_scenarios=len({r["scenario"] for r in val})))
     learners={}
     combined=history["B"]+history["C"]

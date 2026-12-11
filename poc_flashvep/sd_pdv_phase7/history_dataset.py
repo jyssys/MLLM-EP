@@ -39,6 +39,19 @@ def summarize_inputs(rows, n, rate, arrival, arrival_window=None):
                 domain=[domain[k]/n for k in DOMAINS])
 
 
+def arrival_features(arrivals):
+    """Use scheduled arrivals only, never delays from a running server."""
+    gaps=[b-a for a,b in zip(arrivals,arrivals[1:])]
+    if not gaps or min(gaps)<0:
+        raise ValueError("The scheduled trace is not an ordered arrival sequence.")
+    mean=sum(gaps)/len(gaps)
+    variance=sum((gap-mean)**2 for gap in gaps)/len(gaps)
+    n8=[arrivals[i+8]-arrivals[i] for i in range(max(0,len(arrivals)-8))]
+    return dict(interarrival_cv=math.sqrt(variance)/max(mean,1e-9),
+                interarrival_p95_ratio=percentile(gaps,.95)/max(mean,1e-9),
+                burst8=float(8*mean/max(percentile(n8,.1),1e-9)) if n8 else 1.)
+
+
 def input_row(item, is_bank=False):
     if is_bank:
         return dict(input_tokens=len(item["prompt"]),cap=item["output_tokens"],
@@ -106,7 +119,7 @@ def observation(data, plan, layout, src, domains=None):
         for item,r in zip(inputs,source_rows,strict=True):
             if item["domain"]=="other":
                 item["domain"]=domain_name(domains.get(r["prompt_sha256"]))
-    xs=summarize_inputs(inputs,len(inputs),data["qps"],data["arrival"],window)
+    xs=summarize_inputs(inputs,len(inputs),data["qps"],data["arrival"],window)|arrival_features(relative)
     rows=[]
     for i,(meta,r) in enumerate(zip(inputs,source_rows,strict=True)):
         ok=r["status"]=="OK"

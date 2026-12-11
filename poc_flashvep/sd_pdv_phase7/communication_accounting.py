@@ -20,6 +20,12 @@ EXTRA_HOST=frozenset(("v_to_d_control_protocol","d_to_v_reply_protocol",
                       "target_reply_decode_submit","actor_single_message_result_encode"))
 COMMON=frozenset(("SAMPLE","ACCEPT","D_FEATURE","ROLLBACK","POSTPROCESS","SCHED_INPUT","KV"))
 OBSERVED_WAIT="target_blocking_cpu_copy_or_prior_gpu"
+PHYSICAL_ROLE={"P":"prefill_kernel","V":"verify_kernel","D":"draft_kernel",
+               "D_MIX":"draft_mixed_kernel","D_INIT":"draft_init_kernel",
+               "MIX":"target_mixed_kernel","AR":"ar_kernel","SAMPLE":"sampling_kernel",
+               "ACCEPT":"sampling_kernel","ROLLBACK":"rollback_kernel",
+               "D_FEATURE":"draft_feature_kernel","KV":"kv_kernel",
+               "POSTPROCESS":"state_update_kernel","SCHED_INPUT":"input_prepare_kernel"}
 
 
 def host_launches(trace):
@@ -219,7 +225,17 @@ def lifecycle(folder):
         if not req or not spec.get("num_spec_steps"):
             errors["Missing request link or round counter"]+=1
             continue
-        request,_=request_row(row,trace,keyed)
+        overlay={}
+        for name in (trace.alias(row.get("p_id")),req):
+            keys=trace.requests.get(name,{}).get("batch_keys")
+            if keys and name in marks:
+                gpu,batch,_=keys[0]
+                overlay[gpu,batch,name]=[(l,r,PHYSICAL_ROLE[x["kind"]])
+                    for x in marks[name] for l,r in x["ranges"] if x["kind"] in PHYSICAL_ROLE]
+        request,_=request_row(row,trace,keyed,overlay)
+        blocking=np.asarray([(l,r) for l,r,n,_ in proto[req] if n==OBSERVED_WAIT],
+                            dtype=np.int64).reshape(-1,2)
+        request["observed_remote_blocking_ns"]=int(span(merge([blocking]))) if len(blocking) else 0
         items[i]=dict(profile=request,row=row,cycles=cycles(marks[req],proto[req],spec["num_spec_steps"]),
                       position=position_cycles(marks[req],proto[req],data["k"]))
         if items[i]["cycles"] is None:
@@ -307,6 +323,9 @@ def compare(local,remote,matching="same-round"):
             return (row["done"]-row["scheduled"])*1000
         generation=(r2["token_times"][-1]-r2["token_times"][0])*1000
         kv=profile1.get("kv_exposed_ns")
+        physical_in_pack=profile2.get("pack_kernel_overlap",{}).get("device_overlap_ns") or {}
+        target_in_pack=sum(v for cat,v in physical_in_pack.items() if cat in (
+                          "prefill_kernel","verify_kernel","target_mixed_kernel","ar_kernel","sampling_kernel"))
         denom=max(s1["num_spec_steps"],s2["num_spec_steps"])-1
         per_request.append(dict(ordinal=i,prompt=r1["prompt_sha256"],document_hash=fingerprint(origin(r1)),
                                 coverage=n/max(1,denom),matched_cycles=n,counter_cycles=denom,
@@ -318,6 +337,8 @@ def compare(local,remote,matching="same-round"):
                                     if "kv_backend_service_us" in profile1 else None,
                                 narrow_messages_ms=profile2["dv_remote_protocol_ns"]/1e6,
                                 unresolved_blocking_ms=profile2["e2e"].get(OBSERVED_WAIT,0)/1e6,
+                                observed_blocking_ms=profile2["observed_remote_blocking_ns"]/1e6,
+                                verified_target_kernel_overlap_with_blocking_ms=target_in_pack/1e6,
                                 remote_edge_coverage=len(full_remote)/max(1,s2["num_spec_steps"]-1),
                                 remote_only_identified_ms=identifiable_all/1e6,
                                 remote_only_identified_generation_share=identifiable_all/max(1,generation*1e6),
@@ -339,7 +360,9 @@ def compare(local,remote,matching="same-round"):
                 observed_request_stats={key:summary([r[key] for r in per_request if r[key] is not None]) for key in (
                     "local_gap_ms","remote_gap_ms","identified_ms","noncommon_gap_ceiling_ms",
                     "pair_gap_difference_ms","coverage","kv_exposed_ms","kv_backend_ms",
-                    "narrow_messages_ms","unresolved_blocking_ms","identified_generation_share",
+                    "narrow_messages_ms","unresolved_blocking_ms","observed_blocking_ms",
+                    "verified_target_kernel_overlap_with_blocking_ms",
+                    "identified_generation_share",
                     "remote_edge_coverage","remote_only_identified_ms",
                     "remote_only_identified_generation_share")},
                 complete_matched_cycles=len(records), requests=per_request, edges=records)

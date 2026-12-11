@@ -93,10 +93,11 @@ def track_a(a,out):
                 ax.scatter(*zip(*values),marker=style,color=c,label=lab)
         for level,marker in ((MATCHED,"D"),("DIAGNOSTIC_PHYSICAL_EDGES","x")):
             current=[r for r in p if r["method"]=="dflash" and r["k"]==15
-                     and r["workload"].startswith(length+"_") and r["evidence"]==level and r["output"]]
+                     and r["workload"].startswith(length+"_") and r["evidence"]==level and r["output"]
+                     and r.get("remote_only_identified_ms")]
             if current:
                 ax.scatter([r["output"]["p50"] for r in current],
-                           [r["identified_ms"]["p50"] for r in current],s=60,color=V,marker=marker,
+                           [r["remote_only_identified_ms"]["p50"] for r in current],s=60,color=V,marker=marker,
                            label="Identified A3 subset" if level==MATCHED else "A3 subset (diagnostic)")
         ax.set_title(length[1:].upper()+" input tokens")
         ax.set_xlabel("Committed output tokens")
@@ -109,15 +110,15 @@ def track_a(a,out):
             message(ax,"No paired observations")
     fig.suptitle("Initial KV handoff and recurrent D/V coordination")
     save(fig,out,"03_communication_crossover",
-         "Phase VI host measurements cover whole requests. Phase VII diamonds cover only matched physical edges. "
+         "Phase VI host measurements cover whole requests. Phase VII diamonds cover observable remote physical edges. "
          "Observed blocking is not additional communication. Unmeasured broad coordination has no curve.")
 
     fig,ax=plt.subplots(figsize=(10,4),layout="constrained")
-    keep=[r for r in p if r["identified_generation_share"]]
+    keep=[r for r in p if r.get("remote_only_identified_generation_share")]
     if keep:
         x=np.arange(len(keep))
-        first=[100*r["identified_generation_share"]["p50"] for r in keep]
-        second=[100*r["identified_share_of_e2e"]["p50"] for r in keep]
+        first=[100*r["remote_only_identified_generation_share"]["p50"] for r in keep]
+        second=[100*r["remote_only_identified_share_of_e2e"]["p50"] for r in keep]
         for i,r in enumerate(keep):
             h=None if r["evidence"]==MATCHED else "//"
             ax.bar(i-.18,first[i],.36,color=D,hatch=h)
@@ -132,7 +133,7 @@ def track_a(a,out):
         message(ax,"No joined request breakdown")
     ax.set_title("Identified remote coordination share")
     save(fig,out,"04_communication_share",
-         "Fractions compare identified matched-edge time with the whole request. Hatched bars are diagnostic. "
+         "Fractions compare identified remote edge time with the whole request. Hatched bars are diagnostic. "
          "These fractions do not bound unmeasured coordination from above.")
 
 

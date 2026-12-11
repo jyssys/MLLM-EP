@@ -75,7 +75,8 @@ def read_arms(raw,lock_sha,cases,locked_at):
                             yield float(point.rsplit(" ",1)[-1])
                 for t in data.get("queue",()):
                     for point in t:
-                        by_role[point["role"]].extend(queue_wait(point))
+                        if point.get("role"):
+                            by_role[point["role"]].extend(queue_wait(point))
                 results.append(key|dict(method=data["method"],k=data["k"],budget=c["budget"],qps=c["qps"],
                     family=layout.family,workload=c["workload"],priority=c["priority"],n=c["n"],
                     start_epoch=plan["start_epoch"],start_hash=digest(folder/"plan.json"),
@@ -140,7 +141,7 @@ def results_for_lock(cases,actual):
         planned={r["name"] for r in c["candidate_layouts"]}
         eligible=[r for r in native.values() if r["eligible"] and r["all_registered_starts"]]
         oracle=max(eligible,key=lambda r:r["goodput"],default=None)
-        full_oracle=all(n in native and native[n]["all_registered_starts"] for n in planned)
+        full_oracle=bool(planned) and all(n in native and native[n]["all_registered_starts"] for n in planned)
         regions.append(dict(case=name,native_planned=len(planned),native_measured=len(measured_layouts),
                             oracle_layout=oracle["layout"] if oracle else None,
                             oracle_goodput=oracle["goodput"] if oracle else None,
@@ -159,12 +160,15 @@ def results_for_lock(cases,actual):
             best_effort=d["best_effort"]
             a=native.get(best_effort)
             delta=None if not a or not oracle else (oracle["goodput"]-a["goodput"])/max(1e-9,oracle["goodput"])
+            top=sorted(d["ranking"],key=lambda s:(
+                s["slo_attainment"]>=d["objective"]["minimum"],s["slo_goodput"]),reverse=True)[:3]
             choices.append(dict(case=name,policy=model,layout=best_effort,status=d["status"],
                 predicted_selection=d["selected"],oracle_layout=oracle["layout"] if oracle else None,
                 oracle_goodput=oracle["goodput"] if oracle else None,
                 goodput_regret=delta,near_optimal=bool(a and a["eligible"] and oracle and delta<=.05),
                 family_correct=(a["family"]==oracle["family"] if a and oracle else None),
                 exact_oracle_match=(a["layout"]==oracle["layout"] if a and oracle else None),
+                top3_oracle_hit=(oracle["layout"] in {v["layout"] for v in top} if oracle else None),
                 actual=a))
         for baseline,layout in c["baseline_selection"].items():
             typ="ar" if baseline.startswith("B9") else "external" if baseline=="B8" else "native"
@@ -200,6 +204,40 @@ def group_predictions(pred):
     for a in pred:
         table[a["model"]].append(a)
     return table
+
+
+def paired_policy_results(cases,arms,choices):
+    index={(r["case"],r["group"],r["layout"],r["repeat"]):r for r in arms}
+    selected={(r["case"],r["policy"]):r for r in choices}
+    result=[]
+    for name,c in cases.items():
+        x=selected[name,"M2"]
+        if not x["actual"]:
+            continue
+        for tag in ("M0","M1","B1","B2","B3","B4","B7","B8","B9a","B9p"):
+            y=selected[name,tag]
+            if not y["actual"]:
+                continue
+            label=y["actual"]["group"]
+            for j in range(c["repeats"]):
+                new=index.get((name,"native",x["layout"],j))
+                base=index.get((name,label,y["layout"],j))
+                if not new or not base:
+                    continue
+                s=new["measured"]
+                b=base["measured"]
+                p=new["arm"]["summary"]
+                q=base["arm"]["summary"]
+                result.append(dict(case=name,repeat=j,baseline=tag,method_layout=x["layout"],
+                    baseline_layout=y["layout"],identical_deployment=new["file"]==base["file"],
+                    m2_slo=s["slo_count"],baseline_slo=b["slo_count"],offered=new["n"],
+                    m2_eligible=s["attainment"]>=c["slo"]["minimum"],
+                    baseline_eligible=b["attainment"]>=c["slo"]["minimum"],
+                    delta_goodput=s["goodput"]-b["goodput"],
+                    relative_goodput=(s["goodput"]/b["goodput"]-1) if b["goodput"] else None,
+                    **{f"delta_{m}_p95":p[m]["p95"]-q[m]["p95"] for m in METRICS
+                       if p.get(m) and q.get(m) and p[m]["p95"] is not None and q[m]["p95"] is not None}))
+    return result
 
 
 def threshold_sensitivity(arms):
@@ -238,8 +276,9 @@ def main():
     arms,excluded=read_arms(a.raw,digest(a.lock),cases,lock["completed_epoch"])
     table=summarize_configs(arms,cases)
     choices,predictions,regions=results_for_lock(cases,table)
+    paired=paired_policy_results(cases,arms,choices)
     write(a.out/"evaluation.json",dict(
-        online_layout_starts=len(arms),excluded=excluded,layouts=table,choices=choices,
+        online_layout_starts=len(arms),excluded=excluded,layouts=table,choices=choices,paired=paired,
         regions=regions,predictions=predictions,prediction_metrics=metrics(predictions)))
     csv_write(a.out/"online_layouts.csv",[{k:v for k,v in item.items() if k!="latency"}|
         {f"{m}_{stat}":v for m,fields in item["latency"].items() for stat,v in fields.items()}
@@ -248,6 +287,7 @@ def main():
         {k:v for k,v in row.items() if k!="actual"} | (
           {k:row["actual"][k] for k in ("attainment","goodput","eligible","starts","slo_counts","total_offered")}
           if row["actual"] else {}) for row in choices])
+    csv_write(a.out/"paired_policy_results.csv",paired)
     if a.sensitivity:
         csv_write(a.out/"slo_sensitivity.csv",threshold_sensitivity(arms))
     print(f"{len(arms)} online layout starts. {len(excluded)} missing or invalid receipts.",flush=True)
