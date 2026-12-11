@@ -11,7 +11,7 @@ from pathlib import Path
 from ..pd_prefill_acceleration_composability import benchmark as bench
 from ..sd_pdv_motivation_discovery.analyze import counters
 from ..sd_pdv_motivation_discovery.config import SLO
-from ..sd_pdv_phase5.review import serving_row
+from ..sd_pdv_phase5.review import draft_batches, serving_row
 from .account import read
 
 
@@ -132,7 +132,7 @@ def cells(rows):
 
 
 def collect(root, whitelist, compute_sensitivity=False):
-    rows, queue, oracle, failures, snapshots=[],[],[],[],[]
+    rows, queue, oracle, failures, snapshots, actor=[],[],[],[],[],[]
     for plan_file in sorted((root/"runs").glob("*/*/plan.json")):
         folder=plan_file.parent
         run=folder.parent
@@ -174,6 +174,16 @@ def collect(root, whitelist, compute_sensitivity=False):
             row["online_gate"]=qualification(row,whitelist)
             rows.append(row)
             queue.extend(dict(source=str(file),**x) for x in samples)
+            batch=None
+            if not data.get("expected_cancellation"):
+                try:
+                    batch=draft_batches(file,data)
+                except (OSError,ValueError,KeyError,TypeError) as exc:
+                    failures.append(dict(arm=str(file),telemetry="DRAFT_ACTOR",reason=str(exc)))
+            if batch:
+                actor.append(dict(run=row["run"],method=row["method"],k=row["k"],layout=row["layout"],
+                                  gpu_budget=row["gpu_budget"],workload=row["workload"],qps=row["qps"],
+                                  part=part,evidence=row["online_gate"],**batch))
             if compute_sensitivity and row["online_gate"]=="QUALIFIED_ONLINE_SERVING":
                 oracle.extend(dict(source=str(file),run=row["run"],gpus=row["gpus"],
                            layout=row["layout"],method=row["method"],k=row["k"],
@@ -181,7 +191,7 @@ def collect(root, whitelist, compute_sensitivity=False):
         snapshots.append(dict(run=run.name,arm=folder.name,plan_sha256=sha(plan_file),
                               invocation=str(desc),invocation_sha256=sha(desc) if desc.is_file() else None,
                               source_sha256=inv.get("source_sha256")))
-    return rows,queue,oracle,failures,snapshots
+    return rows,queue,oracle,failures,snapshots,actor
 
 
 def main():
@@ -193,9 +203,10 @@ def main():
     a=p.parse_args()
     a.out.mkdir(parents=True)
     rules=read(a.qualifications) if a.qualifications else []
-    rows,queue,oracle,failures,snapshots=collect(a.root,rules,a.slo_sensitivity)
+    rows,queue,oracle,failures,snapshots,actor=collect(a.root,rules,a.slo_sensitivity)
     csv_out(a.out/"serving.csv",rows)
     csv_out(a.out/"queue.csv",queue)
+    csv_out(a.out/"shared_draft_batches.csv",actor)
     csv_out(a.out/"slo_sensitivity.csv",oracle)
     dump(a.out/"failed_receipts.json",failures)
     dump(a.out/"run_provenance.json",snapshots)

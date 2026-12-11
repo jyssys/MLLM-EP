@@ -21,7 +21,8 @@ from .account import MS, read
 ROLE={"P":"#6489D0","D":"#299C83","V":"#D99A3B","Wait":"#BD4F51","Idle":"#C4C6CA"}
 ARCH={"Agg":"#666D78","P/DV":ROLE["P"],"PV/D":ROLE["D"],"PD/V":ROLE["V"]}
 NAME={"agg":"Agg DP","agg_tp2":"Agg TP2 × DP","pd":"P/DV","pv_shared_ref":"PV/D",
-      "pd_v":"PD/V","2pv_1d":"2PV / 1D","3pv_1d":"3PV / 1D","4pv_1d":"4PV / 1D"}
+      "pd_v":"PD/V","2pv_1d":"2PV / 1D","3pv_1d":"3PV / 1D","4pv_1d":"4PV / 1D",
+      "pd_tp2":"P TP2 / DV TP2","pd_p_tp2":"P TP2 / DV TP1","pd_dv_tp2":"P TP1 / DV TP2"}
 METHOD={"ar":"AR","dflash":"DFlash","eagle3":"EAGLE3"}
 FONT=dict(fontsize=10)
 plt.rcParams.update({"font.size":10,"axes.spines.top":False,"axes.spines.right":False,
@@ -29,8 +30,9 @@ plt.rcParams.update({"font.size":10,"axes.spines.top":False,"axes.spines.right":
                      "pdf.fonttype":42,"font.family":"DejaVu Sans"})
 
 
-def label(value):
-    return NAME.get(value,value.replace("_"," / ").upper())
+def label(value,method=None):
+    name=NAME.get(value,value.replace("_"," / ").upper())
+    return name.replace("DV","D") if method=="ar" else name
 
 
 def save(fig, root, name, caption):
@@ -144,7 +146,8 @@ def full_parts(root, selected, rounds):
         return
     def title(q):
         g=q["gate"]
-        return f"{label(q['layout'])} · {g['stream_matched']}/{g['offered']}"
+        state="Qualified host" if g["valid_request_accounting"] else "Diagnostic"
+        return f"{label(q['layout'])} · {g['stream_matched']}/{g['offered']}\n{state}"
     fig,axes=plt.subplots(1,2,figsize=(11,3.6),layout="constrained")
     stacked(axes[0],[(title(q),means([r["ttft"] for r in q["rows"] if r["matched"]]))
                      for q in selected],"Mean scheduled arrival to first token (ms)")
@@ -237,7 +240,7 @@ def communication(root,pairs,primary_cases=(),share_cases=()):
     save(fig,root,"05_communication_crossover",
          "Filled marks indicate qualified paired host accounting. Open marks are diagnostic. Each point uses matched requests. Lines connect measured points and do not estimate missing cells. The D/V boundary excludes actor computation, feature staging, and ambiguous stream synchronization.")
     picked=[q for q in pairs if q["paired"] and q["generation_protocol_fraction"]["p50"] is not None
-            and (not share_cases or q["case"] in share_cases)]
+            and (not share_cases or q.get("case") in share_cases)]
     picked.sort(key=lambda q:(q["observation"]!="QUALIFIED_PAIRED_HOST",q["method"],q["k"],q["workload"]))
     picked=picked[:15]
     fig,ax=plt.subplots(figsize=(9.5,max(3.,.36*len(picked)+1.4)),layout="constrained")
@@ -332,7 +335,8 @@ def service_demand(root,records):
             ax.barh(i,size,left=left,height=.53,color=fc,
                     hatch="//" if p["evidence"]!="QUALIFIED_PHYSICAL_PROFILE" else None)
             left+=size
-    ax.set_yticks(range(len(selected)),[f"{METHOD[r['method']]} K{r['k']}" for r in selected])
+    ax.set_yticks(range(len(selected)),[f"{METHOD[r['method']]} K{r['k']} · {r['window_ns']/1e9:.1f}s capture"
+                                      for r in selected])
     ax.invert_yaxis()
     ax.set_xlabel("Physical GPU-ms per emitted committed token in the capture")
     ax.legend(handles=[Patch(fc=c,label=k) for c,k in zip(color,("P","D","V","Mixed / other"),strict=True)]+[
@@ -408,11 +412,14 @@ def replay(root,replays,profiles):
          "In the offline replay, a circle passes exact replay, at most 5% clean drift, and at least 32 observations per phase. A cross is diagnostic. The online panel counts qualified physical Target ranges with both Prefill and Verify tokens. Mixed ranges demonstrate coexistence, not a causal online slowdown.")
 
 
-def tail(root,pressure,pair):
+def tail(root,pressure,pair,qualified_pair=None):
     if not pressure:
         missing(root,"09_streaming_tail","Tail Streaming Latency","No matched natural-EOS serving comparison.")
         return
-    fig,(ax,part)=plt.subplots(1,2,figsize=(11.8,4.1),layout="constrained")
+    comparisons=[pair]+([qualified_pair] if qualified_pair is not None else [])
+    fig,axes=plt.subplots(1,len(comparisons)+1,
+                         figsize=(12.3 if len(comparisons)==2 else 11.8,4.15),layout="constrained")
+    ax=axes[0]
     for d in pressure:
         values=[]
         for r in d["rows"]:
@@ -427,23 +434,32 @@ def tail(root,pressure,pair):
     ax.axvline(150,color=ROLE["Wait"],ls=":",label="SLO: 150 ms")
     ax.set(xscale="log",xlabel="Per-request positive burst gap p95 (ms)",
            ylabel="Fraction of completed requests")
+    ax.set_title(f"{METHOD.get(pressure[0]['method'],pressure[0]['method'])} K{pressure[0]['k']} · ordinary serving")
     ax.legend(frameon=False,fontsize=8)
     ax.grid(alpha=.2,linewidth=.7)
-    components=(pair or {}).get("violating_largest_burst_interval_fraction",{})
-    if components:
+    for part,comparison in zip(axes[1:],comparisons,strict=True):
+        components=(comparison or {}).get("violating_largest_burst_interval_fraction",{})
+        if not components:
+            part.axis("off")
+            part.text(.5,.5,"No paired breakdown of violating requests",ha="center",va="center")
+            continue
         grouped=group_components({k:v*100 for k,v in components.items()})
         selected=[(a,b,c) for a,b,c in sorted(grouped,key=lambda x:-x[2]) if c>=.1]
         part.barh(range(len(selected)),[x[2] for x in selected],color=[x[1] for x in selected])
-        part.set_yticks(range(len(selected)),[x[0] for x in selected],fontsize=8)
+        for i,(name,_,value) in enumerate(selected):
+            if i==0 or name=="Remote host messages":
+                part.text(value+1.,i,f"{value:.2f}%",va="center",fontsize=7)
+        part.set_yticks(range(len(selected)),[x[0] for x in selected],fontsize=7)
         part.invert_yaxis()
-        part.set_xlabel("Share of selected largest-gap intervals (%)")
-        part.set_title(f"{pair['pd_slo_but_not_pv']} matched violations · {pair['observation'].replace('_',' ').title()}")
-    else:
-        part.axis("off")
-        part.text(.5,.5,"No paired breakdown of violating requests",ha="center",va="center")
+        part.set(xlim=(0,100),xlabel="Share of selected largest gaps (%)")
+        name=METHOD.get(comparison["method"],comparison["method"])
+        scope=("Qualified host" if comparison["observation"]=="QUALIFIED_PAIRED_HOST" else "Diagnostic")
+        part.set_title(f"{name} K{comparison['k']} · {scope}\n{comparison['pd_slo_but_not_pv']} matched violations")
     fig.suptitle("Tail Streaming Latency")
     save(fig,root,"09_streaming_tail",
-         "The empirical CDF uses the per-request p95 of positive delivery gaps. It excludes zero gaps inside a burst. The right panel uses the largest gap per matched violating request from a separate instrumented repeat, not the p95 gap or an additive across-request causal effect.")
+         "The empirical CDF uses the per-request p95 of positive delivery gaps. It excludes zero gaps inside a burst. The component panels use the largest gap per matched violating request in the labeled instrumented runs. Their shares are not a causal decomposition of the largest-gap distribution."
+         +(" The qualified EAGLE3 panel uses the batch-invariant path." if qualified_pair and
+            qualified_pair.get("method")=="eagle3" else ""))
 
 
 def region(root,cells):
@@ -494,8 +510,13 @@ def region(root,cells):
              "Points are measured matched-cell medians. Each outlined frontier contains only eligible Agg and P/DV deployments in one matched cell at the annotated QPS per budget. Select a sustained cell first, then the highest measured QPS. The plot does not join unmatched workloads as a frontier.")
     else:
         missing(root,"10_pareto","Agg vs. P/DV Latency Trade-off","No matched DFlash K15 Natural-EOS cell.")
-    good=(representative or cells)
-    good=sorted(good,key=lambda c:(c["duration_class"]!="SUSTAINED",c["gpu_budget"],c["qps"]))[:15]
+    good=[]
+    for _,cohorts in sorted(groups(representative or cells,lambda c:c["gpu_budget"]).items()):
+        by_load=sorted(cohorts,key=lambda c:(c["qps"],c["duration_class"]!="SUSTAINED",c["arrival_sha256"]))
+        sustained=[c for c in by_load if c["duration_class"]=="SUSTAINED"]
+        for c in (by_load[0],*(sustained[-1:]),by_load[-1]):
+            if c not in good:
+                good.append(c)
     deploy=list(dict.fromkeys(d["layout"] for c in good for d in c["deployments"]))
     fig,axes=plt.subplots(2,1,figsize=(max(8,len(good)*.82),6.0),sharex=True,layout="constrained")
     width=.82/max(1,len(deploy))
@@ -507,18 +528,20 @@ def region(root,cells):
             axes[0].bar(x,100*d["slo_attainment"],**options)
             axes[1].bar(x,d["goodput"],**options)
             if d["goodput"]>0:
-                axes[1].text(x,d["goodput"],label(d["layout"]),rotation=90,
+                axes[1].text(x,d["goodput"],label(d["layout"],c["method"]),rotation=90,
                              ha="center",va="bottom",fontsize=6)
     axes[0].axhline(90,linewidth=1,color=ROLE["Wait"],linestyle="--")
     axes[0].set_ylabel("Joint SLO attainment (%)")
     axes[1].set_ylabel("SLO goodput (req/s)")
     axes[1].margins(y=.25)
-    axes[1].set_xticks(range(len(good)),[f"{c['gpu_budget']} GPU\n{c['qps']:g} req/s" for c in good],fontsize=8)
+    axes[1].set_xticks(range(len(good)),[f"{c['gpu_budget']} GPU\n{c['qps']:g} req/s"+
+                                        ("\nsustained" if c["duration_class"]=="SUSTAINED" else "")
+                                        for c in good],fontsize=8)
     handles=[Patch(fc=v,label=k) for k,v in ARCH.items() if any(d["family"]==k for c in good for d in c["deployments"])]
     fig.legend(handles=handles,frameon=False,ncols=4,loc="outside lower center")
     fig.suptitle("SLO Attainment and Measured Goodput")
     save(fig,root,"11_goodput",
-         "Only matched known configurations enter the published cells. Hatched bars include deployments below eligibility. An absent bar is unmeasured, not zero. Sustained and screening regimes remain separate in the source data.")
+         "Show low and high measured QPS and one sustained case where available for each GPU budget. Only matched known configurations enter the published cells. Hatched bars include deployments below eligibility. An absent bar is unmeasured, not zero.")
     candidates=groups(cells,lambda c:tuple(c[k] for k in ("gpu_budget","gpus","workload","qps","prompt_sha256","arrival_sha256")))
     valid=[cs for cs in candidates.values() if len({(c["method"],c["k"]) for c in cs})>1]
     if not valid:
@@ -535,7 +558,7 @@ def region(root,cells):
             ax.bar(x,d["goodput"],width=w*.95,color=ARCH.get(d["family"],"#A18DA7"),
                    alpha=.95 if d["every_start_slo"] else .43)
             if d["layout"]!="agg" and d["goodput"]>0:
-                ax.text(x,d["goodput"],label(d["layout"]),rotation=90,fontsize=6,ha="center",va="bottom")
+                ax.text(x,d["goodput"],label(d["layout"],c["method"]),rotation=90,fontsize=6,ha="center",va="bottom")
     ax.set_xticks(range(len(cs)),["AR" if c["method"]=="ar" else f"{METHOD.get(c['method'],c['method'])} K{c['k']}" for c in cs])
     ax.set_ylabel("SLO goodput (req/s)")
     ax.margins(y=.24)
@@ -565,7 +588,7 @@ def slo_thresholds(root,source,runs):
             yy=[100*float(r["attainment"]) for r in group]
             color=shades.get(layout,"#756D78")
             ax.plot(xx,yy,marker="o",ms=3.5,ls="--" if method=="ar" else "-",
-                    lw=1.25,color=color,label=f"{METHOD.get(method,method)} · {label(layout)}")
+                    lw=1.25,color=color,label=f"{METHOD.get(method,method)} · {label(layout,method)}")
         ax.axhline(90,color=ROLE["Wait"],lw=1,ls=":",label="Minimum eligibility")
         ax.set_xlabel(xlabel)
         ax.grid(alpha=.18,linewidth=.65)
@@ -591,13 +614,16 @@ def main():
         parts.append(cohort)
         if "rounds" in data:
             reqs={r["request"] for r in cohort["rows"]}
-            rounds.append((label(cohort["layout"]),[r for r in data["rounds"] if r["req"] in reqs]))
+            state="Qualified host" if cohort["gate"]["valid_request_accounting"] else "Diagnostic"
+            rounds.append((f"{label(cohort['layout'])}\n{state}",[r for r in data["rounds"] if r["req"] in reqs]))
     pairs=[row for f in opt.get("paired_comparisons",[]) for row in read(Path(f))]
     devices=[read(Path(x)) for x in opt.get("physical",[])]
     replays=[read(Path(x)) for x in opt.get("replay",[])]
     pressures=[read(Path(x)) for x in opt.get("pressure",[])]
     comparison=opt.get("tail_pair")
     paired_tail=read(Path(comparison["source"]))[comparison.get("index",0)] if comparison else None
+    qualified=opt.get("qualified_tail_pair")
+    qualified_tail=read(Path(qualified["source"]))[qualified.get("index",0)] if qualified else None
     regions=read(Path(opt["regions"])) if opt.get("regions") else []
     boundaries(a.out)
     full_parts(a.out,parts,rounds)
@@ -605,7 +631,7 @@ def main():
     physical(a.out,devices)
     service_demand(a.out,devices)
     replay(a.out,replays,devices)
-    tail(a.out,pressures,paired_tail)
+    tail(a.out,pressures,paired_tail,qualified_tail)
     region(a.out,regions)
     if opt.get("slo_sensitivity_file") and opt.get("slo_sensitivity_runs"):
         slo_thresholds(a.out,Path(opt["slo_sensitivity_file"]),opt["slo_sensitivity_runs"])

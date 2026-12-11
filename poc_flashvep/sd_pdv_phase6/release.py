@@ -53,6 +53,22 @@ def paired_rows(cases):
         yield result
 
 
+def stage_demand_rows(records):
+    for row in records:
+        tokens=row["window_committed_tokens"]
+        request_count=row["window_completed"]
+        stages={key:sum(d["stage_ns"].get(key,0) for d in row["devices"].values()) for key in ("P","D","V")}
+        stages["other"]=sum(d["kernel_active_ns"] for d in row["devices"].values())-sum(stages.values())
+        for stage,ns in stages.items():
+            yield dict(source=row["source"],evidence=row["evidence"],layout=row["layout"],
+                       method=row["method"],k=row["k"],workload=row["workload"],qps=row["qps"],
+                       physical_gpus=len(row["device_ids"]),stage=stage,
+                       window_s=row["window_ns"]/1e9,gpu_kernel_s=ns/1e9,
+                       tokens_in_window=tokens,requests_completed_in_window=request_count,
+                       gpu_ms_per_emitted_token=ns/1e6/tokens if tokens else None,
+                       gpu_ms_per_window_completion=ns/1e6/request_count if request_count else None)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--review",type=Path,required=True)
@@ -76,11 +92,12 @@ def main():
     pairs=read(a.review/"paired_comparisons.json")
     dump(a.out/"physical_profiles.json",records)
     csv_out(a.out/"physical_devices.csv",list(device_rows(records)))
+    csv_out(a.out/"physical_stage_demand.csv",list(stage_demand_rows(records)))
     csv_out(a.out/"communication_summary.csv",list(paired_rows(pairs)))
     for name in ("paired_comparisons.json","paired_requests.csv","correctness.json",
                  "analysis_failures.json","latency_components.csv"):
         copy_if(a.review/name,a.out)
-    for name in ("serving.csv","queue.csv","slo_sensitivity.csv","region_cells.json",
+    for name in ("serving.csv","queue.csv","shared_draft_batches.csv","slo_sensitivity.csv","region_cells.json",
                  "failed_receipts.json","run_provenance.json"):
         copy_if(a.tables/name,a.out)
     for name in ("gpu_reservations.csv","executed_invocations.jsonl","registered_plans.json",
