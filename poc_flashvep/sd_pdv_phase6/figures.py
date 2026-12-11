@@ -542,30 +542,46 @@ def region(root,cells):
     fig.suptitle("SLO Attainment and Measured Goodput")
     save(fig,root,"11_goodput",
          "Show low and high measured QPS and one sustained case where available for each GPU budget. Only matched known configurations enter the published cells. Hatched bars include deployments below eligibility. An absent bar is unmeasured, not zero.")
-    candidates=groups(cells,lambda c:tuple(c[k] for k in ("gpu_budget","gpus","workload","qps","prompt_sha256","arrival_sha256")))
+    candidates=groups(cells,lambda c:tuple(c[k] for k in ("gpu_budget","gpus","workload","qps",
+                                                         "prompt_sha256","arrival_sha256","duration_class","apc")))
     valid=[cs for cs in candidates.values() if len({(c["method"],c["k"]) for c in cs})>1]
     if not valid:
         missing(root,"12_sd_specific","Speculation-specific Worker Allocation","No matched cell changes SD method or K across qualified runs.")
         return
-    valid.sort(key=lambda cs:(len(cs),sum(len(c["deployments"]) for c in cs)),reverse=True)
-    cs=sorted(valid[0],key=lambda c:(c["method"]!="ar",c["method"],c["k"]))
-    fig,ax=plt.subplots(figsize=(max(7.6,len(cs)*1.2),4.0),layout="constrained")
-    dnames=list(dict.fromkeys(d["layout"] for c in cs for d in c["deployments"]))
-    w=.8/max(1,len(dnames))
-    for i,c in enumerate(cs):
-        for d in c["deployments"]:
-            x=i+(dnames.index(d["layout"])-(len(dnames)-1)/2)*w
-            ax.bar(x,d["goodput"],width=w*.95,color=ARCH.get(d["family"],"#A18DA7"),
-                   alpha=.95 if d["every_start_slo"] else .43)
-            if d["layout"]!="agg" and d["goodput"]>0:
-                ax.text(x,d["goodput"],label(d["layout"],c["method"]),rotation=90,fontsize=6,ha="center",va="bottom")
-    ax.set_xticks(range(len(cs)),["AR" if c["method"]=="ar" else f"{METHOD.get(c['method'],c['method'])} K{c['k']}" for c in cs])
-    ax.set_ylabel("SLO goodput (req/s)")
-    ax.margins(y=.24)
-    ax.set_title(f"{cs[0]['gpu_budget']} GPUs · {cs[0]['workload']} · {cs[0]['qps']:g} req/s · matched arrivals")
+    def coverage(cs):
+        common=set.intersection(*[{d["layout"] for d in c["deployments"]} for c in cs])
+        return len(cs),len(common),sum(len(c["deployments"]) for c in cs),cs[0]["workload"]=="w6",cs[0]["qps"]
+    valid.sort(key=coverage,reverse=True)
+    groups_to_plot=[group[0] for group in (
+        [x for x in valid if x[0]["duration_class"]!="SUSTAINED"],
+        [x for x in valid if x[0]["duration_class"]=="SUSTAINED"]) if group]
+    fig,axes=plt.subplots(1,len(groups_to_plot),figsize=(10.8 if len(groups_to_plot)==2 else 7.8,4.35),
+                         squeeze=False,layout="constrained")
+    for ax,cell in zip(axes[0],groups_to_plot,strict=True):
+        cs=sorted(cell,key=lambda c:(c["method"]!="ar",c["method"],c["k"]))
+        dnames=list(dict.fromkeys(d["layout"] for c in cs for d in c["deployments"]))
+        w=.8/max(1,len(dnames))
+        for i,c in enumerate(cs):
+            for d in c["deployments"]:
+                x=i+(dnames.index(d["layout"])-(len(dnames)-1)/2)*w
+                ax.bar(x,d["goodput"],width=w*.95,color=ARCH.get(d["family"],"#A18DA7"),
+                       alpha=.95 if d["every_start_slo"] else .43)
+                if d["layout"]!="agg" and d["goodput"]>0:
+                    ax.text(x,d["goodput"],label(d["layout"],c["method"]),rotation=90,fontsize=6,ha="center",va="bottom")
+        ax.set_xticks(range(len(cs)),["AR" if c["method"]=="ar" else
+                     f"{METHOD.get(c['method'],c['method'])}\nK{c['k']}" for c in cs])
+        ax.set_ylabel("SLO goodput (req/s)")
+        ax.margins(y=.28)
+        run_type="Sustained" if cs[0]["duration_class"]=="SUSTAINED" else "Screening"
+        workload={"w6":"LongBench, natural EOS","w4":"Fixed 1K/512"}.get(cs[0]["workload"],cs[0]["workload"])
+        ax.set_title(f"{run_type} · {workload}\n{cs[0]['gpu_budget']} GPUs · {cs[0]['qps']:g} req/s · matched arrivals")
+    families={d["family"] for panel in groups_to_plot for cell in panel for d in cell["deployments"]}
+    fig.legend(handles=[Patch(fc=color,label=family) for family,color in ARCH.items() if family in families]+[
+                        Patch(fc="#aaa",alpha=.43,label="Below joint SLO eligibility")],
+               loc="outside lower center",ncols=3,frameon=False,fontsize=8)
     fig.suptitle("Controlled SD Configuration and Worker Allocation")
     save(fig,root,"12_sd_specific",
-         "Measured request goodput with common input, output contract, arrival trace and GPU set. Translucent bars do not reach 90% joint SLO eligibility. This is not an architecture-selection policy or a prediction of acceptance.")
+         "Measured request goodput with a common input, output contract, arrival trace and GPU set within each panel. Translucent bars do not reach 90% joint SLO eligibility. Do not merge the screening and sustained cohorts. A change in feasibility across AR and DFlash is not a K-only crossover.")
 
 
 def slo_thresholds(root,source,runs):

@@ -139,9 +139,10 @@ def collect(root, whitelist, compute_sensitivity=False):
         desc=run/"invocation.json"
         inv=read(desc) if desc.is_file() else {"argv":[]}
         instrumented="--profile" in inv["argv"]
-        if (run/"phase6_observer.json").is_file():
-            obs=read(run/"phase6_observer.json")["observer"]
-            instrumented=obs!="off"
+        observer_path=run/"phase6_observer.json"
+        observer=read(observer_path) if observer_path.is_file() else {}
+        if observer:
+            instrumented=observer["observer"]!="off"
         files=sorted(folder.glob("0*_*.json"))
         if not files:
             failures.append(dict(arm=str(folder),reason="NO_REQUEST_RECEIPTS"))
@@ -190,7 +191,9 @@ def collect(root, whitelist, compute_sensitivity=False):
                            workload=row["workload"],qps=row["qps"],**x) for x in sensitivity(data))
         snapshots.append(dict(run=run.name,arm=folder.name,plan_sha256=sha(plan_file),
                               invocation=str(desc),invocation_sha256=sha(desc) if desc.is_file() else None,
-                              source_sha256=inv.get("source_sha256")))
+                              source_sha256=inv.get("source_sha256"),
+                              observer_source_sha256=observer.get("source_sha256"),
+                              observer_receipt_sha256=sha(observer_path) if observer else None))
     return rows,queue,oracle,failures,snapshots,actor
 
 
