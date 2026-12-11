@@ -93,14 +93,19 @@ def accepted_stats(row):
     return [rounds,drafted,accepted,hist]
 
 
-def observation(data, plan, layout, src, domains=None):
+def observation(data, plan, layout, src, domains=None, *, evaluation=False):
     from ..pd_prefill_acceleration_composability.benchmark import request_metrics
 
     if not data.get("summary") or not data.get("rows"):
         raise ValueError("No online request summary.")
     if data.get("profile") or data.get("correctness_only") or data.get("part") not in (None,0):
         raise ValueError("Observer and exactness cohorts cannot train the serving model.")
-    if data.get("status") not in ("NATIVE_ONLINE_MEASURED","CUSTOM_ONLINE_MEASURED"):
+    online={"NATIVE_ONLINE_MEASURED","CUSTOM_ONLINE_MEASURED"}
+    if evaluation:
+        # An actual offered cohort can contain incomplete requests. Keep
+        # those rows in evaluation without using them as qualified history.
+        online.add("INCOMPLETE_ONLINE_ATTEMPT")
+    if data.get("status") not in online:
         raise ValueError("The served cohort does not use the requested runtime.")
     if data.get("slo")!=SLO:
         raise ValueError("SLO contract does not match.")
@@ -135,7 +140,8 @@ def observation(data, plan, layout, src, domains=None):
                                       data["arrival_seed"],data["manifest_sha256"],len(rows)]),
                 name=Path(src).parents[1].name,workload=data["workload"],method=data["method"],k=data["k"],
                 layout=layout.name,budget=layout.budget,
-                epoch=plan["start_epoch"],eligible_online=True,features=xs,rows=rows,
+                epoch=plan["start_epoch"],eligible_online=data["status"]!="INCOMPLETE_ONLINE_ATTEMPT",
+                features=xs,rows=rows,
                 summary={k:data["summary"].get(k) for k in (
                     "completed","offered","slo_count","slo_attainment","slo_req_s","output_tok_s",
                     "first_arrival_to_drain_s","ttft_ms","tpot_ms","e2e_ms","inter_emission_ms",

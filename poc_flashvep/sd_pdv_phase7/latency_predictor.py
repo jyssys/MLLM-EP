@@ -69,13 +69,13 @@ def feature_vector(method,k,layout,x,inputs,demand,knob):
                   log1p(a_load)*p_v_colocation,max(0.,a_load-.85)**.5,
                   log1p(demand["kv_handoff_ms_estimate"]/50)])
     if knob not in {"M0","M1"}:
-        a=demand["acceptance"]
         f.extend([float(method=="dflash"),log1p(demand["cfg_k"]),
-                  log1p(demand["batch_est"]),log1p(demand["round_gpu_ms"]),
-                  log1p(demand["d_gpu_ms_per_token"]),log1p(demand["v_gpu_ms_per_token"]),
-                  log1p(demand["rounds_per_request"]/40),
-                  log1p(demand["round_overfill"]),log1p(a["rounds_per_token"])])
+                  log1p(demand["batch_est"]),log1p(demand["round_gpu_ms"])])
         if knob!="M2_no_acceptance":
+            a=demand["acceptance"]
+            f.extend([log1p(demand["d_gpu_ms_per_token"]),log1p(demand["v_gpu_ms_per_token"]),
+                      log1p(demand["rounds_per_request"]/40),
+                      log1p(demand["round_overfill"]),log1p(a["rounds_per_token"])])
             f.extend([a["ratio"],a["tail_zero"],sum(a["prefix"][3:]),
                       log1p(a["committed"]),log1p(a["proposed"]),a["tail_zero"]*lv])
     return f
@@ -143,8 +143,10 @@ class Learner:
         for i,(m,j,f,name,n,nat) in enumerate(self.run_meta):
             distance[i]+=.38*(f!=lay.family)+.18*(name!=lay.name)+.07*abs(n-lay.budget)
             distance[i]+=.12*abs(nat-natural)
-            if self.knob not in ("M0","M2_no_k"):
-                distance[i]+=.20*(m!=method)+.10*(j!=k)
+            if self.knob!="M0":
+                distance[i]+=.20*(m!=method)
+                if self.knob!="M2_no_k":
+                    distance[i]+=.10*(j!=k)
         idx=np.argsort(distance,kind="stable")[:min(12,len(distance))]
         joint=np.exp(-2.5*(distance[idx]-distance[idx[0]]))
         return idx,joint/joint.sum(),float(distance[idx[0]])

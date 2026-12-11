@@ -81,42 +81,51 @@ class DemandFit:
             tok_s=s["output_tok_s"]
             if not tok_s or s["completed"]/s["offered"] < .95:
                 continue
+            generation=[max(0.,x[7][2]-x[7][0])/(x[5]-1)/1000 for x in run["rows"]
+                        if x[6] and x[5]>1 and x[7][0] is not None and x[7][2] is not None]
+            dwell=float(np.median(generation)) if generation else .004
             # The history records admitted online throughput, not a saturation
             # benchmark. A high quantile is a capacity proxy, not a guarantee.
             self.capacity[cfg].append((f["input_mean"],f["cap_mean"],f["natural"],
-                                       run["budget"],tok_s,run["layout"],f["qps"]))
+                                       run["budget"],tok_s,run["layout"],f["qps"],dwell))
 
     def throughput(self,method,k,lay,features):
         cfg=self.capacity.get((method,k),()) if k is not None else [
             row for (m,_),rows in self.capacity.items() if m==method for row in rows]
         near=[]
-        for ctx,out,natural,n,tps,name,qps in cfg:
+        for ctx,out,natural,n,tps,name,qps,dwell in cfg:
             dist=abs(log2(ctx/features["input_mean"]))*0.6
             dist+=abs(log2(out/features["cap_mean"]))*0.35
             dist+=abs(natural-features["natural"])*0.65
             dist+=abs(n-lay.budget)*.20
             dist+=.18*(name!=lay.name)
-            near.append((dist,tps/n))
+            dist+=.25*abs(log2(qps/features["qps"]))
+            near.append((dist,tps/n,dwell))
         selected=sorted(near)[:32]
         if not selected:
-            return dict(recent_capacity_tok_s_per_gpu=160.,capacity_history_rows=0)
-        return dict(recent_capacity_tok_s_per_gpu=float(np.quantile([v for _,v in selected],.85)),
+            return dict(recent_capacity_tok_s_per_gpu=160.,capacity_history_rows=0,
+                        history_generation_s_per_token=.006)
+        return dict(recent_capacity_tok_s_per_gpu=float(np.quantile([v for _,v,_ in selected],.85)),
+                    history_generation_s_per_token=float(np.median([z for _,_,z in selected])),
                     capacity_history_rows=len(selected))
 
     def workload(self,method,k,lay,features,inputs,knob="M2",oracle=None):
         out=self.acceptance.output(inputs)
         cfgk=None if knob=="M2_no_k" else k
         ar=method=="ar"
-        hist=self.acceptance.estimate(method,cfgk,inputs,
-                                      "average" if knob in {"M2_no_acceptance","M2_average"} else "conditioned")
-        act=oracle if oracle is not None else hist
+        if knob=="M2_no_acceptance":
+            act=None
+        else:
+            act=oracle if oracle is not None else self.acceptance.estimate(
+                method,cfgk,inputs,"average" if knob=="M2_average" else "conditioned")
         cap=self.throughput(method,cfgk,lay,features)
         ctx=features["input_mean"]
         q=features["qps"]
         workers=lay.generation_workers
-        # This is a batch estimator. It does not access future running gauges.
+        # Approximate ready concurrency from historical generation residence.
+        # This is a batch proxy, not a future engine gauge.
         per_gpu_capacity=cap["recent_capacity_tok_s_per_gpu"]
-        nominal=min(32.,1+q*out["mean"]/max(1.,per_gpu_capacity*workers))
+        nominal=min(32.,1+q*out["mean"]*cap["history_generation_s_per_token"]/max(1,workers))
         refs=[r for r in self.physical if r["method"]==method and
               (cfgk is None or r["k"]==cfgk)]
         if not refs and not ar:
@@ -140,9 +149,11 @@ class DemandFit:
             d_round,v_round=(0.,.95) if ar else (.35,1.45)
             dv_aggregated=d_round+v_round
             p_gpu_ms=32.*(ctx/1024.)**1.1
-        progress=max(1.,act["committed"])
-        d_gpu_ms=d_round/progress
-        v_gpu_ms=v_round/progress
+        # The acceptance-free ablation exposes only aggregate service and
+        # unnormalized round cost to the latency model.
+        progress=max(1.,act["committed"]) if act is not None else None
+        d_gpu_ms=d_round/progress if progress is not None else None
+        v_gpu_ms=v_round/progress if progress is not None else None
         # A request's offered load is shared by TP ranks. Intra-stage TP is
         # represented in the latency model. No TP speedup is assumed here.
         p_pressure=q*p_gpu_ms/1000/max(1,lay.p*lay.p_tp or lay.budget)
@@ -163,6 +174,8 @@ class DemandFit:
                     p_pressure=p_pressure,dv_pressure=dv_pressure,round_gpu_ms=round_ms,
                     d_gpu_ms_per_token=d_gpu_ms,v_gpu_ms_per_token=v_gpu_ms,
                     d_gpu_ms_per_round=d_round,v_gpu_ms_per_round=v_round,
-                    cfg_k=k if cfgk is not None else 0,rounds_per_request=out["mean"]/progress,
+                    cfg_k=k if cfgk is not None else 0,
+                    rounds_per_request=out["mean"]/progress if progress is not None else None,
                     offered_token_ratio=q*out["mean"]/(per_gpu_capacity*lay.budget),
-                    round_overfill=(d_gpu_ms+v_gpu_ms)*q*out["mean"]/1000/max(1,lay.dv or lay.agg))
+                    round_overfill=(d_gpu_ms+v_gpu_ms)*q*out["mean"]/1000/max(1,lay.dv or lay.agg)
+                        if progress is not None else None)

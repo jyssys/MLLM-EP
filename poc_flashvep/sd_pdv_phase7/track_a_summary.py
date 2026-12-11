@@ -95,6 +95,29 @@ def main():
                 row.update({k+"_"+p:x for p,x in v.items()})
         rows.append(row)
     csv_write(a.out/"communication_crossover.csv",rows)
+    intervals=[]
+    requests=[]
+    for path in a.physical:
+        r=read(path)
+        meta=dict(file=str(path),method=r["method"],k=r["k"],workload=r["workload"],
+                  qps=r["qps"],evidence=r["evidence"])
+        for x in r["edges"]:
+            for which in ("local","remote"):
+                event=x[which]
+                intervals.append(meta | dict(
+                    ordinal=x["ordinal"],role=which,position=event.get("context_position"),
+                    progress=event.get("committed_progress"),v_kernel_ms=event["v_kernel_ns"]/1e6,
+                    d_kernel_ms=event["d_kernel_ns"]/1e6,
+                    v_d_gap_ms=event["v_to_d"]["gap_ns"]/1e6,
+                    d_v_gap_ms=event["d_to_v"]["gap_ns"]/1e6,
+                    a3_v_d_ms=event["v_to_d"]["identified_remote_ns"]/1e6,
+                    a3_d_v_ms=event["d_to_v"]["identified_remote_ns"]/1e6,
+                    common_v_d_ms=event["v_to_d"]["common_gpu_ns"]/1e6,
+                    common_d_v_ms=event["d_to_v"]["common_gpu_ns"]/1e6))
+        for x in r["requests"]:
+            requests.append(meta|{k:v for k,v in x.items() if k not in {"prompt","document_hash"}})
+    csv_write(a.out/"physical_edge_pairs.csv",intervals)
+    csv_write(a.out/"communication_requests.csv",requests)
     print("Paired physical cases:",len(q),flush=True)
 
 

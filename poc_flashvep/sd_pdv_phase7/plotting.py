@@ -84,21 +84,29 @@ def track_a(a,out):
     for ax,length in zip(axs.ravel(),("i1k","i4k","i16k","i32k"),strict=True):
         valid=[r for r in narrow if r["method"]=="dflash" and r["k"]==15
                and r["workload"].startswith(length+"_")]
-        for key,lab,c,style in (("kv_ms","Initial exposed KV",P,"o"),
-                                  ("protocol_ms","Narrow messages",D,"s"),
-                                  ("target_blocking_copy_or_prior_gpu_ms","Observed blocking (A4)",GRAY,"x")):
+        for key,lab,c,style in (("kv_ms","Phase VI initial KV",P,"o"),
+                                  ("protocol_ms","Phase VI narrow messages",D,"s"),
+                                  ("target_blocking_copy_or_prior_gpu_ms","Phase VI observed A4",GRAY,"x")):
             values=sorted((r["pv_output"]["p50"],r[key]["p50"])
                           for r in valid if r.get(key) and r.get("pv_output"))
             if values:
-                ax.scatter(*zip(*values),marker=style,color=c,label=lab)
+                ax.scatter(*zip(*values),marker=style,color=c,label=lab,alpha=.28,s=28)
         for level,marker in ((MATCHED,"D"),("DIAGNOSTIC_PHYSICAL_EDGES","x")):
             current=[r for r in p if r["method"]=="dflash" and r["k"]==15
                      and r["workload"].startswith(length+"_") and r["evidence"]==level and r["output"]
                      and r.get("remote_only_identified_ms")]
-            if current:
-                ax.scatter([r["output"]["p50"] for r in current],
-                           [r["remote_only_identified_ms"]["p50"] for r in current],s=60,color=V,marker=marker,
-                           label="Identified A3 subset" if level==MATCHED else "A3 subset (diagnostic)")
+            if level==MATCHED:
+                series=(("kv_exposed_ms","Initial exposed KV",P,"o"),
+                        ("narrow_messages_ms","Narrow messages",D,"s"),
+                        ("remote_only_identified_ms","Identified A3 subset",V,marker),
+                        ("observed_blocking_ms","Observed boundary (A4)","#555561","^"))
+            else:
+                series=(("remote_only_identified_ms","A3 subset (diagnostic)",V,marker),)
+            for key,lab,color,symbol in series:
+                points=[(r["output"]["p50"],r[key]["p50"]) for r in current if r.get(key)
+                        and r[key]["p50"]>0]
+                if points:
+                    ax.scatter(*zip(*points),s=48,color=color,marker=symbol,label=lab,zorder=3)
         ax.set_title(length[1:].upper()+" input tokens")
         ax.set_xlabel("Committed output tokens")
         ax.set_ylabel("Cumulative latency per request (ms)")
@@ -110,8 +118,9 @@ def track_a(a,out):
             message(ax,"No paired observations")
     fig.suptitle("Initial KV handoff and recurrent D/V coordination")
     save(fig,out,"03_communication_crossover",
-         "Phase VI host measurements cover whole requests. Phase VII diamonds cover observable remote physical edges. "
-         "Observed blocking is not additional communication. Unmeasured broad coordination has no curve.")
+         "Solid points show matched in-window requests. Faint points are Phase VI host evidence, not a matched control. "
+         "Diamonds cover identified remote physical edges. The full A4 boundary is not additional communication. "
+         "No points or line segments fill unmeasured broad coordination.")
 
     fig,ax=plt.subplots(figsize=(10,4),layout="constrained")
     keep=[r for r in p if r.get("remote_only_identified_generation_share")]

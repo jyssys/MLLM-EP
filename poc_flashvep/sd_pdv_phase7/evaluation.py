@@ -12,7 +12,44 @@ import numpy as np
 from .candidate_registry import Layout, native_layout, physical_plan
 from .common import digest, read, write
 from .history_dataset import observation, validate_profile
-from .latency_predictor import METRICS, SLO, measured
+from .latency_predictor import METRICS, SLO, cases_output, measured
+
+
+def online_diagnostics(data,full,slo,arrival_window):
+    stage=defaultdict(list)
+    zero=data["zero"]
+    lo,hi=.30*arrival_window,.95*arrival_window
+    for sample in data.get("queue",()):
+        totals=defaultdict(float)
+        timestamps=defaultdict(list)
+        for worker in sample:
+            if "role" not in worker or "time" not in worker:
+                continue
+            role=worker["role"]
+            for line in worker.get("lines",()):
+                if line.startswith("vllm:num_requests_waiting{"):
+                    # Sum each worker's gauge in a single scrape, not across time.
+                    totals[role]+=float(line.rsplit(" ",1)[-1])
+                    timestamps[role].append(worker["time"]-zero)
+        for r,value in totals.items():
+            stage[r].append((min(timestamps[r]),value))
+    peak={r:max(v for _,v in series) for r,series in stage.items()}
+    growth={}
+    for r,series in stage.items():
+        steady=[(t,v) for t,v in series if lo<=t<=hi]
+        if len(steady)>=5:
+            x,y=np.asarray(steady).T
+            x=x-x.mean()
+            growth[r]=float(x@y/(x@x))
+    rows=full["rows"]
+    pass_mask=slo.pass_vector(cases_output(rows),[r[1] for r in rows],
+                              np.asarray([r[6] for r in rows],dtype=bool))
+    segments=[]
+    if len(rows)>=512:
+        for idx in np.array_split(np.arange(len(rows)),4):
+            segments.append(dict(offered=len(idx),passed=int(pass_mask[idx].sum()),
+                                 completed=sum(rows[i][6] for i in idx)))
+    return dict(queue_peak=peak,queue_growth_req_s=growth,ordered_arrival_quartiles=segments)
 
 
 def read_arms(raw,lock_sha,cases,locked_at):
@@ -43,7 +80,9 @@ def read_arms(raw,lock_sha,cases,locked_at):
                                 if s.get("draft_physical_gpu") is not None)
                 if sorted(physical)!=sorted(c["gpus"]):
                     raise ValueError("Exact GPU budget or physical IDs differ from the receipt.")
-                if plan["start_epoch"]<r["epoch"] or plan["layout"]!=label:
+                expected_config=("ar",0) if r["group"]=="ar" else (c["method"],c["k"])
+                if (plan["start_epoch"]<r["epoch"] or plan["layout"]!=label
+                        or (plan["method"],plan["k"])!=expected_config):
                     raise ValueError("Runtime plan order or layout differs from the receipt.")
                 validate_profile(plan)
                 data=read(path)
@@ -59,8 +98,10 @@ def read_arms(raw,lock_sha,cases,locked_at):
                     raise ValueError("Physical launch used a different scheduled arrival trace.")
                 data=data|{"arrival":c["arrival"]}
                 layout=Layout(label,c["budget"],"PV/D") if r["group"]=="external" else native_layout(label,n)
-                full=observation(data,plan,layout,path,{e["prompt_sha256"]:e["domain"] for e in expected})
-                score=measured(full,SLO(**c["slo"]))
+                full=observation(data,plan,layout,path,{e["prompt_sha256"]:e["domain"] for e in expected},
+                                 evaluation=True)
+                slo=SLO(**c["slo"])
+                score=measured(full,slo)
                 raw_score=measured(full)
                 memory_path=folder/"device_memory.json"
                 memory=read(memory_path) if memory_path.is_file() else {}
@@ -68,22 +109,16 @@ def read_arms(raw,lock_sha,cases,locked_at):
                 for sample in memory.get("rows",()):
                     gpu=str(sample["gpu"])
                     peaks[gpu]=max(peaks.get(gpu,0),sample["memory_used_bytes"])
-                by_role=defaultdict(list)
-                def queue_wait(item):
-                    for point in item.get("lines",()):
-                        if point.startswith("vllm:num_requests_waiting{"):
-                            yield float(point.rsplit(" ",1)[-1])
-                for t in data.get("queue",()):
-                    for point in t:
-                        if point.get("role"):
-                            by_role[point["role"]].extend(queue_wait(point))
+                operational=online_diagnostics(data,full,slo,c["arrival_window_s"])
                 results.append(key|dict(method=data["method"],k=data["k"],budget=c["budget"],qps=c["qps"],
                     family=layout.family,workload=c["workload"],priority=c["priority"],n=c["n"],
                     start_epoch=plan["start_epoch"],start_hash=digest(folder/"plan.json"),
+                    startup_and_warm_s=(data["zero"]+data["epoch_minus_monotonic"]-plan["start_epoch"])
+                        if "epoch_minus_monotonic" in data else None,
                     arrival_window_s=c["arrival_window_s"],unique_prompts=c["unique_prompts"],
                     arm=full,measured=score|dict(drain_s=data["summary"]["first_arrival_to_drain_s"]
                                  -c["arrival_window_s"]),default=raw_score,peak_memory=peaks,
-                    queue_max_by_role={r:max(s) for r,s in by_role.items() if s}))
+                    operational=operational))
             except (KeyError,TypeError,ValueError,FileNotFoundError) as exc:
                 excluded.append(key|dict(reason=str(exc)))
     return results,excluded
@@ -112,6 +147,9 @@ def summarize_configs(rows,cases):
                  for p in ("p50","p95","p99")} for k in (*METRICS,"inter_emission_ms")}
         att=median([r["measured"]["attainment"] for r in arms])
         gp=median([r["measured"]["goodput"] for r in arms])
+        observed=[r for arm in arms for r in arm["arm"]["rows"] if r[6]]
+        spec=[r[8] for r in observed if r[8]]
+        q=lambda s:np.quantile(s,(.50,.95)).tolist() if s else [None,None]
         results.append(dict(case=case,group=group,budget=a["budget"],layout=layout,family=a["family"],
             method=a["method"],k=a["k"],workload=a["workload"],qps=a["qps"],priority=a["priority"],
             starts=len(arms),expected_starts=expected,all_registered_starts=len(arms)>=expected,
@@ -122,7 +160,17 @@ def summarize_configs(rows,cases):
             completion_rate=sum(r["arm"]["summary"]["completed"] for r in arms)/sum(r["n"] for r in arms),
             actual_arrival_s=a["arrival_window_s"],latency=stat,
             arrival_to_drain_median_s=median([r["arm"]["summary"]["first_arrival_to_drain_s"] for r in arms]),
-            physical_peak_bytes=a["peak_memory"],queue_peak_by_worker_role=a["queue_max_by_role"],
+            startup_and_warm_median_s=median([r["startup_and_warm_s"] for r in arms
+                                             if r["startup_and_warm_s"] is not None]),
+            physical_peak_bytes={gpu:max(r["peak_memory"].get(gpu,0) for r in arms)
+                                 for gpu in {g for r in arms for g in r["peak_memory"]}},
+            operational_by_start=[dict(repeat=r["repeat"],**r["operational"]) for r in arms],
+            input_tokens_p50_p95=q([r[0] for r in observed]),
+            actual_output_tokens_p50_p95=q([r[5] for r in observed]),
+            accepted_draft_fraction=sum(r[2] for r in spec)/sum(r[1] for r in spec)
+                if spec and sum(r[1] for r in spec)>0 else None,
+            verify_rounds_per_committed=sum(r[8][0] for r in observed if r[8])/
+                max(1,sum(r[5] for r in observed if r[8])) if spec else None,
             committed_tok_s=median([r["arm"]["summary"]["output_tok_s"] for r in arms])))
     return results
 
@@ -289,7 +337,11 @@ def main():
           if row["actual"] else {}) for row in choices])
     csv_write(a.out/"paired_policy_results.csv",paired)
     if a.sensitivity:
-        csv_write(a.out/"slo_sensitivity.csv",threshold_sensitivity(arms))
+        rows=list(threshold_sensitivity(arms))
+        csv_write(a.out/"slo_sensitivity.csv",rows)
+        csv_write(a.out/"slo_sensitivity_one_axis.csv",[r for r in rows if
+                  sum(r[key]!=limit for key,limit in
+                      (("ttft_ms",5000.),("tpot_ms",33.),("burst_ms",150.)))<=1])
     print(f"{len(arms)} online layout starts. {len(excluded)} missing or invalid receipts.",flush=True)
 
 

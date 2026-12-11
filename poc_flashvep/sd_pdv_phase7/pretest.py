@@ -67,13 +67,16 @@ def main():
     missing=[s for s in scopes if not (a.raw/"leases"/(s+".json")).is_file()]
     if missing:
         p.error("Calibration scope has not closed: "+", ".join(missing))
-    extra="b_history_c_offset_validation"
-    if (a.raw/"plans"/(extra+".json")).is_file():
-        close=a.raw/"leases"/(extra+".json")
+    extra=["b_history_c_offset_validation"]
+    primary5=read(a.raw/"leases"/"b_native5_history_c.json")
+    if primary5["started_epoch"] is None:
+        extra.append("b_native5_history_c_r2")
+    for name in extra:
+        close=a.raw/"leases"/(name+".json")
         waiting=monotonic()
         while not close.is_file():
             if monotonic()-waiting>5400:
-                p.error("The registered source-offset comparison did not close.")
+                p.error("The registered scope did not close: "+name)
             sleep(12)
     runs=a.raw/"runs"
     gates=[x for ref,paths in GATE_PAIRS.items() for x in compare_runs(runs/ref,[runs/c for c in paths])]
@@ -88,13 +91,15 @@ def main():
     if len(physical)<5:
         raise RuntimeError("Too few qualified physical priors.")
     kv=load_kv(a.kv)
-    model,bands=fit(corpus,physical,a.out)
+    model,bands=fit(corpus,physical,a.out,kv=kv)
     write(a.out/"physical_training_anchors.json",physical)
     write(a.out/"kv_training_anchors.json",kv)
     params=dict(history=digest(a.out/"history"/"history_receipt.json"),
                 history_digests={k:digest(a.out/"history"/f"history_{k}.json") for k in corpus},
                 registry=digest(a.out/"candidate_registry.json"),
                 parameters=digest(a.out/"model_parameters.json"),
+                physical_digest=digest(a.out/"physical_training_anchors.json"),
+                kv_digest=digest(a.out/"kv_training_anchors.json"),
                 source_hashes={f.name:digest(f) for f in sorted(Path(__file__).parent.glob("*.py"))},
                 training_cohorts={k:len(v) for k,v in corpus.items()})
     test=read(a.test)

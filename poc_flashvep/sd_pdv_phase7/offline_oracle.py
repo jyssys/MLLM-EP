@@ -75,6 +75,11 @@ def run(raw,lock_file,history,training,out):
     for key,want in gate["training_receipt"].get("history_digests",{}).items():
         if digest(history/f"history_{key}.json")!=want:
             raise ValueError("A training dataset changed after selection.")
+    for key,filename in (("parameters","model_parameters.json"),
+                         ("physical_digest","physical_training_anchors.json"),
+                         ("kv_digest","kv_training_anchors.json")):
+        if key in gate["training_receipt"] and digest(training/filename)!=gate["training_receipt"][key]:
+            raise ValueError("A training receipt changed after selection: "+key)
     params=read(training/"model_parameters.json")["M2"]
     physical=read(training/"physical_training_anchors.json")
     kv=read(training/"kv_training_anchors.json")

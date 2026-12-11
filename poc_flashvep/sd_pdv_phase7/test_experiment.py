@@ -14,7 +14,9 @@ from .deployment_launcher import serving_args
 from .deployment_optimizer import select
 from .history_builder import assign,frozen_bank
 from .history_dataset import accepted_stats
-from .latency_predictor import SLO
+from .evaluation import online_diagnostics
+from .latency_predictor import SLO,feature_vector
+from .service_demand_model import DemandFit
 from .test_contracts import scheduled
 
 
@@ -74,6 +76,32 @@ class ExperimentContract(unittest.TestCase):
         self.assertEqual(accepted_stats(d),[3,15,3,[1,1,1]])
         d["speculative_decoding"]["num_accepted_draft_tokens"]=4
         self.assertIsNone(accepted_stats(d))
+
+    def test_acceptance_ablation_removes_its_progress_terms(self):
+        demand=DemandFit([],[])
+        layout=native_layout("pd",2)
+        x=dict(n=64,qps=1.4,input_mean=1024,input_p95=1024,cap_mean=512,
+               arrival_window_s=45.,natural=0.,arrival="poisson",domain=[0.]*7)
+        inputs=[dict(input_tokens=1024,natural=False,cap=512,domain="math")]
+        blind=demand.workload("dflash",15,layout,x,inputs,"M2_no_acceptance")
+        default=demand.workload("dflash",15,layout,x,inputs,"M2_average")
+        self.assertIsNone(blind["acceptance"])
+        self.assertIsNone(blind["rounds_per_request"])
+        self.assertIsNone(blind["d_gpu_ms_per_token"])
+        self.assertEqual(blind["round_gpu_ms"],default["round_gpu_ms"])
+        self.assertLess(len(feature_vector("dflash",15,layout,x,inputs,blind,"M2_no_acceptance")),
+                        len(feature_vector("dflash",15,layout,x,inputs,default,"M2_average")))
+
+    def test_queue_counts_per_role_and_retains_failed_requests(self):
+        data=dict(zero=100.,queue=[
+             [dict(role="p",time=100+i, lines=["vllm:num_requests_waiting{model='x'} "+str(i)]),
+              dict(role="p",time=100.01+i, lines=["vllm:num_requests_waiting{model='x'} "+str(i)])]
+             for i in range(21)])
+        offered=[(1024,64,False,"math",i,64,i!=0,[5.,8.,30.,10.],None,str(i)) for i in range(512)]
+        stat=online_diagnostics(data,dict(rows=offered),SLO(),20.)
+        self.assertEqual(stat["queue_peak"],{"p":40.})
+        self.assertAlmostEqual(stat["queue_growth_req_s"]["p"],2.)
+        self.assertEqual(stat["ordered_arrival_quartiles"][0],dict(offered=128,completed=127,passed=127))
 
     def test_remote_account_excludes_common_and_unresolved_work(self):
         a=dict(end=100)
