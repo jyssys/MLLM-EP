@@ -13,8 +13,9 @@ from .evaluation import csv_write
 def stat(values):
     if not values:
         return None
-    return {name:float(x) for name,x in zip(("p50","p95","p99"),
-                                            np.quantile(values,(.50,.95,.99)),strict=True)}
+    return {"mean":float(np.mean(values))} | {
+        name:float(x) for name,x in zip(("p50","p95","p99"),
+                                        np.quantile(values,(.50,.95,.99)),strict=True)}
 
 
 def paired_ci(rows,key):

@@ -45,6 +45,7 @@ def load_physical(paths):
             in_tokens=float(np.mean([s["input_tokens"] for s in rr]))
             output=float(np.mean([len(s["output_ids"]) for s in rr]))
             result.append(dict(source=r["source"],method=r["method"],k=r["k"],
+                               layout=r["layout"],workload=r["workload"],qps=r["qps"],
                                context=in_tokens,batch=float(np.median(verified)),
                                progress=float(np.median(actual)),input_mean=in_tokens,
                                output_mean=output,gpu_ms=[stages[key]/tokens/1e6 for key in ("P","D","V")],

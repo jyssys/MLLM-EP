@@ -301,6 +301,8 @@ def compare(local,remote,matching="same-round"):
         full_remote=list(v2["position"].values())
         identifiable_all=sum(y["v_to_d"]["identified_remote_ns"]+y["d_to_v"]["identified_remote_ns"]
                              for y in full_remote)
+        ceiling_all=sum(y["v_to_d"]["noncommon_gap_ceiling_ns"]+y["d_to_v"]["noncommon_gap_ceiling_ns"]
+                        for y in full_remote)
         for x,y in pairs:
             if x is None or y is None:
                 rejections["Mixed or missing GPU boundary"]+=1
@@ -341,6 +343,9 @@ def compare(local,remote,matching="same-round"):
                                 verified_target_kernel_overlap_with_blocking_ms=target_in_pack/1e6,
                                 remote_edge_coverage=len(full_remote)/max(1,s2["num_spec_steps"]-1),
                                 remote_only_identified_ms=identifiable_all/1e6,
+                                remote_only_noncommon_gap_ceiling_ms=ceiling_all/1e6,
+                                remote_only_noncommon_gap_ceiling_generation_share=
+                                    ceiling_all/max(1,generation*1e6),
                                 remote_only_identified_generation_share=identifiable_all/max(1,generation*1e6),
                                 initial_draft_feature_bytes=profile2.get("initial_draft_feature_bytes"),
                                 identified_generation_share=identifiable/max(1,generation*1e6),
@@ -364,6 +369,8 @@ def compare(local,remote,matching="same-round"):
                     "verified_target_kernel_overlap_with_blocking_ms",
                     "identified_generation_share",
                     "remote_edge_coverage","remote_only_identified_ms",
+                    "remote_only_noncommon_gap_ceiling_ms",
+                    "remote_only_noncommon_gap_ceiling_generation_share",
                     "remote_only_identified_generation_share")},
                 complete_matched_cycles=len(records), requests=per_request, edges=records)
 

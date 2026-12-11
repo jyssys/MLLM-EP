@@ -65,19 +65,27 @@ def track_a(a,out):
             message(ax,"No qualified matched physical edges")
         else:
             arms=["local","remote"]
-            gap=[best[k+"_"+dir+"_gap_ms"]["p50"] for k in arms]
-            other=[best[k+"_"+dir+"_gap_ms"]["p95"] for k in arms]
-            ax.bar(["Native P/DV","Graph PV/D"],gap,color=[P,D],width=.52)
-            ax.scatter(range(2),other,marker="_",s=260,color="#202433",label="p95")
+            key=lambda a,s:best[f"{a}_{dir}_{s}_ms"]
+            gap=np.asarray([key(k,"gap")["mean"] for k in arms])
+            common=np.asarray([key(k,"common_gpu")["mean"] for k in arms])
+            extra=np.asarray([key(k,"extra_remote")["mean"] for k in arms])
+            tail=[key(k,"gap")["p95"] for k in arms]
+            ticks=["Native P/DV","Graph PV/D"]
+            ax.bar(ticks,common,color=P,width=.52,label="Observed common GPU work")
+            ax.bar(ticks,extra,bottom=common,color=V,width=.52,label="Identified remote-only work")
+            ax.bar(ticks,np.maximum(0.,gap-common-extra),bottom=common+extra,
+                   color=GRAY,width=.52,label="Unclassified gap")
+            ax.scatter(np.arange(2)+.21,tail,marker="_",s=145,color="#202433",label="Total gap p95")
             for i,y in enumerate(gap):
                 ax.text(i,y,f"{y:.2f}",ha="center",va="bottom",fontsize=8)
             ax.set_ylabel("Physical edge gap (ms)")
-            ax.legend(frameon=False)
+            ax.legend(frameon=False,fontsize=7)
         ax.set_title(title)
     fig.suptitle("Matched physical boundaries: local versus remote")
     detail="" if not best else f" The displayed condition is {name(best)}, with {best['matched_cycles']} matched cycles."
     save(fig,out,"02_matched_physical_boundaries",
-         "Bars show medians. The p95 markers are not confidence intervals. The gaps include unclassified delay."+detail)
+         "Stacked bars show means over the same matched cycles. The total-gap p95 markers are not confidence intervals. "
+         "The unclassified segment can contain ordinary local work as well as extra remote delay."+detail)
 
     narrow=a["narrow_prior"]
     fig,axs=plt.subplots(2,2,figsize=(11,7.7),layout="constrained")
@@ -164,7 +172,10 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
 
     fig,axs=plt.subplots(1,2,figsize=(9,3.9),layout="constrained")
     for a,meth in zip(axs,("eagle3","dflash"),strict=True):
-        cell=[r for r in physical if r["method"]==meth]
+        candidates=[r for r in physical if r["method"]==meth]
+        run=lambda r:Path(r["source"]).parents[1].name
+        cell=[r for r in candidates if run(r).startswith("physicalk_")
+              and (meth!="dflash" or run(r).endswith("_short"))]
         kk=sorted({r["k"] for r in cell})
         if cell:
             for j,stage,color in [(1,"Draft",D),(2,"Verify",V)]:
@@ -179,7 +190,8 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
         a.set_title(meth.upper())
     fig.suptitle("Qualified GPU service anchors by speculative length")
     save(fig,out,"06_round_service_demand",
-         "Values are medians across qualified history anchors. Repeated captures remain historical inputs. "
+         "The plotted Phase VI controls use Native P/DV, W4 and QPS 2.5. "
+         "The same short profile contract supplies both DFlash points. "
          "This plot does not claim a change in optimal placement.")
 
     scatter=pred["predictions"]
@@ -194,7 +206,9 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
                 both.extend(v for pair in x for v in pair)
         if both:
             a.plot([min(both),max(both)],[min(both),max(both)],"--",lw=.8,color="#333848")
-            a.set(xscale="log",yscale="log",xlabel="Measured p95 (ms)",ylabel="Predicted p95 (ms)")
+            unit="ms/token" if key=="tpot_ms" else "ms"
+            a.set(xscale="log",yscale="log",xlabel=f"Measured p95 ({unit})",
+                  ylabel=f"Predicted p95 ({unit})")
             a.legend(frameon=False,fontsize=7)
         else:
             message(a,"No matched held-out receipts")
@@ -244,7 +258,7 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
     fig,ax=plt.subplots(figsize=(9.5,4.4),layout="constrained")
     for j,(m,color) in enumerate(MODELS.items()):
         pairs=[(i,by[case,m]["goodput_regret"]) for i,case in enumerate(cases)
-               if by[case,m].get("goodput_regret") is not None]
+               if by[case,m].get("goodput_regret") is not None and by[case,m]["actual"]["eligible"]]
         if pairs:
             ax.scatter([i+(j-1)*.19 for i,_ in pairs],[100*g for _,g in pairs],s=32,color=color,label=m)
     if ax.collections:
@@ -257,7 +271,7 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
     ax.set_title("Regret relative to the measured candidate oracle")
     save(fig,out,"10_oracle_regret",
          "The oracle selects from the measured correctness-qualified native set after execution. "
-         "A numerical goodput ratio does not override an SLO failure.")
+         "Only eligible measured selections appear. Figure 9 marks measured SLO failures.")
 
     fig,ax=plt.subplots(figsize=(9.4,4.7),layout="constrained")
     sustain=[c for c in cases if any(by[c,m].get("actual",{}).get("priority")=="sustained"
@@ -328,18 +342,19 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
     values=[]
     for method in kinds:
         r=[by[c,method]["goodput_regret"] for c in cases if (c,method) in by
-           and by[c,method].get("goodput_regret") is not None]
+           and by[c,method].get("goodput_regret") is not None and by[c,method]["actual"]["eligible"]]
         if r:
             values.append((method,100*np.median(r),len(r)))
     if values:
-        ax.barh([m.replace("M2_","").replace("_"," ") for m,_,_ in values],
+        ax.barh([m.replace("M2_","").replace("_"," ")+f" (n={n})" for m,_,n in values],
                 [y for _,y,_ in values],color=[D]+[GRAY]*(len(values)-1))
         ax.set_xlabel("Median measured oracle regret (%)")
     else:
         message(ax,"No matched ablation selections")
     ax.set_title("SD-specific modeling ablation")
     save(fig,out,"14_ablation",
-         "Each policy ranks candidates before execution. It is scored on the identical measured deployment matrix.")
+         "Each policy ranks the same measured candidate matrix before execution. "
+         "The regret median only includes eligible selections, so coverage can differ.")
 
     fig,ax=plt.subplots(figsize=(7.8,4.5),layout="constrained")
     for j,method in enumerate(("B2","B4","M1","M2")):
