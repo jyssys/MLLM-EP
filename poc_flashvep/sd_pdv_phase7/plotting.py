@@ -139,7 +139,7 @@ def track_a(a,out):
             ax.legend(frameon=False,fontsize=7)
         else:
             message(ax,"No paired observations")
-    fig.suptitle("Initial KV handoff and recurrent D/V coordination")
+    fig.suptitle("Initial KV handoff and recurrent D/V coordination — DFlash K15")
     save(fig,out,"03_communication_crossover",
          "Solid points show matched in-window requests. Faint points are Phase VI host evidence, not a matched control. "
          "Diamonds cover identified remote physical edges. The full A4 boundary is not additional communication. "
@@ -171,7 +171,12 @@ def track_a(a,out):
 
 
 def name(r):
-    return f"{r['method']} K{r['k']} {r['workload']} · {r['qps']:g} QPS"
+    method={"dflash":"DFlash","eagle3":"EAGLE3"}.get(r["method"],r["method"])
+    source=Path(r.get("file","")).stem
+    repeat=" · repeat" if "repeat" in source else ""
+    if "unmarked" in source:
+        repeat+=" (no DMA marks)"
+    return f"{method} K{r['k']} {r['workload']} · {r['qps']:g} QPS"+repeat
 
 
 def label(s):
@@ -289,31 +294,40 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
          "The oracle selects from the measured correctness-qualified native set after execution. "
          "Only eligible measured selections appear. Figure 9 marks measured SLO failures.")
 
-    fig,ax=plt.subplots(figsize=(9.4,4.7),layout="constrained")
+    fig,axes=plt.subplots(2,2,figsize=(11.7,7.2),layout="constrained")
     sustain=[c for c in cases if any(by[c,m].get("actual",{}).get("priority")=="sustained"
                                     for m in MODELS if by[c,m].get("actual"))]
-    policies=("B2","B4","M1","M2","B8","B9a")
-    for j,key in enumerate(policies):
-        vals=[]
-        for i,c in enumerate(sustain):
-            r=by.get((c,key),{}).get("actual")
-            if r:
-                vals.append((i+(j-2.5)*.115,r["goodput"],r["eligible"]))
-        if vals:
-            color=(GRAY,P,V,D,RED,"#886BB0")[j]
-            for x,y,passed in vals:
-                ax.bar(x,y,width=.115,color=color,hatch=None if passed else "//")
-            ax.bar([],[],color=color,label=key)
-    if sustain:
-        ax.set_xticks(range(len(sustain)),[label(c) for c in sustain],rotation=20,ha="right")
-        ax.legend(frameon=False,ncols=3)
-    else:
-        message(ax,"No sustained held-out result")
-    ax.set_ylabel("Measured SLO-goodput (requests/s)")
-    ax.set_title("End-to-end serving under sustained arrivals")
+    policies=("B2","B4","M1","M2","B8","B9a","B9p")
+    colors=(GRAY,P,V,D,RED,"#886BB0","#394452")
+    shown=set()
+    lookup={r["case"]:r for r in locked["cases"]}
+    panels=(
+        ("SLO-goodput (requests/s)",lambda r:r["goodput"]),
+        ("TTFT p95 (ms)",lambda r:r["latency"]["ttft_ms"]["p95"]),
+        ("TPOT p95 (ms/token)",lambda r:r["latency"]["tpot_ms"]["p95"]),
+        ("End-to-end p95 (ms)",lambda r:r["latency"]["e2e_ms"]["p95"]))
+    for ax,(title,value) in zip(axes.flat,panels,strict=True):
+        for j,key in enumerate(policies):
+            for i,c in enumerate(sustain):
+                r=by.get((c,key),{}).get("actual")
+                if r and value(r) is not None:
+                    shown.add(key)
+                    ax.bar(i+(j-3)*.115,value(r),width=.111,color=colors[j],
+                           hatch=None if r["eligible"] else "//")
+        if sustain:
+            ax.set_xticks(range(len(sustain)),
+                          [f"{lookup[c]['budget']} GPUs\nQPS {lookup[c]['qps']:g}" for c in sustain])
+        else:
+            message(ax,"No sustained held-out result")
+        ax.set_ylabel(title)
+    if shown:
+        from matplotlib.patches import Patch
+        axes[0,0].legend(handles=[Patch(color=c,label=k) for k,c in zip(policies,colors,strict=True)
+                                  if k in shown],frameon=False,ncols=4,fontsize=7)
+    fig.suptitle("End-to-end serving under sustained arrivals")
     save(fig,out,"11_sustained_serving",
          "Hatched bars fail the case eligibility threshold. Identical policies may use the same physical run. "
-         "Native tuned controls are B2 and B4. B8 is Graph PV/D. B9a is tuned AR Agg.")
+         "Native tuned controls are B2 and B4. B8 is Graph PV/D. B9a and B9p are tuned AR Agg and PD.")
 
     fig,ax=plt.subplots(figsize=(7,4.7),layout="constrained")
     if sensitivity:
@@ -347,10 +361,11 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
         ax.set_ylabel("Development attainment MAE (percentage points)")
     else:
         message(ax,"Equal-budget comparison is not available")
-    ax.set_title("Equal-budget historical source comparison")
+    ax.set_title("Historical sources at equal cohort count")
     save(fig,out,"13_history_comparison",
          "The validation scenarios are identical for History A, B, and C. "
-         f"Each fit uses {validate.get('equal_history_train_cohorts',0)} historical cohorts.")
+         f"Each fit uses {validate.get('equal_history_train_cohorts',0)} historical cohorts, "
+         "not an equal number of requests or GPU-hours.")
 
     fig,ax=plt.subplots(figsize=(8.8,4.4),layout="constrained")
     kinds=["M2","M2_no_k","M2_no_acceptance","M2_no_round","M2_no_uncertainty",
@@ -372,21 +387,26 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
          "Each policy ranks the same measured candidate matrix before execution. "
          "The regret median only includes eligible selections, so coverage can differ.")
 
-    fig,ax=plt.subplots(figsize=(7.8,4.5),layout="constrained")
-    for j,method in enumerate(("B2","B4","M1","M2")):
-        r=[by[c,method]["actual"] for c in sustain if by.get((c,method),{}).get("actual")]
-        if r:
-            ax.scatter([a["budget"]+(j-1.5)*.075 for a in r],[a["goodput_per_gpu"] for a in r],
-                       c=(GRAY,P,V,D)[j],label=method,s=42)
-    if ax.collections:
-        ax.legend(frameon=False)
-    else:
-        message(ax,"No sustained GPU-budget comparison")
-    ax.set_xlabel("Physical GPUs")
-    ax.set_ylabel("SLO-goodput per GPU (requests/s/GPU)")
-    ax.set_title("Measured deployments at registered scaled loads")
+    fig,axes=plt.subplots(1,2,figsize=(10.5,4.1),layout="constrained")
+    fixed=["g3_dflash_long_repeat","g4_dflash_long_fixed","g5_dflash_long_fixed"]
+    for ax,selected,title in zip(axes,(fixed,sustain),("Fixed QPS 6.4","Registered sustained loads"),strict=True):
+        for j,method in enumerate(("B2","B4","M1","M2")):
+            r=[by[c,method]["actual"] for c in selected if by.get((c,method),{}).get("actual")]
+            if r:
+                ax.scatter([a["budget"]+(j-1.5)*.075 for a in r],[a["goodput_per_gpu"] for a in r],
+                           c=(GRAY,P,V,D)[j],label=method,s=42)
+        if ax.collections:
+            ax.legend(frameon=False,fontsize=8)
+        else:
+            message(ax,"No measured GPU-budget comparison")
+        ax.set_xticks([3,4,5])
+        ax.set_xlabel("Physical GPUs")
+        ax.set_ylabel("SLO-goodput per GPU (requests/s/GPU)")
+        ax.set_title(title)
+    fig.suptitle("Deployment scaling under two load contracts")
     save(fig,out,"15_gpu_budget",
-         "Each point uses its registered workload and offered load. This figure is not a fixed-load scaling experiment.")
+         "Left: the same held-out prompt bank and N128 arrival trace. Right: cases with at least 180 seconds of arrivals. "
+         "The scaled-load points do not measure speedup at fixed load.")
 
 
 def main():
