@@ -264,6 +264,7 @@ def compare(local,remote,matching="same-round"):
     same=exact(a,b)
     records=[]
     per_request=[]
+    request_only=[]
     rejections=Counter()
     for i in sorted(set(rows1) & set(rows2)):
         v1,v2=rows1[i],rows2[i]
@@ -290,7 +291,6 @@ def compare(local,remote,matching="same-round"):
             keys=set(v1["position"]) & set(v2["position"])
             if not keys:
                 rejections["No matched committed positions"]+=1
-                continue
             pairs=[(v1["position"][key],v2["position"][key]) for key in sorted(keys)]
         else:
             if not c1 or not c2 or len(c1)!=len(c2):
@@ -319,7 +319,7 @@ def compare(local,remote,matching="same-round"):
                                 whole_request_round_counts_match=full_same,
                                 accepted=s1["per_step_accepted"][x["round"]]
                                   if matching=="same-round" else None))
-        if not n:
+        if not n and not full_remote:
             continue
         def e2e(row):
             return (row["done"]-row["scheduled"])*1000
@@ -329,11 +329,17 @@ def compare(local,remote,matching="same-round"):
         target_in_pack=sum(v for cat,v in physical_in_pack.items() if cat in (
                           "prefill_kernel","verify_kernel","target_mixed_kernel","ar_kernel","sampling_kernel"))
         denom=max(s1["num_spec_steps"],s2["num_spec_steps"])-1
-        per_request.append(dict(ordinal=i,prompt=r1["prompt_sha256"],document_hash=fingerprint(origin(r1)),
+        # A request can have qualified physical traces but no common batch
+        # shape. Keep its descriptive resource boundaries out of the paired
+        # edge estimate; zero matched cycles is not zero coordination.
+        group=per_request if n else request_only
+        group.append(dict(ordinal=i,prompt=r1["prompt_sha256"],document_hash=fingerprint(origin(r1)),
                                 coverage=n/max(1,denom),matched_cycles=n,counter_cycles=denom,
-                                local_gap_ms=local_gap/1e6,remote_gap_ms=remote_gap/1e6,
-                                identified_ms=identifiable/1e6,noncommon_gap_ceiling_ms=ceiling/1e6,
-                                pair_gap_difference_ms=(remote_gap-local_gap)/1e6,
+                                local_gap_ms=local_gap/1e6 if n else None,
+                                remote_gap_ms=remote_gap/1e6 if n else None,
+                                identified_ms=identifiable/1e6 if n else None,
+                                noncommon_gap_ceiling_ms=ceiling/1e6 if n else None,
+                                pair_gap_difference_ms=(remote_gap-local_gap)/1e6 if n else None,
                                 kv_exposed_ms=kv/1e6 if kv is not None else None,
                                 kv_backend_ms=profile1.get("kv_backend_service_us",0)/1000
                                     if "kv_backend_service_us" in profile1 else None,
@@ -348,7 +354,7 @@ def compare(local,remote,matching="same-round"):
                                     ceiling_all/max(1,generation*1e6),
                                 remote_only_identified_generation_share=identifiable_all/max(1,generation*1e6),
                                 initial_draft_feature_bytes=profile2.get("initial_draft_feature_bytes"),
-                                identified_generation_share=identifiable/max(1,generation*1e6),
+                                identified_generation_share=identifiable/max(1,generation*1e6) if n else None,
                                 remote_generation_ms=generation,remote_e2e_ms=e2e(r2),
                                 local_e2e_ms=e2e(r1),output=len(r1["output_ids"])))
     gate=(same["passed"] and lp["evidence"]==rp["evidence"]=="QUALIFIED_PHYSICAL_PROFILE"
@@ -358,6 +364,15 @@ def compare(local,remote,matching="same-round"):
     eligible=("QUALIFIED_MATCHED_PHYSICAL_EDGES" if gate and records else "DIAGNOSTIC_PHYSICAL_EDGES")
     return dict(evidence=eligible, method=a["method"],k=a["k"],qps=a["qps"],workload=a["workload"],
                 local=lp,remote=rp,full_token_gate=same,rejected=dict(rejections),
+                request_only_evidence=("QUALIFIED_PROFILES_UNMATCHED_BATCH" if gate
+                                       else "DIAGNOSTIC_UNMATCHED_BATCH"),
+                request_only_stats={key:summary([r[key] for r in request_only if r[key] is not None])
+                                    for key in ("output","kv_exposed_ms","kv_backend_ms",
+                                                "narrow_messages_ms","remote_only_identified_ms",
+                                                "observed_blocking_ms","remote_edge_coverage",
+                                                "remote_only_identified_generation_share",
+                                                "remote_only_noncommon_gap_ceiling_ms")},
+                request_only=request_only,
                 timing_scope="Only matched pure GPU edges. A partial sum is not a complete request.",
                 matching=matching,
                 pair_scope=("Same Verify and Draft batch shapes. Other request context can differ. "

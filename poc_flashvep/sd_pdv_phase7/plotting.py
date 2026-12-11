@@ -115,6 +115,21 @@ def track_a(a,out):
                         and r[key]["p50"]>0]
                 if points:
                     ax.scatter(*zip(*points),s=48,color=color,marker=symbol,label=lab,zorder=3)
+        unmatched=[r for r in p if r["method"]=="dflash" and r["k"]==15
+                   and r["workload"].startswith(length+"_")
+                   and r.get("request_only_count",0)
+                   and r.get("request_only_evidence")=="QUALIFIED_PROFILES_UNMATCHED_BATCH"]
+        # Show a length cell with no matched shape as descriptive only.
+        if unmatched and not any(r["evidence"]==MATCHED and r["workload"].startswith(length+"_")
+                                 for r in p):
+            for key,color,lab in (("kv_exposed_ms",P,"Initial KV (shape unmatched)"),
+                                  ("remote_only_identified_ms",V,"A3 subset (shape unmatched)")):
+                points=[(r["request_only_output"]["p50"],r["request_only_"+key]["p50"])
+                        for r in unmatched if r.get("request_only_"+key)
+                        and r["request_only_"+key]["p50"]>0]
+                if points:
+                    ax.scatter(*zip(*points),s=62,edgecolor=color,facecolor="none",
+                               marker="^",label=lab,zorder=4)
         ax.set_title(length[1:].upper()+" input tokens")
         ax.set_xlabel("Committed output tokens")
         ax.set_ylabel("Cumulative latency per request (ms)")
@@ -128,6 +143,7 @@ def track_a(a,out):
     save(fig,out,"03_communication_crossover",
          "Solid points show matched in-window requests. Faint points are Phase VI host evidence, not a matched control. "
          "Diamonds cover identified remote physical edges. The full A4 boundary is not additional communication. "
+         "Open triangles use qualified profiles without a common batch shape. "
          "No points or line segments fill unmeasured broad coordination.")
 
     fig,ax=plt.subplots(figsize=(10,4),layout="constrained")

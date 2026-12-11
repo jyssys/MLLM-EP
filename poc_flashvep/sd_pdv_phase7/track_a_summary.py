@@ -61,6 +61,9 @@ def records(physical):
         row["remote_only_ratio_ci95"]=paired_ci(only,lambda a:a["remote_only_identified_ms"]/a["kv_exposed_ms"])
         row["remote_only_identified_share_of_e2e"]=stat([
              x["remote_only_identified_ms"]/x["remote_e2e_ms"] for x in req if "remote_only_identified_ms" in x])
+        row["request_only_count"]=len(r.get("request_only",()))
+        row["request_only_evidence"]=r.get("request_only_evidence")
+        row.update({f"request_only_{k}":v for k,v in r.get("request_only_stats",{}).items()})
         row.update(r["observed_request_stats"])
         for arm in ("local","remote"):
             for name in ("v_to_d","d_to_v"):
@@ -116,7 +119,11 @@ def main():
                     common_v_d_ms=event["v_to_d"]["common_gpu_ns"]/1e6,
                     common_d_v_ms=event["d_to_v"]["common_gpu_ns"]/1e6))
         for x in r["requests"]:
-            requests.append(meta|{k:v for k,v in x.items() if k not in {"prompt","document_hash"}})
+            requests.append(meta|dict(pair_scope="MATCHED_PHYSICAL_EDGES")|
+                            {k:v for k,v in x.items() if k not in {"prompt","document_hash"}})
+        for x in r.get("request_only",()):
+            requests.append(meta|dict(pair_scope=r["request_only_evidence"])|
+                            {k:v for k,v in x.items() if k not in {"prompt","document_hash"}})
     csv_write(a.out/"physical_edge_pairs.csv",intervals)
     csv_write(a.out/"communication_requests.csv",requests)
     print("Paired physical cases:",len(q),flush=True)
