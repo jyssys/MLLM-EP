@@ -1,0 +1,257 @@
+"""Score only online receipts that follow a sealed candidate decision."""
+
+import argparse
+from collections import defaultdict
+import csv
+from dataclasses import replace
+from itertools import product
+from pathlib import Path
+
+import numpy as np
+
+from .candidate_registry import Layout, native_layout, physical_plan
+from .common import digest, read, write
+from .history_dataset import observation, validate_profile
+from .latency_predictor import METRICS, SLO, measured
+
+
+def read_arms(raw,lock_sha,cases,locked_at):
+    results=[]
+    excluded=[]
+    for receipt in sorted((raw/"runs").glob("b_eval_*.deployment.json")):
+        r=read(receipt)
+        name=receipt.name.removesuffix(".deployment.json")
+        target=receipt.with_name(name)
+        c=cases[r["case"]]
+        if r.get("lock_sha256")!=lock_sha or r["epoch"]<locked_at:
+            raise RuntimeError("Online arm does not follow the evaluated lock.")
+        labels=r["args"][r["args"].index("--layouts")+1].split(",")
+        # Input is read only here, after all choices for this experiment exist.
+        bank=read(c["bank"])
+        expected=bank["rows"][c["warm"]:c["warm"]+c["n"]]
+        for label in labels:
+            folder=target/label
+            path=folder/f"00_{c['workload']}_0.json"
+            key=dict(case=c["case"],group=r["group"],layout=label,repeat=r["repeat"],file=str(path))
+            if not path.is_file():
+                excluded.append(key|dict(reason="Missing serving receipt."))
+                continue
+            try:
+                n,plan=physical_plan(folder/"plan.json")
+                physical={int(gpu) for s in plan["servers"] for gpu in s.get("target_physical_gpus",[s["gpu"]])}
+                physical.update(int(s["draft_physical_gpu"]) for s in plan["servers"]
+                                if s.get("draft_physical_gpu") is not None)
+                if sorted(physical)!=sorted(c["gpus"]):
+                    raise ValueError("Exact GPU budget or physical IDs differ from the receipt.")
+                if plan["start_epoch"]<r["epoch"] or plan["layout"]!=label:
+                    raise ValueError("Runtime plan order or layout differs from the receipt.")
+                validate_profile(plan)
+                data=read(path)
+                if data.get("manifest_sha256")!=c["bank_sha256"] or data.get("qps")!=c["qps"]:
+                    raise ValueError("Input bank or offered rate differs from the lock.")
+                rows=data.get("rows") or []
+                if len(rows)!=c["n"] or len(expected)!=c["n"]:
+                    raise ValueError("The offered cohort is not the locked size.")
+                if any(v["prompt_sha256"]!=e["prompt_sha256"] for v,e in zip(rows,expected,strict=True)):
+                    raise ValueError("Prompt order differs from the lock.")
+                when=np.asarray([x["scheduled"]-data["zero"] for x in rows])
+                if not np.allclose(when,c["arrival_schedule"],rtol=0,atol=2e-6):
+                    raise ValueError("Physical launch used a different scheduled arrival trace.")
+                data=data|{"arrival":c["arrival"]}
+                layout=Layout(label,c["budget"],"PV/D") if r["group"]=="external" else native_layout(label,n)
+                full=observation(data,plan,layout,path,{e["prompt_sha256"]:e["domain"] for e in expected})
+                score=measured(full,SLO(**c["slo"]))
+                raw_score=measured(full)
+                memory_path=folder/"device_memory.json"
+                memory=read(memory_path) if memory_path.is_file() else {}
+                peaks={}
+                for sample in memory.get("rows",()):
+                    gpu=str(sample["gpu"])
+                    peaks[gpu]=max(peaks.get(gpu,0),sample["memory_used_bytes"])
+                by_role=defaultdict(list)
+                def queue_wait(item):
+                    for point in item.get("lines",()):
+                        if point.startswith("vllm:num_requests_waiting{"):
+                            yield float(point.rsplit(" ",1)[-1])
+                for t in data.get("queue",()):
+                    for point in t:
+                        by_role[point["role"]].extend(queue_wait(point))
+                results.append(key|dict(method=data["method"],k=data["k"],budget=c["budget"],qps=c["qps"],
+                    family=layout.family,workload=c["workload"],priority=c["priority"],n=c["n"],
+                    start_epoch=plan["start_epoch"],start_hash=digest(folder/"plan.json"),
+                    arrival_window_s=c["arrival_window_s"],unique_prompts=c["unique_prompts"],
+                    arm=full,measured=score|dict(drain_s=data["summary"]["first_arrival_to_drain_s"]
+                                 -c["arrival_window_s"]),default=raw_score,peak_memory=peaks,
+                    queue_max_by_role={r:max(s) for r,s in by_role.items() if s}))
+            except (KeyError,TypeError,ValueError,FileNotFoundError) as exc:
+                excluded.append(key|dict(reason=str(exc)))
+    return results,excluded
+
+
+def median(seq):
+    return float(np.median(seq)) if seq else None
+
+
+def summarize_configs(rows,cases):
+    groups=defaultdict(list)
+    for r in rows:
+        groups[r["case"],r["group"],r["layout"]].append(r)
+    results=[]
+    for (case,group,layout),arms in sorted(groups.items()):
+        a=arms[0]
+        c=cases[case]
+        indices=[r["repeat"] for r in arms]
+        unique=len(set(indices))==len(indices)
+        if not unique:
+            raise ValueError("Duplicate serving receipts for a registered independent start.")
+        expected=c["repeats"] if group=="native" else 1
+        passed=sum(r["measured"]["attainment"]>=c["slo"]["minimum"] for r in arms)
+        stat={k:{p:median([v for r in arms
+                           if (v:=(r["arm"]["summary"].get(k) or {}).get(p)) is not None])
+                 for p in ("p50","p95","p99")} for k in (*METRICS,"inter_emission_ms")}
+        att=median([r["measured"]["attainment"] for r in arms])
+        gp=median([r["measured"]["goodput"] for r in arms])
+        results.append(dict(case=case,group=group,budget=a["budget"],layout=layout,family=a["family"],
+            method=a["method"],k=a["k"],workload=a["workload"],qps=a["qps"],priority=a["priority"],
+            starts=len(arms),expected_starts=expected,all_registered_starts=len(arms)>=expected,
+            eligible=passed==len(arms),eligible_starts=passed,attainment=att,goodput=gp,
+            goodput_per_gpu=gp/a["budget"],slo_counts=[r["measured"]["slo_count"] for r in arms],
+            total_offered=sum(r["n"] for r in arms),
+            total_completion=sum(r["arm"]["summary"]["completed"] for r in arms),
+            completion_rate=sum(r["arm"]["summary"]["completed"] for r in arms)/sum(r["n"] for r in arms),
+            actual_arrival_s=a["arrival_window_s"],latency=stat,
+            arrival_to_drain_median_s=median([r["arm"]["summary"]["first_arrival_to_drain_s"] for r in arms]),
+            physical_peak_bytes=a["peak_memory"],queue_peak_by_worker_role=a["queue_max_by_role"],
+            committed_tok_s=median([r["arm"]["summary"]["output_tok_s"] for r in arms])))
+    return results
+
+
+def results_for_lock(cases,actual):
+    by_case=defaultdict(list)
+    for a in actual:
+        by_case[a["case"]].append(a)
+    choices=[]
+    prediction=[]
+    regions=[]
+    for name,c in cases.items():
+        done=by_case[name]
+        native={a["layout"]:a for a in done if a["group"]=="native"}
+        measured_layouts={r["layout"] for r in done if r["group"]=="native"}
+        planned={r["name"] for r in c["candidate_layouts"]}
+        eligible=[r for r in native.values() if r["eligible"] and r["all_registered_starts"]]
+        oracle=max(eligible,key=lambda r:r["goodput"],default=None)
+        full_oracle=all(n in native and native[n]["all_registered_starts"] for n in planned)
+        regions.append(dict(case=name,native_planned=len(planned),native_measured=len(measured_layouts),
+                            oracle_layout=oracle["layout"] if oracle else None,
+                            oracle_goodput=oracle["goodput"] if oracle else None,
+                            oracle_scope="FULL_MEASURED_CANDIDATE_SET" if full_oracle else "LIMITED",
+                            eligible_layouts=sorted(a["layout"] for a in eligible)))
+        for model,d in c["predictions"].items():
+            for item in d["ranking"]:
+                a=native.get(item["layout"])
+                if not a:
+                    continue
+                prediction.append(dict(case=name,budget=c["budget"],model=model,layout=item["layout"],
+                    predicted_attainment=item["slo_attainment"],actual_attainment=a["attainment"],
+                    predicted_goodput=item["slo_goodput"],actual_goodput=a["goodput"],
+                    predicts_feasible=item["slo_attainment"]>=d["objective"]["minimum"],
+                    actual_feasible=a["eligible"],predicted=item["prediction"],observed=a["latency"]))
+            best_effort=d["best_effort"]
+            a=native.get(best_effort)
+            delta=None if not a or not oracle else (oracle["goodput"]-a["goodput"])/max(1e-9,oracle["goodput"])
+            choices.append(dict(case=name,policy=model,layout=best_effort,status=d["status"],
+                predicted_selection=d["selected"],oracle_layout=oracle["layout"] if oracle else None,
+                oracle_goodput=oracle["goodput"] if oracle else None,
+                goodput_regret=delta,near_optimal=bool(a and a["eligible"] and oracle and delta<=.05),
+                family_correct=(a["family"]==oracle["family"] if a and oracle else None),
+                exact_oracle_match=(a["layout"]==oracle["layout"] if a and oracle else None),
+                actual=a))
+        for baseline,layout in c["baseline_selection"].items():
+            typ="ar" if baseline.startswith("B9") else "external" if baseline=="B8" else "native"
+            a=next((v for v in done if v["layout"]==layout and v["group"]==typ),None)
+            choices.append(dict(case=name,policy=baseline,layout=layout,status="FROZEN_BASELINE",
+                                actual=a))
+    return choices,prediction,regions
+
+
+def metrics(predictions):
+    out={}
+    for protocol,arr in group_predictions(predictions).items():
+        y=np.asarray([p["actual_attainment"] for p in arr])
+        x=np.asarray([p["predicted_attainment"] for p in arr])
+        f=np.asarray([p["actual_feasible"] for p in arr])
+        g=np.asarray([p["predicts_feasible"] for p in arr])
+        joint=np.count_nonzero(f & g)
+        labels={}
+        for m in METRICS:
+            pe=[abs(p["predicted"][m]["p95"]-p["observed"][m]["p95"])/p["observed"][m]["p95"]
+                for p in arr if p["observed"][m]["p95"]]
+            labels[m]=median(pe)
+        out[protocol]=dict(n=len(arr),attainment_mae=float(np.mean(abs(x-y))),
+            false_feasible=int(np.count_nonzero(g & ~f)),predicted_feasible=int(g.sum()),
+            precision=float(joint/max(1,g.sum())),recall=float(joint/max(1,f.sum())),
+            goodput_mae=float(np.mean([abs(p["predicted_goodput"]-p["actual_goodput"]) for p in arr])),
+            median_p95_relative_error=labels)
+    return out
+
+
+def group_predictions(pred):
+    table=defaultdict(list)
+    for a in pred:
+        table[a["model"]].append(a)
+    return table
+
+
+def threshold_sensitivity(arms):
+    for arm in arms:
+        for ttft,tpot,burst in product((500.,1000.,2000.,3000.,5000.),(10.,20.,33.,50.),(50.,100.,150.,250.)):
+            s=SLO(ttft_ms=ttft,tpot_ms=tpot,burst_ms=burst)
+            a=measured(arm["arm"],s)
+            yield dict(case=arm["case"],group=arm["group"],layout=arm["layout"],repeat=arm["repeat"],
+                       ttft_ms=ttft,tpot_ms=tpot,burst_ms=burst,e2e_fixed=True,
+                       slo_count=a["slo_count"],offered=a["offered"],
+                       attainment=a["attainment"],goodput=a["goodput"],
+                       eligible85=a["attainment"]>=.85,eligible90=a["attainment"]>=.90,
+                       eligible95=a["attainment"]>=.95,scope="OFFLINE_THRESHOLD_RESCORING")
+
+
+def csv_write(path,rows):
+    rows=list(rows)
+    if not rows:
+        return
+    keys=list(dict.fromkeys(k for r in rows for k in r))
+    with path.open("x",newline="",encoding="utf-8") as f:
+        writer=csv.DictWriter(f,keys,lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--raw",type=Path,required=True)
+    p.add_argument("--lock",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--sensitivity",action="store_true")
+    a=p.parse_args()
+    lock=read(a.lock)
+    cases={r["case"]:r for r in lock["cases"]}
+    arms,excluded=read_arms(a.raw,digest(a.lock),cases,lock["completed_epoch"])
+    table=summarize_configs(arms,cases)
+    choices,predictions,regions=results_for_lock(cases,table)
+    write(a.out/"evaluation.json",dict(
+        online_layout_starts=len(arms),excluded=excluded,layouts=table,choices=choices,
+        regions=regions,predictions=predictions,prediction_metrics=metrics(predictions)))
+    csv_write(a.out/"online_layouts.csv",[{k:v for k,v in item.items() if k!="latency"}|
+        {f"{m}_{stat}":v for m,fields in item["latency"].items() for stat,v in fields.items()}
+        for item in table])
+    csv_write(a.out/"selections.csv",[
+        {k:v for k,v in row.items() if k!="actual"} | (
+          {k:row["actual"][k] for k in ("attainment","goodput","eligible","starts","slo_counts","total_offered")}
+          if row["actual"] else {}) for row in choices])
+    if a.sensitivity:
+        csv_write(a.out/"slo_sensitivity.csv",threshold_sensitivity(arms))
+    print(f"{len(arms)} online layout starts. {len(excluded)} missing or invalid receipts.",flush=True)
+
+
+if __name__=="__main__":
+    main()

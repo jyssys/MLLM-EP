@@ -1,0 +1,370 @@
+"""Draw measured and predicted Phase VII results without filling missing cells."""
+
+import argparse
+from collections import defaultdict
+import csv
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from .common import read
+
+
+P,D,V="#6489D0","#299C83","#D99A3B"
+GRAY,RED="#9A9DA6","#C0504D"
+MODELS={"M0":GRAY,"M1":P,"M2":D}
+FAMILY={"Agg":GRAY,"P/DV":P,"PV/D":D,"PD/V":V}
+MATCHED="QUALIFIED_MATCHED_PHYSICAL_EDGES"
+
+
+def save(fig,out,name,caption):
+    fig.savefig(out/(name+".png"),dpi=210,bbox_inches="tight")
+    fig.savefig(out/(name+".pdf"),bbox_inches="tight")
+    with (out/(name+".caption.txt")).open("x") as f:
+        f.write(caption+"\n")
+    plt.close(fig)
+
+
+def message(ax,line):
+    ax.text(.5,.5,line,transform=ax.transAxes,ha="center",va="center",color="#555561",wrap=True)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def flow(ax,items,colors):
+    n=len(items)
+    for i,(text,color) in enumerate(zip(items,colors,strict=True)):
+        x=(i+.5)/n
+        ax.text(x,.58,text,ha="center",va="center",fontsize=9,
+                bbox=dict(boxstyle="round,pad=.45",ec=color,fc="white",lw=1.5),
+                transform=ax.transAxes)
+        if i<n-1:
+            ax.annotate("",xy=((i+1.5)/n-.075,.58),xytext=(x+.075,.58),xycoords="axes fraction",
+                        arrowprops=dict(arrowstyle="->",color="#515460",lw=1.25))
+    ax.axis("off")
+
+
+def track_a(a,out):
+    fig,ax=plt.subplots(figsize=(11,2.1))
+    flow(ax,["A1  Raw transfer\nDevice service","A2  Narrow messages\nHost boundary",
+             "A3  Extra coordination\nAfter common work","A4  Observed wait\nMay include compute"],
+         [P,D,V,GRAY])
+    ax.set_title("Narrow and broad D/V communication accounting")
+    save(fig,out,"01_communication_accounting",
+         "These definitions describe distinct measurement scopes. They are not additive components.")
+
+    p=a["physical"]
+    fig,axs=plt.subplots(1,2,figsize=(9,3.8),layout="constrained")
+    best=max((x for x in p if x["evidence"]==MATCHED and x["matched_cycles"]),
+             key=lambda x:x["matched_cycles"],default=None)
+    for ax,dir,title in zip(axs,["v_to_d","d_to_v"],["Verify end to Draft start","Draft end to Verify start"]):
+        if not best:
+            message(ax,"No qualified matched physical edges")
+        else:
+            arms=["local","remote"]
+            gap=[best[k+"_"+dir+"_gap_ms"]["p50"] for k in arms]
+            other=[best[k+"_"+dir+"_gap_ms"]["p95"] for k in arms]
+            ax.bar(["Native P/DV","Graph PV/D"],gap,color=[P,D],width=.52)
+            ax.scatter(range(2),other,marker="_",s=260,color="#202433",label="p95")
+            for i,y in enumerate(gap):
+                ax.text(i,y,f"{y:.2f}",ha="center",va="bottom",fontsize=8)
+            ax.set_ylabel("Physical edge gap (ms)")
+            ax.legend(frameon=False)
+        ax.set_title(title)
+    fig.suptitle("Matched physical boundaries: local versus remote")
+    detail="" if not best else f" The displayed condition is {name(best)}, with {best['matched_cycles']} matched cycles."
+    save(fig,out,"02_matched_physical_boundaries",
+         "Bars show medians. The p95 markers are not confidence intervals. The gaps include unclassified delay."+detail)
+
+    narrow=a["narrow_prior"]
+    fig,axs=plt.subplots(2,2,figsize=(11,7.7),layout="constrained")
+    for ax,length in zip(axs.ravel(),("i1k","i4k","i16k","i32k"),strict=True):
+        valid=[r for r in narrow if r["method"]=="dflash" and r["k"]==15
+               and r["workload"].startswith(length+"_")]
+        for key,lab,c,style in (("kv_ms","Initial exposed KV",P,"o"),
+                                  ("protocol_ms","Narrow messages",D,"s"),
+                                  ("target_blocking_copy_or_prior_gpu_ms","Observed blocking (A4)",GRAY,"x")):
+            values=sorted((r["pv_output"]["p50"],r[key]["p50"])
+                          for r in valid if r.get(key) and r.get("pv_output"))
+            if values:
+                ax.scatter(*zip(*values),marker=style,color=c,label=lab)
+        for level,marker in ((MATCHED,"D"),("DIAGNOSTIC_PHYSICAL_EDGES","x")):
+            current=[r for r in p if r["method"]=="dflash" and r["k"]==15
+                     and r["workload"].startswith(length+"_") and r["evidence"]==level and r["output"]]
+            if current:
+                ax.scatter([r["output"]["p50"] for r in current],
+                           [r["identified_ms"]["p50"] for r in current],s=60,color=V,marker=marker,
+                           label="Identified A3 subset" if level==MATCHED else "A3 subset (diagnostic)")
+        ax.set_title(length[1:].upper()+" input tokens")
+        ax.set_xlabel("Committed output tokens")
+        ax.set_ylabel("Cumulative latency per request (ms)")
+        if ax.collections:
+            ax.set_xscale("log")
+            ax.set_yscale("log")
+            ax.legend(frameon=False,fontsize=7)
+        else:
+            message(ax,"No paired observations")
+    fig.suptitle("Initial KV handoff and recurrent D/V coordination")
+    save(fig,out,"03_communication_crossover",
+         "Phase VI host measurements cover whole requests. Phase VII diamonds cover only matched physical edges. "
+         "Observed blocking is not additional communication. Unmeasured broad coordination has no curve.")
+
+    fig,ax=plt.subplots(figsize=(10,4),layout="constrained")
+    keep=[r for r in p if r["identified_generation_share"]]
+    if keep:
+        x=np.arange(len(keep))
+        first=[100*r["identified_generation_share"]["p50"] for r in keep]
+        second=[100*r["identified_share_of_e2e"]["p50"] for r in keep]
+        for i,r in enumerate(keep):
+            h=None if r["evidence"]==MATCHED else "//"
+            ax.bar(i-.18,first[i],.36,color=D,hatch=h)
+            ax.bar(i+.18,second[i],.36,color=P,hatch=h)
+        ax.scatter([],[],color=D,marker="s",label="Generation")
+        ax.scatter([],[],color=P,marker="s",label="End to end")
+        ax.axhline(15,color=GRAY,ls=":",label="15% reference")
+        ax.set_xticks(x,[name(r) for r in keep],rotation=28,ha="right",fontsize=8)
+        ax.legend(frameon=False)
+        ax.set_ylabel("Identified share (%)")
+    else:
+        message(ax,"No joined request breakdown")
+    ax.set_title("Identified remote coordination share")
+    save(fig,out,"04_communication_share",
+         "Fractions compare identified matched-edge time with the whole request. Hatched bars are diagnostic. "
+         "These fractions do not bound unmeasured coordination from above.")
+
+
+def name(r):
+    return f"{r['method']} K{r['k']} {r['workload']} · {r['qps']:g} QPS"
+
+
+def label(s):
+    return s.removeprefix("g").replace("_dflash_","G DFlash ").replace("_eagle_","G EAGLE3 ").replace("_"," ")
+
+
+def track_b(pred,locked,validate,physical,out,sensitivity):
+    fig,ax=plt.subplots(figsize=(12.4,2.3))
+    flow(ax,["History and\nphysical anchors","Predict output\nand acceptance","Predict joint\nlatency outcomes",
+             "Select topology\nunder SLOs","Freeze and launch\nNative vLLM"],[P,D,V,P,D])
+    ax.set_title("Static SD-aware deployment optimizer")
+    save(fig,out,"05_deployment_optimizer",
+         "The decision uses only historical outcomes and declared inputs. Online scoring follows the sealed decision.")
+
+    fig,axs=plt.subplots(1,2,figsize=(9,3.9),layout="constrained")
+    for a,meth in zip(axs,("eagle3","dflash"),strict=True):
+        cell=[r for r in physical if r["method"]==meth]
+        kk=sorted({r["k"] for r in cell})
+        if cell:
+            for j,stage,color in [(1,"Draft",D),(2,"Verify",V)]:
+                vals=[np.median([r["gpu_ms"][j] for r in cell if r["k"]==k]) for k in kk]
+                a.plot(kk,vals,"o-",color=color,label=stage)
+            a.legend(frameon=False)
+            a.set_ylabel("Historical GPU-ms / committed token")
+            a.set_xlabel("Proposed length K")
+            a.set_xticks(kk)
+        else:
+            message(a,"No qualified physical history")
+        a.set_title(meth.upper())
+    fig.suptitle("Qualified GPU service anchors by speculative length")
+    save(fig,out,"06_round_service_demand",
+         "Values are medians across qualified history anchors. Repeated captures remain historical inputs. "
+         "This plot does not claim a change in optimal placement.")
+
+    scatter=pred["predictions"]
+    fig,axs=plt.subplots(1,3,figsize=(11.8,4),layout="constrained")
+    for a,key,metric in zip(axs,("ttft_ms","tpot_ms","e2e_ms"),("TTFT","TPOT","End to end"),strict=True):
+        both=[]
+        for m,color in MODELS.items():
+            x=[(r["observed"][key]["p95"],r["predicted"][key]["p95"]) for r in scatter
+               if r["model"]==m and r["observed"][key]["p95"] and r["predicted"][key]["p95"]]
+            if x:
+                a.scatter(*zip(*x),s=15,alpha=.48,c=color,label=m)
+                both.extend(v for pair in x for v in pair)
+        if both:
+            a.plot([min(both),max(both)],[min(both),max(both)],"--",lw=.8,color="#333848")
+            a.set(xscale="log",yscale="log",xlabel="Measured p95 (ms)",ylabel="Predicted p95 (ms)")
+            a.legend(frameon=False,fontsize=7)
+        else:
+            message(a,"No matched held-out receipts")
+        a.set_title(metric)
+    fig.suptitle("Held-out latency predictions")
+    save(fig,out,"07_predicted_latency",
+         "A point is one held-out native deployment. The plotted predictions precede all held-out starts.")
+
+    fig,ax=plt.subplots(figsize=(5,4),layout="constrained")
+    for m,color in MODELS.items():
+        x=[(r["actual_attainment"],r["predicted_attainment"]) for r in scatter if r["model"]==m]
+        if x:
+            ax.scatter(*zip(*x),c=color,alpha=.55,s=21,label=m)
+    ax.plot([0,1],[0,1],"--",color=GRAY,lw=1)
+    ax.axhline(.90,ls=":",color=RED)
+    ax.axvline(.90,ls=":",color=RED)
+    ax.set(xlim=(0,1.02),ylim=(0,1.02),xlabel="Measured attainment",ylabel="Predicted attainment",
+           title="Joint SLO attainment before deployment")
+    if ax.collections:
+        ax.legend(frameon=False)
+    save(fig,out,"08_predicted_attainment",
+         "The dotted lines show the default 90% eligibility threshold. Failed requests stay in the denominator.")
+
+    by={(r["case"],r["policy"]):r for r in pred["choices"]}
+    cases=[r["case"] for r in locked["cases"] if any(by.get((r["case"],m),{}).get("actual") for m in MODELS)]
+    fig,ax=plt.subplots(figsize=(9,max(2.8,.35*len(cases)+1.3)),layout="constrained")
+    for i,case in enumerate(cases):
+        for j,m in enumerate(MODELS):
+            r=by[case,m]
+            a=r["actual"]
+            if a:
+                c=FAMILY[a["family"]]
+                ax.scatter(j,i,s=470,marker="s",color=c,alpha=.24)
+                ax.text(j,i,r["layout"]+("" if a["eligible"] else " !"),ha="center",va="center",fontsize=8)
+    if cases:
+        ax.set_yticks(range(len(cases)),[label(c) for c in cases])
+        ax.set_xticks(range(3),list(MODELS))
+        ax.set_xlim(-.6,2.6)
+        ax.invert_yaxis()
+    else:
+        message(ax,"No held-out deployment completed")
+    ax.set_title("Frozen architecture and worker selection")
+    save(fig,out,"09_selected_architectures",
+         "Gray denotes Agg and blue denotes P/DV. An exclamation mark denotes a measured SLO failure. "
+         "A shown best-effort run does not imply predicted feasibility.")
+
+    fig,ax=plt.subplots(figsize=(9.5,4.4),layout="constrained")
+    for j,(m,color) in enumerate(MODELS.items()):
+        pairs=[(i,by[case,m]["goodput_regret"]) for i,case in enumerate(cases)
+               if by[case,m].get("goodput_regret") is not None]
+        if pairs:
+            ax.scatter([i+(j-1)*.19 for i,_ in pairs],[100*g for _,g in pairs],s=32,color=color,label=m)
+    if ax.collections:
+        ax.legend(frameon=False)
+        ax.set_xticks(range(len(cases)),[label(c) for c in cases],rotation=35,ha="right",fontsize=7)
+        ax.axhline(5,color=GRAY,ls=":")
+    else:
+        message(ax,"No SLO-eligible measured oracle")
+    ax.set_ylabel("Goodput regret (%)")
+    ax.set_title("Regret relative to the measured candidate oracle")
+    save(fig,out,"10_oracle_regret",
+         "The oracle selects from the measured correctness-qualified native set after execution. "
+         "A numerical goodput ratio does not override an SLO failure.")
+
+    fig,ax=plt.subplots(figsize=(9.4,4.7),layout="constrained")
+    sustain=[c for c in cases if any(by[c,m].get("actual",{}).get("priority")=="sustained"
+                                    for m in MODELS if by[c,m].get("actual"))]
+    policies=("B2","B4","M1","M2","B8","B9a")
+    for j,key in enumerate(policies):
+        vals=[]
+        for i,c in enumerate(sustain):
+            r=by.get((c,key),{}).get("actual")
+            if r:
+                vals.append((i+(j-2.5)*.115,r["goodput"],r["eligible"]))
+        if vals:
+            color=(GRAY,P,V,D,RED,"#886BB0")[j]
+            for x,y,passed in vals:
+                ax.bar(x,y,width=.115,color=color,hatch=None if passed else "//")
+            ax.bar([],[],color=color,label=key)
+    if sustain:
+        ax.set_xticks(range(len(sustain)),[label(c) for c in sustain],rotation=20,ha="right")
+        ax.legend(frameon=False,ncols=3)
+    else:
+        message(ax,"No sustained held-out result")
+    ax.set_ylabel("Measured SLO-goodput (requests/s)")
+    ax.set_title("End-to-end serving under sustained arrivals")
+    save(fig,out,"11_sustained_serving",
+         "Hatched bars fail the case eligibility threshold. Identical policies may use the same physical run. "
+         "Native tuned controls are B2 and B4. B8 is Graph PV/D. B9a is tuned AR Agg.")
+
+    fig,ax=plt.subplots(figsize=(7,4.7),layout="constrained")
+    if sensitivity:
+        r=[x for x in sensitivity if x["case"]=="g3_dflash_long_64" and x["group"]=="native"
+           and float(x["burst_ms"])==150. and float(x["attainment"])>=.9]
+        tt=[500.,1000.,2000.,3000.,5000.]
+        tp=[10.,20.,33.,50.]
+        mat=np.full((4,5),np.nan)
+        for j,t in enumerate(tp):
+            for i,k in enumerate(tt):
+                cell=[x for x in r if float(x["ttft_ms"])==k and float(x["tpot_ms"])==t]
+                if cell:
+                    win=max(cell,key=lambda x:float(x["goodput"]))
+                    mat[j,i]=float(win["goodput"])
+                    ax.text(i,j,win["layout"],ha="center",va="center",fontsize=7)
+        ax.pcolormesh(np.arange(6)-.5,np.arange(5)-.5,mat,shading="flat",cmap="Blues",alpha=.64)
+        ax.set_xticks(range(5),[str(int(t)) for t in tt])
+        ax.set_yticks(range(4),[str(int(t)) for t in tp])
+        ax.set_xlabel("TTFT limit (ms)")
+        ax.set_ylabel("TPOT limit (ms/token)")
+    else:
+        message(ax,"No offline threshold re-score")
+    ax.set_title("SLO-dependent winner on the same trace")
+    save(fig,out,"12_slo_sensitivity",
+         "This offline re-score holds the E2E contract and a 150 ms burst limit fixed. Blank cells have no eligible measured arm.")
+
+    fig,ax=plt.subplots(figsize=(6.5,3.9),layout="constrained")
+    v=validate.get("equal_history",{})
+    if v:
+        ax.bar(list(v),[100*x["attainment_mae"] for x in v.values()],color=[P,D,V][:len(v)])
+        ax.set_ylabel("Development attainment MAE (percentage points)")
+    else:
+        message(ax,"Equal-budget comparison is not available")
+    ax.set_title("Equal-budget historical source comparison")
+    save(fig,out,"13_history_comparison",
+         "The validation scenarios are identical for History A, B, and C. "
+         f"Each fit uses {validate.get('equal_history_train_cohorts',0)} historical cohorts.")
+
+    fig,ax=plt.subplots(figsize=(8.8,4.4),layout="constrained")
+    kinds=["M2","M2_no_k","M2_no_acceptance","M2_no_round","M2_no_uncertainty",
+           "M2_arch_only","M2_worker_only","M2_without_burst"]
+    values=[]
+    for method in kinds:
+        r=[by[c,method]["goodput_regret"] for c in cases if (c,method) in by
+           and by[c,method].get("goodput_regret") is not None]
+        if r:
+            values.append((method,100*np.median(r),len(r)))
+    if values:
+        ax.barh([m.replace("M2_","").replace("_"," ") for m,_,_ in values],
+                [y for _,y,_ in values],color=[D]+[GRAY]*(len(values)-1))
+        ax.set_xlabel("Median measured oracle regret (%)")
+    else:
+        message(ax,"No matched ablation selections")
+    ax.set_title("SD-specific modeling ablation")
+    save(fig,out,"14_ablation",
+         "Each policy ranks candidates before execution. It is scored on the identical measured deployment matrix.")
+
+    fig,ax=plt.subplots(figsize=(7.8,4.5),layout="constrained")
+    for j,method in enumerate(("B2","B4","M1","M2")):
+        r=[by[c,method]["actual"] for c in sustain if by.get((c,method),{}).get("actual")]
+        if r:
+            ax.scatter([a["budget"]+(j-1.5)*.075 for a in r],[a["goodput_per_gpu"] for a in r],
+                       c=(GRAY,P,V,D)[j],label=method,s=42)
+    if ax.collections:
+        ax.legend(frameon=False)
+    else:
+        message(ax,"No sustained GPU-budget comparison")
+    ax.set_xlabel("Physical GPUs")
+    ax.set_ylabel("SLO-goodput per GPU (requests/s/GPU)")
+    ax.set_title("Measured deployments at registered scaled loads")
+    save(fig,out,"15_gpu_budget",
+         "Each point uses its registered workload and offered load. This figure is not a fixed-load scaling experiment.")
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    for n in ("track-a","evaluation","lock","validation","physical","out"):
+        p.add_argument("--"+n,type=Path,required=True)
+    p.add_argument("--sensitivity",type=Path)
+    a=p.parse_args()
+    a.out.mkdir(parents=True)
+    plt.rcParams.update({"axes.spines.right":False,"axes.spines.top":False,
+                        "font.size":10,"pdf.fonttype":42})
+    track_a(read(a.track_a),a.out)
+    if a.sensitivity:
+        with a.sensitivity.open() as f:
+            sensitivity=list(csv.DictReader(f))
+    else:
+        sensitivity=[]
+    track_b(read(a.evaluation),read(a.lock),read(a.validation),read(a.physical),a.out,sensitivity)
+
+
+if __name__=="__main__":
+    main()
