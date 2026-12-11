@@ -3,8 +3,9 @@
 from unittest import TestCase
 
 from .account import Trace, actor_spans, pack_execution_overlap, partition, partition_segments, select_partition
-from .compare import cluster_interval
+from .compare import cluster_interval, tail_groups
 from .device import exclusive, intervals
+from .review import component_rows
 
 
 class SpanTest(TestCase):
@@ -48,3 +49,20 @@ class SpanTest(TestCase):
         for lo in range(-2,16):
             for hi in range(lo,17):
                 self.assertEqual(select_partition(lo,hi,parts,ends),partition(lo,hi,spans))
+
+    def test_component_means_include_zero_contributions(self):
+        values=list(component_rows({},"e2e",[{"kv":1000000,"other":1000000},{"other":2000000}]))
+        by_name={r["component"]:r for r in values}
+        self.assertEqual(by_name["kv"]["nonzero"],1)
+        self.assertEqual(by_name["kv"]["mean_ms"],.5)
+        self.assertEqual(by_name["full_interval"]["fraction_of_pooled_interval"],1.)
+
+    def test_tail_groups_do_not_treat_one_token_as_zero_tpot(self):
+        single=dict(e2e_ns=1000000,tpot_ms=None,p95_burst_ms=None,slo_failures=[],
+                    e2e={"delivery":1000000},largest_burst_ns={})
+        long=dict(e2e_ns=2000000,tpot_ms=2.,p95_burst_ms=2.,slo_failures=["burst"],
+                  e2e={"wait":2000000},largest_burst_ns={"wait":1000000})
+        groups={r["group"]:r for r in tail_groups([single,long])}
+        self.assertEqual(groups["slo_pass"]["tpot_ms"]["p50"],None)
+        self.assertEqual(groups["at_or_above_tpot_p95"]["n"],1)
+        self.assertEqual(groups["slo_violation"]["pooled_largest_gap_component_fraction"],{"wait":1.})

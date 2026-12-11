@@ -385,6 +385,7 @@ def request_row(row, trace, protocol, physical=None):
                   exposed_kv_before_first_ns=ttft.get("initial_kv_dependency",0),
                   exposed_kv_after_first_ns=e2e.get("initial_kv_dependency",0)-
                                ttft.get("initial_kv_dependency",0),
+                  tpot_ms=metrics["tpot_ms"],
                   p95_burst_ms=bench.percentile(metrics["positive_delivery_gaps_ms"],.95),
                   slo_failures=sorted(reasons(row)),largest_burst_ns=burst_partition,
                   rounds=len(vk),engine_verify_rounds=sum(x["candidates"]>0 for x in commits),

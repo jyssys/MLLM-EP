@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+import csv
 from html import escape
 from pathlib import Path
 from statistics import mean, median
@@ -191,7 +192,7 @@ def short(row):
     return f"{METHOD.get(row['method'],row['method'])} K{row['k']} · {row['workload']}"
 
 
-def communication(root,pairs,primary_cases=()):
+def communication(root,pairs,primary_cases=(),share_cases=()):
     if not pairs:
         missing(root,"05_communication_crossover","Communication Cost Crossover","No matched communication measurement.")
         missing(root,"06_communication_share","Contribution to User-visible Latency","No matched communication measurement.")
@@ -235,7 +236,8 @@ def communication(root,pairs,primary_cases=()):
     fig.suptitle("Initial KV Handoff vs. Repeated D/V Host Messages")
     save(fig,root,"05_communication_crossover",
          "Filled marks indicate qualified paired host accounting. Open marks are diagnostic. Each point uses matched requests. Lines connect measured points and do not estimate missing cells. The D/V boundary excludes actor computation, feature staging, and ambiguous stream synchronization.")
-    picked=[q for q in pairs if q["paired"] and q["generation_protocol_fraction"]["p50"] is not None]
+    picked=[q for q in pairs if q["paired"] and q["generation_protocol_fraction"]["p50"] is not None
+            and (not share_cases or q["case"] in share_cases)]
     picked.sort(key=lambda q:(q["observation"]!="QUALIFIED_PAIRED_HOST",q["method"],q["k"],q["workload"]))
     picked=picked[:15]
     fig,ax=plt.subplots(figsize=(9.5,max(3.,.36*len(picked)+1.4)),layout="constrained")
@@ -361,19 +363,24 @@ def html_timeline(root,record):
         f.write(f'<text x="90" y="{65+40*len(gpus)}">0 ms</text><text x="915" y="{65+40*len(gpus)}">{maximum:.2f} ms</text></svg></body></html>')
 
 
-def replay(root,replays):
+def replay(root,replays,profiles):
     points=[]
     for data in replays:
-        pair="+".join(data["summary"])
+        pair="+".join(role for role in ("P","D","V") if role in data["summary"])
         for role,stats in data["summary"].items():
             if "p95_ratio" in stats:
-                points.append((data["method"],pair,role,stats["p95_ratio"],stats["clean_drift"],
+                points.append((METHOD.get(data["method"],data["method"]),pair,role,stats["p95_ratio"],stats["clean_drift"],
                                min(stats["n"][key] for key in ("co",role+"0",role+"1")),
                                stats.get("exact_replay")))
     if not points:
         missing(root,"08_interference","Cross-stage Interference","No controlled replay with comparable standalone intervals.")
         return
-    fig,ax=plt.subplots(figsize=(9,max(2.8,len(points)*.29+1.6)),layout="constrained")
+    qualified=[p for p in profiles if p["evidence"]=="QUALIFIED_PHYSICAL_PROFILE"
+               and any(d.get("pv_mixed_batch_ranges",0) for d in p["devices"].values())]
+    fig,axes=plt.subplots(1,2 if qualified else 1,
+                         figsize=(11.8 if qualified else 9,max(3.3,len(points)*.29+1.6)),
+                         squeeze=False,layout="constrained")
+    ax=axes[0,0]
     for i,(method,pair,role,val,drift,n,exact) in enumerate(points):
         passed=bool(n>=32 and drift<=.05 and exact)
         ax.scatter(val,i,color=ROLE.get(role,"#777"),marker="o" if passed else "x",s=50)
@@ -382,9 +389,23 @@ def replay(root,replays):
     ax.set_xlabel("Coexistence / standalone CUDA-event p95 (×)")
     ax.invert_yaxis()
     ax.grid(axis="x",alpha=.2,linewidth=.7)
-    fig.suptitle("Cross-stage Interference · Fixed-shape Offline Replay")
+    ax.set_title("Fixed-shape offline replay")
+    if qualified:
+        series=sorted(qualified,key=lambda p:(len(p["device_ids"]),p["method"],p["qps"]))[:9]
+        right=axes[0,1]
+        ylabels=[]
+        for i,p in enumerate(series):
+            count=sum(d["pv_mixed_batch_ranges"] for d in p["devices"].values())
+            duration_s=p["window_ns"]/1e9
+            right.barh(i,count/duration_s,color=ROLE["P"],height=.54)
+            ylabels.append(f"{label(p['layout'])} · {METHOD[p['method']]} K{p['k']} · {p['qps']:g} req/s")
+        right.set_yticks(range(len(series)),ylabels,fontsize=8)
+        right.invert_yaxis()
+        right.set_xlabel("Observed mixed Target forward ranges / capture second")
+        right.set_title("Online P/V mixed batching")
+    fig.suptitle("Cross-stage Interference and Online P/V Coexistence")
     save(fig,root,"08_interference",
-         "A circle passes exact replay, clean drift at most 5%, and at least 32 observations in every phase. A cross is diagnostic. These controls are not Online Serving or a decomposition of an online latency gap.")
+         "In the offline replay, a circle passes exact replay, at most 5% clean drift, and at least 32 observations per phase. A cross is diagnostic. The online panel counts qualified physical Target ranges with both Prefill and Verify tokens. Mixed ranges demonstrate coexistence, not a causal online slowdown.")
 
 
 def tail(root,pressure,pair):
@@ -524,6 +545,38 @@ def region(root,cells):
          "Measured request goodput with common input, output contract, arrival trace and GPU set. Translucent bars do not reach 90% joint SLO eligibility. This is not an architecture-selection policy or a prediction of acceptance.")
 
 
+def slo_thresholds(root,source,runs):
+    with source.open(newline="") as f:
+        rows=[r for r in csv.DictReader(f) if r["run"] in runs and float(r["minimum_attainment"])==.9]
+    if not rows:
+        return
+    fig,axes=plt.subplots(1,2,figsize=(10.5,3.7),sharey=True,layout="constrained")
+    shades={"agg":ARCH["Agg"],"agg_tp2":"#707FAB","2p_2dv":ARCH["P/DV"],"3pv_1d":ARCH["PV/D"],
+            "pd_tp2":"#52618D"}
+    for ax,(policy,key,scale,xlabel) in zip(axes,(
+        ("ttft_only","ttft_slo_ms",1000.,"TTFT threshold (s)"),
+        ("burst_only","burst_p95_slo_ms",1.,"Positive burst gap threshold (ms)")),strict=True):
+        for (run,method,layout),group in groups((r for r in rows if r["policy"]==policy),
+                                        lambda r:(r["run"],r["method"],r["layout"])).items():
+            group=sorted(group,key=lambda r:float(r[key]))
+            if len(group)!=len({r[key] for r in group}):
+                raise ValueError(f"Select a single recorded serving cohort per sensitivity curve: {run}, {layout}")
+            xx=[float(r[key])/scale for r in group]
+            yy=[100*float(r["attainment"]) for r in group]
+            color=shades.get(layout,"#756D78")
+            ax.plot(xx,yy,marker="o",ms=3.5,ls="--" if method=="ar" else "-",
+                    lw=1.25,color=color,label=f"{METHOD.get(method,method)} · {label(layout)}")
+        ax.axhline(90,color=ROLE["Wait"],lw=1,ls=":",label="Minimum eligibility")
+        ax.set_xlabel(xlabel)
+        ax.grid(alpha=.18,linewidth=.65)
+    axes[0].set_ylabel("Joint SLO attainment (%)")
+    handles,labels=axes[0].get_legend_handles_labels()
+    fig.legend(handles,labels,loc="outside lower center",ncols=4,frameon=False,fontsize=8)
+    fig.suptitle("SLO Threshold Sensitivity on the Recorded Requests")
+    save(fig,root,"11b_slo_threshold_sensitivity",
+         "Offline sensitivity, not new serving measurements. Change only the named threshold in each panel. Retain all offered requests and the original end-to-end deadline. Lines connect only evaluated policy thresholds.")
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--inputs",type=Path,required=True,help="Frozen selection of raw evidence.")
@@ -548,12 +601,14 @@ def main():
     regions=read(Path(opt["regions"])) if opt.get("regions") else []
     boundaries(a.out)
     full_parts(a.out,parts,rounds)
-    communication(a.out,pairs,opt.get("primary_communication_cases",()))
+    communication(a.out,pairs,opt.get("primary_communication_cases",()),opt.get("share_communication_cases",()))
     physical(a.out,devices)
     service_demand(a.out,devices)
-    replay(a.out,replays)
+    replay(a.out,replays,devices)
     tail(a.out,pressures,paired_tail)
     region(a.out,regions)
+    if opt.get("slo_sensitivity_file") and opt.get("slo_sensitivity_runs"):
+        slo_thresholds(a.out,Path(opt["slo_sensitivity_file"]),opt["slo_sensitivity_runs"])
 
 
 if __name__=="__main__":

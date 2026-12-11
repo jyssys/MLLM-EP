@@ -47,11 +47,34 @@ def latency_shares(partitions):
     return {k:v/total for k,v in sums.items()} if total else {}
 
 
+def tail_groups(rows):
+    if not rows:
+        return []
+    midlo,midhi=(bench.percentile([p["e2e_ns"] for p in rows],level) for level in (.4,.6))
+    tpot=bench.percentile([p["tpot_ms"] for p in rows if p.get("tpot_ms") is not None],.95)
+    burst=bench.percentile([p["p95_burst_ms"] for p in rows if p["p95_burst_ms"] is not None],.95)
+    groups={
+        "middle_e2e_40_to_60_percentile":[p for p in rows if midlo<=p["e2e_ns"]<=midhi],
+        "at_or_above_tpot_p95":[p for p in rows if tpot is not None and p.get("tpot_ms") is not None and
+                               p["tpot_ms"]>=tpot],
+        "at_or_above_request_burst_p95":[p for p in rows if burst is not None and
+                                        p["p95_burst_ms"] is not None and p["p95_burst_ms"]>=burst],
+        "slo_pass":[p for p in rows if not p["slo_failures"]],
+        "slo_violation":[p for p in rows if p["slo_failures"]],
+    }
+    return [dict(group=name,n=len(members),e2e_ms=dist(p["e2e_ns"]/MS for p in members),
+                 tpot_ms=dist(p["tpot_ms"] for p in members if p.get("tpot_ms") is not None),
+                 request_burst_p95_ms=dist(p["p95_burst_ms"] for p in members if p["p95_burst_ms"] is not None),
+                 pooled_e2e_component_fraction=latency_shares(p["e2e"] for p in members),
+                 pooled_largest_gap_component_fraction=latency_shares(p["largest_burst_ns"] for p in members))
+            for name,members in groups.items()]
+
+
 def compare(pd, pv):
     keys=("method","k","workload","qps","prompt_order_sha256","arrival_sha256")
     if any(pd[k]!=pv[k] for k in keys) or gpu_set(pd)!=gpu_set(pv):
         raise ValueError("Matched comparison must use the same prompts, arrivals and physical GPUs.")
-    rows, bursts, exact_bursts = [], [], []
+    rows, bursts, exact_bursts, a_tail, b_tail = [], [], [], [], []
     pair_count=0
     identical_output=0
     for a,b in zip(pd["rows"],pv["rows"],strict=True):
@@ -64,6 +87,8 @@ def compare(pd, pv):
         identical_output+=int(exact)
         if "kv_exposed_ns" not in a or not b["remote_observed_calls"]:
             continue
+        a_tail.append(a)
+        b_tail.append(b)
         kv=a["kv_exposed_ns"]
         v=b["dv_remote_protocol_ns"]
         delay=b["e2e_ns"]-a["e2e_ns"]
@@ -135,6 +160,7 @@ def compare(pd, pv):
         summary["violating_largest_burst_interval_fraction"]=latency_shares(bursts)
     if exact_bursts:
         summary["same_output_violating_largest_burst_interval_fraction"]=latency_shares(exact_bursts)
+    summary["request_tail_groups"]={pd["layout"]:tail_groups(a_tail),pv["layout"]:tail_groups(b_tail)}
     return summary,rows
 
 
