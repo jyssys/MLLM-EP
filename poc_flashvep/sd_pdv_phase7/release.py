@@ -8,7 +8,7 @@ from pathlib import Path
 from shutil import copy2
 
 from ..sd_pdv_phase6.inventory import reservations
-from .common import digest, read, write
+from .common import digest, fingerprint, read, write
 
 
 def publish_file(f,out):
@@ -56,6 +56,17 @@ row.hidden=!row.textContent.toLowerCase().includes(q);
 </script></html>""")
 
 
+def public_exactness(path,out):
+    records=[]
+    for row in read(path):
+        mismatches=row.get("first_divergences",[])
+        public={k:v for k,v in row.items() if k!="first_divergences"}
+        public["divergences"]=[dict(request_hash=fingerprint(r["id"]),step=r["step"])
+                               for r in mismatches]
+        records.append(public)
+    write(out/"same_tp_correctness_public.json",dict(raw_sha256=digest(path),checks=records))
+
+
 def track_hours(raw):
     by=defaultdict(float)
     for s in reservations(raw):
@@ -69,10 +80,13 @@ def main():
     for arg in ("raw","out","figures","inventory","online"):
         p.add_argument("--"+arg,type=Path,required=True)
     p.add_argument("--file",type=Path,action="append",default=[])
+    p.add_argument("--gate",type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True)
     for f in a.file:
         publish_file(f,a.out)
+    if a.gate:
+        public_exactness(a.gate,a.out)
     for f in a.inventory.iterdir():
         if f.is_file():
             publish_file(f,a.out)

@@ -26,6 +26,8 @@ Each run uses a fresh output path.
    executable runs the selected configuration and the remaining candidates.
 6. After serving, use `evaluation` and `offline_oracle` to score the
    measured deployments. Run `track_a_summary` and `plotting` for figures.
+7. Use `inventory` to record raw-file checksums, including the sealed lock
+   and deployment receipts. Use `release` for the compact Git artifacts.
 
 The raw archive retains exact commands and source digests. The report
 links to the compact release. Do not copy the raw Engine credentials,

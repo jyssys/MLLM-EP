@@ -4,7 +4,7 @@ import argparse
 from collections import defaultdict
 import csv
 from dataclasses import replace
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +40,8 @@ def online_diagnostics(data,full,slo,arrival_window):
         if len(steady)>=5:
             x,y=np.asarray(steady).T
             x=x-x.mean()
-            growth[r]=float(x@y/(x@x))
+            if x@x>0:
+                growth[r]=float(x@y/(x@x))
     rows=full["rows"]
     pass_mask=slo.pass_vector(cases_output(rows),[r[1] for r in rows],
                               np.asarray([r[6] for r in rows],dtype=bool))
@@ -214,6 +215,7 @@ def results_for_lock(cases,actual):
                 predicted_selection=d["selected"],oracle_layout=oracle["layout"] if oracle else None,
                 oracle_goodput=oracle["goodput"] if oracle else None,
                 goodput_regret=delta,near_optimal=bool(a and a["eligible"] and oracle and delta<=.05),
+                oracle_scope="FULL_MEASURED_CANDIDATE_SET" if full_oracle else "LIMITED",
                 family_correct=(a["family"]==oracle["family"] if a and oracle else None),
                 exact_oracle_match=(a["layout"]==oracle["layout"] if a and oracle else None),
                 top3_oracle_hit=(oracle["layout"] in {v["layout"] for v in top} if oracle else None),
@@ -254,6 +256,36 @@ def group_predictions(pred):
     return table
 
 
+def summarize_policies(choices,cases):
+    result={}
+    for policy in sorted({r["policy"] for r in choices if r["policy"].startswith("M")}):
+        by_scope=defaultdict(list)
+        for row in (r for r in choices if r["policy"]==policy):
+            c=cases[row["case"]]
+            by_scope["all"].append(row)
+            by_scope["default_slo" if SLO(**c["slo"])==SLO() else "alternate_slo"].append(row)
+            if c["arrival_window_s"]>=180:
+                by_scope["sustained"].append(row)
+        reports={}
+        for scope,rows in by_scope.items():
+            started=[r for r in rows if r["actual"] and r["actual"]["all_registered_starts"]]
+            qualify=[r for r in started if r["actual"]["eligible"]]
+            oracle=[r for r in started if r["oracle_layout"] is not None]
+            eligible_regret=[r["goodput_regret"] for r in oracle if r["actual"]["eligible"]]
+            reports[scope]=dict(registered=len(rows),measured=len(started),
+                predicted_feasible=sum(r["predicted_selection"] is not None for r in rows),
+                observed_eligible=len(qualify),oracle_comparable=len(oracle),
+                oracle_full=sum(r["oracle_scope"]=="FULL_MEASURED_CANDIDATE_SET" for r in oracle),
+                near_optimal=sum(r["near_optimal"] for r in oracle),
+                family_oracle_matches=sum(r["family_correct"] for r in oracle),
+                topology_oracle_matches=sum(r["exact_oracle_match"] for r in oracle),
+                oracle_top3_hits=sum(r["top3_oracle_hit"] for r in oracle),
+                feasible_regret_median=median(eligible_regret),
+                feasible_regret_cases=len(eligible_regret))
+        result[policy]=reports
+    return result
+
+
 def paired_policy_results(cases,arms,choices):
     index={(r["case"],r["group"],r["layout"],r["repeat"]):r for r in arms}
     selected={(r["case"],r["policy"]):r for r in choices}
@@ -285,6 +317,43 @@ def paired_policy_results(cases,arms,choices):
                     relative_goodput=(s["goodput"]/b["goodput"]-1) if b["goodput"] else None,
                     **{f"delta_{m}_p95":p[m]["p95"]-q[m]["p95"] for m in METRICS
                        if p.get(m) and q.get(m) and p[m]["p95"] is not None and q[m]["p95"] is not None}))
+    return result
+
+
+def controlled_speculation(cases,table):
+    """Measure K/algorithm changes on the intersection of tested layouts."""
+    same=defaultdict(list)
+    scored=defaultdict(dict)
+    for row in table:
+        if row["group"]=="native" and row["all_registered_starts"]:
+            scored[row["case"]][row["layout"]]=row
+    for c in cases.values():
+        key=(c["bank_sha256"],tuple(c["gpus"]),c["qps"],c["seed"],c["arrival"],
+             c["workload"],tuple(sorted(c["slo"].items())))
+        same[key].append(c)
+    result=[]
+    for group in same.values():
+        for a,b in combinations(group,2):
+            if (a["method"],a["k"])==(b["method"],b["k"]):
+                continue
+            aa,bb=scored[a["case"]],scored[b["case"]]
+            shared=sorted(aa.keys()&bb.keys())
+            if not shared:
+                continue
+            def winner(rows):
+                return max((rows[l] for l in shared if rows[l]["eligible"]),
+                           key=lambda r:r["goodput"],default=None)
+            w1,w2=winner(aa),winner(bb)
+            for name in shared:
+                x,y=aa[name],bb[name]
+                result.append(dict(scope="MEASURED_MATCHED_TRACE_COMMON_LAYOUTS",
+                    case_a=a["case"],case_b=b["case"],method_a=a["method"],method_b=b["method"],
+                    k_a=a["k"],k_b=b["k"],budget=a["budget"],qps=a["qps"],layout=name,
+                    starts_a=x["starts"],starts_b=y["starts"],attainment_a=x["attainment"],
+                    attainment_b=y["attainment"],goodput_a=x["goodput"],goodput_b=y["goodput"],
+                    winner_a=w1["layout"] if w1 else None,winner_b=w2["layout"] if w2 else None,
+                    verify_rounds_per_committed_a=x["verify_rounds_per_committed"],
+                    verify_rounds_per_committed_b=y["verify_rounds_per_committed"]))
     return result
 
 
@@ -325,9 +394,12 @@ def main():
     table=summarize_configs(arms,cases)
     choices,predictions,regions=results_for_lock(cases,table)
     paired=paired_policy_results(cases,arms,choices)
+    controlled=controlled_speculation(cases,table)
     write(a.out/"evaluation.json",dict(
         online_layout_starts=len(arms),excluded=excluded,layouts=table,choices=choices,paired=paired,
-        regions=regions,predictions=predictions,prediction_metrics=metrics(predictions)))
+        regions=regions,predictions=predictions,prediction_metrics=metrics(predictions),
+        policy_metrics=summarize_policies(choices,cases),
+        controlled_speculation=controlled))
     csv_write(a.out/"online_layouts.csv",[{k:v for k,v in item.items() if k!="latency"}|
         {f"{m}_{stat}":v for m,fields in item["latency"].items() for stat,v in fields.items()}
         for item in table])
@@ -336,6 +408,7 @@ def main():
           {k:row["actual"][k] for k in ("attainment","goodput","eligible","starts","slo_counts","total_offered")}
           if row["actual"] else {}) for row in choices])
     csv_write(a.out/"paired_policy_results.csv",paired)
+    csv_write(a.out/"controlled_speculation.csv",controlled)
     if a.sensitivity:
         rows=list(threshold_sensitivity(arms))
         csv_write(a.out/"slo_sensitivity.csv",rows)

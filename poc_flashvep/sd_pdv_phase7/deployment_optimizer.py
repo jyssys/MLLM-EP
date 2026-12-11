@@ -225,9 +225,12 @@ def freeze(history,registry,test,out,models,bands,training_receipt):
         case=case_features(base)
         options,excluded=budget_match(case,registry)
         decisions={}
+        inference={}
         t0=perf_counter()
         for key,model in models.items():
+            t1=perf_counter()
             decisions[key]=predict_case(model,case,options,key,bands.get(key,bands["M2"]))
+            inference[key]=perf_counter()-t1
         decisions["M2_no_round"]=decisions["M1"]
         for k in ("M2_no_uncertainty","M2_arch_only","M2_worker_only","M2_without_burst"):
             decisions[k]=predict_case(models["M2"],case,options,k,bands["M2"])
@@ -249,7 +252,8 @@ def freeze(history,registry,test,out,models,bands,training_receipt):
                        B7=transfer,B8=case.get("pv_layout"),B9a=ar_agg,B9p=ar_pd)
         produced.append({k:v for k,v in case.items() if k!="inputs"}|dict(
             predictions=decisions, baseline_selection=baselines, candidate_layouts=[asdict(o) for o in options],
-            not_candidates=excluded,selection_cpu_s=picked))
+            not_candidates=excluded,selection_cpu_s=picked,
+            policy_prediction_and_selection_s=inference))
     write(out/"selection_lock.json",dict(
         epoch=begin,completed_epoch=time(),test_manifest_sha256=fingerprint(test),
         training_receipt=training_receipt,cases=produced,
