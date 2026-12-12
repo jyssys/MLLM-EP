@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 import csv
 import html
+import json
 from pathlib import Path
 from shutil import copy2
 
@@ -25,6 +26,12 @@ def inventory(raw,out):
     write(out/"gpu_hours.json",dict(
         experiment=sum(r["experiment_gpu_hours"] for r in leases),
         reservation=sum(r["reservation_gpu_hours"] for r in leases),by_track=groups))
+    entries=[]
+    for file in sorted((raw/"plans").glob("*.results.jsonl")):
+        scope=file.name.removesuffix(".results.jsonl")
+        for line in file.read_text(encoding="utf-8").splitlines():
+            entries.append(dict(scope=scope)|json.loads(line))
+    csv_write(out/"invocations.csv",entries)
     files=[]
     for part in ("plans","leases","jobs","runs","workloads"):
         for path in sorted((raw/part).rglob("*")):

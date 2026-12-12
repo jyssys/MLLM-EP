@@ -116,6 +116,16 @@ def linked_calls(trace,keyed,req):
     return calls
 
 
+def scheduled_candidate_steps(trace,req):
+    """Read the scheduler's uncropped candidate-frame count."""
+    count=0
+    for gpu,b,j in trace.requests[req].get("batch_keys",()):
+        desc=trace.batches[gpu,b]["batch"]
+        if not desc["prefill"][j] and desc["candidates"][j]>0:
+            count+=1
+    return count
+
+
 def host_regions(calls,sender_waits=None):
     initial=[]
     explicit=[]
@@ -291,7 +301,11 @@ def read_arm(folder):
         nr=spec.get("num_spec_steps")
         nd=spec.get("num_draft_tokens")
         na=spec.get("num_accepted_draft_tokens")
-        coverage=len(cycles)/max(1,(nr or 1)-1)
+        planned_steps=scheduled_candidate_steps(trace,req)
+        eligible_cycle_count=max(0,planned_steps-1)
+        coverage=len(cycles)/eligible_cycle_count if eligible_cycle_count else None
+        if len(cycles)>eligible_cycle_count:
+            rejected["cycles_exceed_scheduled_candidate_pairs"]+=1
         end_init=next((x["start"] for x in marks[req] if x["kind"]=="V"),right)
         before_v=[(left,end_init)] if end_init>left else []
         common_draft=intersect(ranges(own,{"D_INIT","D_MIX"}),before_v)
@@ -315,6 +329,9 @@ def read_arm(folder):
                     acceptance=(na/nd if nd and na is not None else None),
                     acceptance_prefix_histogram=spec.get("acceptance_histogram"),
                     physical_cycles=len(cycles),physical_coverage=coverage,
+                    scheduled_candidate_verify_batches=planned_steps,
+                    engine_verify_commits=rr["engine_verify_rounds"],
+                    scheduled_candidate_pair_denominator=eligible_cycle_count,
                     ttft_ms=ns_to_ms(rr["ttft_ns"]),tpot_ms=rr["tpot_ms"],
                     e2e_ms=ns_to_ms(rr["e2e_ns"]),generation_ms=ns_to_ms(rr["generation_ns"]),
                     burst_gap_p95_ms=rr["p95_burst_ms"],
@@ -323,6 +340,7 @@ def read_arm(folder):
                     closure_e2e=rr["closure_e2e"],closure_ttft=rr["closure_ttft"],
                     unattributed_fraction=rr["unclassified_fraction"],
                     kv_raw_service_ms=raw,kv_exposed_ms=ns_to_ms(kv),kv_extended_ms=ns_to_ms(ext),
+                    kv_payload_bytes=rr.get("kv_bytes"),
                     kv_exposed_before_first_ms=ns_to_ms(rr["exposed_kv_before_first_ns"]) if kv is not None else None,
                     kv_exposed_in_generation_ms=(
                         ns_to_ms(rr["generation"].get("initial_kv_dependency",0)) if kv is not None else None),
@@ -381,6 +399,7 @@ def read_arm(folder):
                     draft_gpu_ms=ns_to_ms(duration(ranges(own,DRAFT))),
                     ttft_components_ms={k:ns_to_ms(v) for k,v in rr["ttft"].items()},
                     e2e_components_ms={k:ns_to_ms(v) for k,v in rr["e2e"].items()},
+                    generation_components_ms={k:ns_to_ms(v) for k,v in rr["generation"].items()},
                     recurrent_blocking_ms=ns_to_ms(duration(hr["blocking"])),
                     initial_blocking_ms=ns_to_ms(duration(initial_block)),
                     blocking_components_ms={k:ns_to_ms(v) for k,v in partition(hr["blocking"],classes).items()},
@@ -395,6 +414,7 @@ def read_arm(folder):
     gate=(meta["evidence"]=="QUALIFIED_PHYSICAL_PROFILE"
           and not meta["host_trace_errors"] and not meta["errors"]
           and not rejected["legacy_edge_union_differs"]
+          and not rejected["cycles_exceed_scheduled_candidate_pairs"]
           and all(x and x[0]<=.02 and x[1]<=.05 for x in max_closure.values()))
     details={k:meta.get(k) for k in ("source","layout","device_ids","evidence","full_gate",
                 "peer_copy_present","window_ns","host_trace_errors","errors","window_completed","devices")}
@@ -461,6 +481,9 @@ def compare(local,remote):
             dv_local_noncompute_boundary_ms=u["dv_noncompute_boundary_ms"],
             dv_remote_noncompute_boundary_ms=gross,dv_paired_transition_difference_ms=net,
             kv_raw_service_ms=u["kv_raw_service_ms"],kv_exposed_ms=kv,kv_extended_ms=u["kv_extended_ms"],
+            kv_payload_bytes=u["kv_payload_bytes"],
+            local_unattributed_fraction=u["unattributed_fraction"],
+            remote_unattributed_fraction=v["unattributed_fraction"],
             dv_matched_local_ms=ns_to_ms(local_same) if compatible else None,
             dv_matched_remote_ms=ns_to_ms(remote_same) if compatible else None,
             matched_local_verify_gpu_per_cycle_ms=ns_to_ms(sum(a["v_kernel_ns"] for a,_ in compatible)/len(compatible))

@@ -51,6 +51,53 @@ def initial(rows):
     return out
 
 
+def component_class(key):
+    if key in ("prefill_kernel","verify_kernel","ar_kernel","target_mixed_kernel"):
+        return key
+    if key in ("draft_kernel","draft_init_kernel","draft_mixed_kernel"):
+        return "normal_draft_kernel"
+    if key in ("sampling_kernel","draft_feature_kernel","rollback_kernel","kv_kernel",
+               "state_update_kernel","input_prepare_kernel"):
+        return "other_common_device_work"
+    if key in ("kv_descriptor_delivery","initial_kv_dependency"):
+        return "kv_dependency_or_descriptor"
+    if key in ("initial_ready_to_dispatch","after_kv_ready_wait","proposal_return_to_verify_submit"):
+        return "observed_execution_resume_boundary"
+    if key in ("client_dispatch","http_admission","route_generation"):
+        return "dispatch_and_admission"
+    if "delivery" in key:
+        return "output_delivery"
+    if key in ("unattributed","overlap_unresolved") or "blocking_cpu_copy_or_prior_gpu" in key:
+        return "unresolved_or_blocking"
+    if any(k in key for k in ("control_protocol","reply_protocol","control_prepare_host",
+                               "control_serialize_host","reply_decode_submit")):
+        return "recorded_remote_protocol_or_staging"
+    if "actor_queue" in key:
+        return "observed_draft_actor_queue"
+    return "other_recorded_host_or_dependency"
+
+
+def component_delta(rows):
+    table=[]
+    for window in ("ttft","generation","e2e"):
+        function=window+"_components_ms"
+        pair=[r for r in rows if function in r["local"] and function in r["remote"]]
+        if not pair:
+            continue
+        sides={}
+        for role in ("local","remote"):
+            sums=Counter()
+            for r in pair:
+                for tag,value in r[role][function].items():
+                    sums[component_class(tag)]+=value
+            sides[role]=sums
+        for tag in sorted(sides["local"].keys()|sides["remote"].keys()):
+            a,b=(sides[arm][tag]/len(pair) for arm in ("local","remote"))
+            table.append(dict(window=window,component=tag,paired_requests=len(pair),
+                              local_mean_ms=a,remote_mean_ms=b,delta_mean_ms=b-a))
+    return table
+
+
 def summarize(accounted,run):
     data=read(accounted/(run+".json"))
     all_rows=data["pairs"]
@@ -88,7 +135,8 @@ def summarize(accounted,run):
             ratios[label+"_by_positive_generation_gap"]=contribution(rows,num,lambda r:r["delta_generation_ms"])
             ratios[label+"_by_positive_tpot_gap_equal_lengths"]=contribution(
                 rows,lambda r:per_output_gap(r,num),lambda r:r["delta_tpot_ms"])
-        variants.append(base|dict(ratios=ratios,largest_burst=burst(rows),initial=initial(rows)))
+        variants.append(base|dict(ratios=ratios,largest_burst=burst(rows),initial=initial(rows),
+                                  paired_components=component_delta(rows)))
     return variants
 
 
@@ -105,6 +153,9 @@ def main():
     csv_write(a.out/"positive_gap_ratios.csv",
         [dict(run=r["run"],scope=r["scope"],evidence=r["evidence"],cost=k)|v
          for r in stats for k,v in r["ratios"].items()])
+    csv_write(a.out/"paired_component_delta.csv",
+        [dict(run=r["run"],scope=r["scope"],evidence=r["evidence"])|v
+         for r in stats for v in r["paired_components"]])
     print("Attribution scopes",len(stats),flush=True)
 
 

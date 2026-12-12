@@ -10,6 +10,11 @@
   pure Draft start and end, and the next pure Verify start. It subtracts
   overlapping common GPU work. It does not impute missing or mixed edges.
   The legacy field is `remote_only_noncommon_gap_ceiling_ms`.
+  Cycle coverage uses the count of scheduler-visible candidate-bearing
+  Verify frames minus one per request. This denominator includes mixed
+  frames that the numerator does not use. Report the Engine's committed
+  round counter separately. Do not subtract one from that counter to
+  define coverage. The counter and scheduler-frame count can differ.
 - Level 4 records the union of the Level 3 intervals and observable added
   boundaries. Add initial preparation and external markers only outside
   already counted intervals. Subtract observed common GPU work. Report

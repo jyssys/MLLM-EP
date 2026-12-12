@@ -51,8 +51,16 @@ def curve(ax,rows,x,xlabel,expected=(),note="",legend=True,styles="-"):
                             markerfacecolor=color if r["sustainable_scope"]=="COMMON_SUSTAINABLE_SCREEN" else "white")
         if legend:
             ax.legend(frameon=False,fontsize=7,loc="best")
+        if x in ("input_k","output_tokens"):
+            ax.set_xscale("log",base=2)
+            ax.set_xlim(xx[0]/1.09,xx[-1]*1.09)
+            ax.minorticks_off()
+        elif len(xx)>1:
+            padding=.045*(xx[-1]-xx[0])
+            ax.set_xlim(xx[0]-padding,xx[-1]+padding)
         if len(xx)<=8:
-            ax.set_xticks(xx)
+            ax.set_xticks(xx,[f"{v:g}" for v in xx])
+        ax.set_ylim(bottom=0)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(Y)
     if note:
@@ -66,9 +74,9 @@ def aspect(rows,key):
     return None
 
 
-def fig1d(out,name,title,rows,key,axis,expected=(),note=""):
+def fig1d(out,name,title,rows,key,axis,expected=(),note="",styles="-"):
     fig,ax=plt.subplots(figsize=(6.7,4.15),layout="constrained")
-    curve(ax,rows,key,axis,expected,note)
+    curve(ax,rows,key,axis,expected,note,styles=styles)
     fig.suptitle(title)
     save(fig,out,name,"Qualified paired requests only. Blue and red use the same request set. "
          "Error bars use a document bootstrap. Squares have no same-shape cycles. "
@@ -90,18 +98,23 @@ def plots_for_run(args):
         for r in rows:
             r["input_k"]=(r["input_tokens"]/1024 if r["input_tokens"] is not None else None)
     speed=aspect(out,"qps")
+    load_points=d.get("registered_physical_qps",[])
     fixed_rate=(f"{speed:g} req/s" if speed is not None else "registered load")
+    acceptance_case=next((r for r in e if r["run"]==args.acceptance_run),None)
+    acceptance_note=(case_label(acceptance_case) if acceptance_case else
+                     "DFlash K15 · Registered 8K/512 anchor")
     for name,title,rows,key,axis,expected,note in (
         ("01_input_length","Impact of input length",inp,"input_k","Input tokens (Ki)",[1,4,8,16,32],
             f"DFlash K15 · 512 output tokens · {fixed_rate}"),
         ("02_output_length","Impact of output length",out,"output_tokens","Output tokens",[64,128,256,512,1024],
             f"DFlash K15 · 8K input · {fixed_rate}"),
-        ("03_serving_load","Impact of offered serving load",load,"qps","Offered requests/s",[],
+        ("03_serving_load","Impact of offered serving load",load,"qps","Offered requests/s",load_points,
             "DFlash K15 · 8K input · 512 output tokens"),
         ("04_acceptance","Impact of naturally measured acceptance",acc,"acceptance_percent","Mean draft acceptance in bin (%)",[],
-            f"DFlash K15 · 8K/512 · {fixed_rate}"),
+            acceptance_note),
     ):
-        fig1d(args.out,name,title,rows,key,axis,expected,note)
+        fig1d(args.out,name,title,rows,key,axis,expected,note,
+              styles="None" if key=="acceptance_percent" else "-")
     fig,aa=plt.subplots(1,2,figsize=(9.1,4.1),layout="constrained")
     for ax,m,kk in zip(aa,("dflash","eagle3"),([7,15],[3,5,7]),strict=True):
         curve(ax,[r for r in krows if r["method"]==m],"k","Speculation length K",kk,
@@ -123,19 +136,23 @@ def plots_for_run(args):
     matrix(args.out,"08_input_output_map","Input–output crossover",plotted,
            "input_tokens","output_tokens","Input tokens","Output tokens",
            lambda r:r["method"]=="dflash" and r["k"]==15 and r["qps"]==speed
-                    and r["run"].startswith(("sweep_","interaction_")))
+                    and r["run"].startswith(("sweep_","interaction_")),
+           x_grid=[1024,4096,8192,16384,32768],y_grid=[64,128,256,512,1024])
     matrix(args.out,"09_output_load_map","Output–load crossover",plotted,
            "output_tokens","qps","Output tokens","Offered requests/s",
            lambda r:r["method"]=="dflash" and r["k"]==15 and r["input_tokens"]==8192
-                    and r["run"].startswith(("sweep_","interaction_")))
+                    and r["run"].startswith(("sweep_","interaction_")),
+           x_grid=[64,128,256,512,1024],y_grid=load_points)
     acc_map=[r for r in d["acceptance"] if r["input_tokens"]==8192 and r["output_tokens"]==512
              and r["k"]==15 and r["method"]=="dflash" and r["unique_documents"]>=4
              and r["evidence"] in QUAL and r["run"].startswith(("sweep_out_","sweep_load_"))]
     matrix(args.out,"10_acceptance_load_map","Measured acceptance–load crossover",acc_map,
-           "bin_low","qps","Lower acceptance-bin edge","Offered requests/s")
+           "bin_low","qps","Lower acceptance-bin edge","Offered requests/s",
+           x_grid=[0,.1,.2,.3,.4],y_grid=load_points)
     matrix(args.out,"20_input_k_map","Input–K crossover",plotted,
            "input_tokens","k","Input tokens","Speculation length K",
-           lambda r:r["method"]=="dflash" and r["output_tokens"]==512 and r["qps"]==speed)
+           lambda r:r["method"]=="dflash" and r["output_tokens"]==512 and r["qps"]==speed,
+           x_grid=[1024,4096,8192,16384,32768],y_grid=[7,15])
     rr_map=[r|dict(round_intensity_bin=round(r["actual_rounds_per_committed_token"],1))
             for r in d["rounds"] if r["input_tokens"]==8192 and r["output_tokens"]==512
             and r["method"]=="dflash" and r["k"]==15 and r["evidence"] in QUAL
@@ -176,10 +193,10 @@ def draw_interaction(out,contrast,rows):
          "It is not a transport-only effect.")
 
 
-def matrix(out,key,title,rows,x,y,xlabel,ylabel,pred=lambda _:True):
+def matrix(out,key,title,rows,x,y,xlabel,ylabel,pred=lambda _:True,*,x_grid=(),y_grid=()):
     rows=[r for r in rows if pred(r) and r.get(x) is not None and r.get(y) is not None]
-    xx=sorted({r[x] for r in rows})
-    yy=sorted({r[y] for r in rows})
+    xx=sorted({r[x] for r in rows}|set(x_grid))
+    yy=sorted({r[y] for r in rows}|set(y_grid))
     fig,aa=plt.subplots(1,3,figsize=(13,4.6),layout="constrained")
     specs=(("Gross Level 3 / exposed KV","ratio_mean_boundary_to_kv"),
            ("Extended observed / extended KV","ratio_extended_to_extended_kv"),
@@ -215,7 +232,7 @@ def case_label(r):
     shape=f"{r['input_tokens']//1024}K/{r['output_tokens']}" if r.get("input_tokens") else "Natural EOS"
     acc=r.get("aggregate_acceptance")
     rd=r.get("actual_rounds_per_committed_token")
-    detail=f" · acceptance {acc:.1%} · {rd:.3f} rounds/token" if acc is not None and rd is not None else ""
+    detail=f" · acceptance {acc:.1%} · {rd:.3f} reported rounds/token" if acc is not None and rd is not None else ""
     return f"Qwen3-8B · {meth} K{r['k']} · {shape} · {r['qps']:g} req/s · {r['budget']} GPUs"+detail
 
 
@@ -231,13 +248,17 @@ def two_bars(ax,r,extended=False):
     ticks=("Extended KV","Extended remote boundary") if extended else ("Initial KV handoff","Recurrent D/V boundary")
     y=[r[k] for k in kk]
     ax.bar(range(2),y,color=colors,width=.57)
-    for j,val in enumerate(y):
-        ax.text(j,val,f"{val:.1f}",ha="center",va="bottom")
+    label_height=y.copy()
     if not extended:
         for i,k in enumerate(("kv_exposed_ci95_ms","dv_remote_boundary_ci95_ms")):
             c=r.get(k)
             if c:
                 ax.errorbar([i],[y[i]],yerr=[[max(0,y[i]-c[0])],[max(0,c[1]-y[i])]],color="#20222A",capsize=4)
+                label_height[i]=max(y[i],c[1])
+    for j,val in enumerate(y):
+        ax.annotate(f"{val:.1f}",(j,label_height[j]),xytext=(0,4),textcoords="offset points",
+                    ha="center",va="bottom")
+    ax.set_ylim(0,max(label_height)*1.16)
     ax.set_xticks(range(2),ticks)
     ax.set_ylabel(Y)
     ax.set_title(case_label(r),fontsize=8,wrap=True)
@@ -304,17 +325,22 @@ def comparison_plots(args,d,rep):
     sample=rep or next((r for r in e if r["evidence"] in QUAL),None)
     data=read(args.accounted/(sample["run"]+".json"))["pairs"] if sample else []
     data=[r for r in data if r["evidence"] in QUAL and r[BOUND.removesuffix("_mean")] is not None]
-    fig,ax=plt.subplots(figsize=(7.8,4.0),layout="constrained")
+    fig,(ax,after)=plt.subplots(1,2,figsize=(10.5,4.0),layout="constrained")
     if data:
         keys=["verification_gpu","mixed_target_gpu","other_common_target_gpu","normal_draft_gpu","tagged_remote_operation",
               "other_request_target_activity","unresolved"]
         bins=[[np.mean([r["remote"][scope].get(v,0.) for r in data]) for scope in
                ("blocking_components_ms","max_burst_blocking_components_ms")] for v in keys]
-        stacked(ax,["Recurrent blocking","Largest burst overlap"],bins,
-                [v.replace("_"," ") for v in keys],
-                [BLUE,"#A0B8D9","#B0B1D7","#8DB4A6",DARK,"#CAB79F",GRAY],Y)
+        x=["Recurrent blocking","Largest burst overlap"]
+        labels=[v.replace("_"," ") for v in keys]
+        colors=[BLUE,"#A0B8D9","#B0B1D7","#8DB4A6",DARK,"#CAB79F",GRAY]
+        stacked(ax,x,bins,labels,colors,Y)
+        stacked(after,x,bins[4:],labels[4:],colors[4:],Y)
     else:
         empty(ax)
+        empty(after)
+    ax.set_title("Observed blocking")
+    after.set_title("After excluding same-request common GPU work")
     fig.suptitle("Blocking partition after physical compute classification")
     save(fig,out,"13_blocking_decomposition","Common GPU work is shown separately. "
          "Other-request activity is not proof that it caused the wait.")
@@ -438,7 +464,7 @@ def long_input(args,e,serving):
 
 
 def robust(out,e,serving):
-    fig,ax=plt.subplots(figsize=(6.7,4.),layout="constrained")
+    fig,(ax,online)=plt.subplots(1,2,figsize=(10.5,4.),layout="constrained")
     rows=[r for r in e if r["run"].startswith("runtime_") and r["evidence"] in QUAL]
     if rows:
         ax.bar(range(len(rows)),[r[BOUND] for r in rows],color=RED)
@@ -447,9 +473,21 @@ def robust(out,e,serving):
         ax.set_ylabel(Y)
     else:
         empty(ax,"No qualified transport intervention")
-    ax.set_title("Runtime sensitivity at a fixed deployment")
-    save(fig,out,"18_runtime_sensitivity","A transport intervention can alter batching and exposed dependencies. "
-         "It does not prove a universal lower bound for PV/D.")
+    ax.set_title("Qualified transport comparison")
+    names={"reference":"Reference","merge0":"No merge window","budget4096":"4,096-token budget"}
+    measured={r["run"].split("sensitivity_",1)[1]:r for r in serving
+              if r["run"].startswith("longbench_q64_sensitivity_") and r["observer"]=="off"}
+    use=[(k,measured[k]) for k in names if k in measured]
+    if use:
+        online.bar(range(len(use)),[r["slo_goodput"] for _,r in use],color=RED)
+        online.set_xticks(range(len(use)),[names[k] for k,_ in use],rotation=14,ha="right")
+        online.set_ylabel("SLO goodput (requests/s)")
+    else:
+        empty(online,"No completed ordinary-serving intervention")
+    online.set_title("3-GPU LongBench · 6.4 req/s")
+    fig.suptitle("Runtime sensitivity at a fixed deployment")
+    save(fig,out,"18_runtime_sensitivity","A runtime change can alter batching and exposed dependencies. "
+         "The panels use different workloads. Neither isolates a universal lower bound for PV/D.")
 
 
 def main():
@@ -466,15 +504,19 @@ def main():
     rep=next((s for s in d["estimates"] if s["run"]==a.representative),None)
     comparison_plots(a,d,rep)
     fig,axes=plt.subplots(2,3,figsize=(13.7,8.),layout="constrained")
+    x_grid=dict(input=[1,4,8,16,32],output=[64,128,256,512,1024],
+                load=d.get("registered_physical_qps",[]),acceptance=[],k=[7,15])
+    legend_key=next((k for k in r if any(v["evidence"] in QUAL for v in r[k])),None)
     for ax,key,x,label,title in zip(axes.flat,r,
             ("input_k","output_tokens","qps","acceptance_percent","k"),
             ("Input tokens (Ki)","Output tokens","Offered requests/s","Acceptance (%)","Speculation K"),
             ("(a) Input length","(b) Output length","(c) Serving load","(d) Acceptance","(e) Speculation length")):
         rows=r[key] if key!="k" else [v for v in r[key] if v["method"]=="dflash"]
-        curve(ax,rows,x,label,note=title)
+        curve(ax,rows,x,label,expected=x_grid[key],note=title,
+              legend=key==legend_key,styles="None" if key=="acceptance" else "-")
     two_bars(axes[1,2],rep)
     axes[1,2].set_title("(f) Representative measured comparison"+
-                        ("\n"+case_label(rep) if rep else ""),fontsize=8)
+                        ("\n"+case_label(rep) if rep else ""),fontsize=8,wrap=True)
     fig.suptitle("Initial KV dependency and recurrent remote D/V boundaries")
     save(fig,a.out,"19_motivation_composite","Blue and red show matched request means. "
          "Only qualified points appear. The representative bar uses separately registered evidence.")

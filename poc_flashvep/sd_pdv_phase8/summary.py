@@ -14,10 +14,11 @@ from .serving import collect
 MATCHED="QUALIFIED_MATCHED_PHYSICAL_EDGES"
 UNMATCHED="QUALIFIED_PROFILES_UNMATCHED_BATCH"
 PAIRED_FIELDS=(
-    "kv_raw_service_ms","kv_exposed_ms","kv_extended_ms",
+    "kv_raw_service_ms","kv_exposed_ms","kv_extended_ms","kv_payload_bytes",
     "dv_remote_noncompute_boundary_ms","dv_local_noncompute_boundary_ms",
     "dv_paired_transition_difference_ms","delta_generation_ms","delta_e2e_ms","delta_tpot_ms",
     "matched_local_verify_gpu_per_cycle_ms","matched_remote_verify_gpu_per_cycle_ms",
+    "local_unattributed_fraction","remote_unattributed_fraction",
 )
 REMOTE_FIELDS=(
     "dv_narrow_messages_ms","dv_identified_coordination_ms","dv_initial_remote_preparation_ms",
@@ -34,6 +35,7 @@ REMOTE_FIELDS=(
     "admitted_outstanding_at_arrival","observed_remote_outstanding_at_send_mean",
     "observed_actor_queue_depth_at_entry_mean",
     "physical_cycles","rounds","acceptance","ttft_ms","tpot_ms","e2e_ms","max_positive_burst_ms",
+    "scheduled_candidate_verify_batches","engine_verify_commits","scheduled_candidate_pair_denominator",
     "generation_ms","input_tokens","output_tokens",
 )
 
@@ -91,7 +93,7 @@ def paired_estimates(rows,base):
                 same_shape_cycles=sum(r["same_shape_cycles"] for r in rows),
                 same_output_requests=sum(r["outputs_equal"] for r in rows))
     for key in PAIRED_FIELDS:
-        result=fields(result,key,[r[key] for r in rows if r[key] is not None])
+        result=fields(result,key,[r[key] for r in rows if r.get(key) is not None])
     for key in REMOTE_FIELDS:
         result=fields(result,"remote_"+key,[r["remote"][key] for r in rows
                                            if r["remote"].get(key) is not None])
@@ -111,8 +113,11 @@ def paired_estimates(rows,base):
     result["committed_tokens_per_reported_round"]=known_tokens/nsum if nsum else None
     count=sum(r["remote"]["physical_cycles"] for r in rows)
     result["observed_physical_cycle_total"]=count
-    total_eligible_gaps=sum(max(r["remote"]["rounds"]-1,0) for r in measured_rounds)
-    result["physical_cycle_coverage_ratio"]=(count/total_eligible_gaps if total_eligible_gaps else None)
+    scheduler_rows=[r for r in rows if "scheduled_candidate_pair_denominator" in r["remote"]]
+    total_eligible_gaps=sum(r["remote"]["scheduled_candidate_pair_denominator"] for r in scheduler_rows)
+    result["observed_vs_scheduled_candidate_pair_coverage"]=(
+        sum(r["remote"]["physical_cycles"] for r in scheduler_rows)/total_eligible_gaps
+        if total_eligible_gaps else None)
     red=lambda r:r["dv_remote_noncompute_boundary_ms"]
     blue=lambda r:r["kv_exposed_ms"]
     common=common_rows(rows)
@@ -253,7 +258,7 @@ def collect_evidence(raw,measurements,accounted):
                              local_tpot_ms=u["tpot_ms"],remote_tpot_ms=v["tpot_ms"],
                              local_e2e_ms=u["e2e_ms"],remote_e2e_ms=v["e2e_ms"]))
         for j,c in bucket(usable,lambda r:accepted_bin(r["remote"]["acceptance"])):
-            acceptance.append(paired_estimates(c,base | dict(bin_low=j*.1,bin_high=(j+1)*.1 if j<4 else 1.)))
+            acceptance.append(paired_estimates(c,base | dict(bin_low=j/10,bin_high=(j+1)/10 if j<4 else 1.)))
         for j,c in bucket(usable,lambda r:round_bin(r["remote"]["rounds"])):
             rounds.append(paired_estimates(c,base | dict(round_bin_low=j,round_bin_high=j+40)))
     return estimates,qualifiers,requests,blocks,initial,gaps,edges,acceptance,rounds,all_rows
@@ -298,6 +303,47 @@ def factorial_result(label,names,lookup,by_run):
     contrast["all_cells_common_sustainable_screen"]=all(
         x=="COMMON_SUSTAINABLE_SCREEN" for x in contrast["cell_load_scopes"])
     return contrast
+
+
+def axis_neighbors(label,axis,estimates,by_run):
+    """Use common captured documents to compare adjacent measured settings."""
+    groups=defaultdict(dict)
+    factors=("input_tokens","output_tokens","qps","k")
+    for r in sorted(estimates,key=lambda v:v["run"],reverse=True):
+        if not r["observer_qualified"] or r.get(axis) is None:
+            continue
+        key=tuple([r["method"],tuple(r["physical_gpu_ids"]),r["batch_invariant"],r["split"],
+                   *(r[x] for x in factors if x!=axis)])
+        groups[key][r[axis]]=r
+    results=[]
+    for series in groups.values():
+        ordered=[series[k] for k in sorted(series)]
+        for a,b in zip(ordered,ordered[1:]):
+            arms=[]
+            for r in (a,b):
+                estimates_by_doc=defaultdict(list)
+                for q in by_run[r["run"]]:
+                    estimates_by_doc[q["document"]].append(
+                        (q["kv_exposed_ms"],q["dv_remote_noncompute_boundary_ms"]))
+                arms.append(estimates_by_doc)
+            docs=sorted(arms[0].keys()&arms[1].keys())
+            if not docs:
+                continue
+            left,right=({d:np.mean(x[d],axis=0) for d in docs} for x in arms)
+            result=dict(axis=label,left=a["run"],right=b["run"],left_value=a[axis],right_value=b[axis],
+                        common_documents=len(docs),evidence="QUALIFIED_COMMON_DOCS_OBSERVED",
+                        common_sustainable_screen=all(r["sustainable_scope"]=="COMMON_SUSTAINABLE_SCREEN"
+                                                      for r in (a,b)))
+            for idx,name in ((0,"kv"),(1,"boundary")):
+                delta=[dict(document=d,y=right[d][idx]-left[d][idx]) for d in docs]
+                result[f"delta_{name}_mean_ms"]=float(np.mean([r["y"] for r in delta]))
+                result[f"delta_{name}_ci95_ms"]=document_ci(delta,lambda r:r["y"])
+            for side,cohort in (("left",left),("right",right)):
+                mean=np.mean(list(cohort.values()),axis=0)
+                result[side+"_kv_mean_ms"],result[side+"_boundary_mean_ms"]=map(float,mean)
+                result[side+"_ratio_of_document_means"]=float(mean[1]/mean[0])
+            results.append(result)
+    return results
 
 
 def select_representative(estimates):
@@ -349,6 +395,10 @@ def main():
     output_rows=[r for r in estimates if r["run"].startswith("sweep_out_")]
     load_rows=[r for r in estimates if r["run"].startswith("sweep_load_")]
     k_rows=[r for r in estimates if r["run"].startswith("sweep_k_")]
+    neighbors=[row for label,key,table in (
+        ("input","input_tokens",input_rows),("output","output_tokens",output_rows),
+        ("qps","qps",load_rows),("k","k",k_rows))
+        for row in axis_neighbors(label,key,table,by_run)]
     extended_keys=("run","ordinal","evidence","workload","method","k","qps","outputs_equal",
                    "same_shape_cycles","kv_raw_service_ms","kv_exposed_ms","kv_extended_ms",
                    "dv_local_noncompute_boundary_ms","dv_remote_noncompute_boundary_ms",
@@ -370,15 +420,19 @@ def main():
         ("output_sweep",output_rows),("qps_sweep",load_rows),("acceptance_sweep",acc),
         ("speculation_k_sweep",k_rows),("round_count_sweep",rounds),
         ("sustained_longbench_accounting",[r for r in req if r["workload"]=="w6"]),
-        ("interaction_results",[contrast,*factor_extra]),("online_serving",measurements)
+        ("interaction_results",[contrast,*factor_extra]),("adjacent_matched_axis",neighbors),
+        ("online_serving",measurements)
     ):
         csv_write(a.out/(filename+".csv"),table or [dict(
             evidence="UNMEASURED",reason="No completed observation for this table.")])
     write(a.out/"qualification_receipts.json",qual)
     write(a.out/"representative_workload_selection.json",select_representative(estimates))
+    load_lock=a.raw/"load_grid_lock.json"
     write(a.out/"results.json",dict(estimates=estimates,serving=measurements,
           acceptance=acc,rounds=rounds,interaction=contrast,additional_factorials=factor_extra,
+          adjacent_common_documents=neighbors,
           paired_request_count=len(req),
+          registered_physical_qps=read(load_lock)["physical_qps"] if load_lock.is_file() else [],
           cost_scope="Observed bounds and additional identified work are separate."))
     print("Physical comparisons",len(estimates),"paired requests",len(req),
           "serving cohorts",len(measurements),flush=True)
