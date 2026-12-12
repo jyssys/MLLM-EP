@@ -462,11 +462,15 @@ def main():
         a.raw,measurements,a.accounted or a.raw/"accounted",read(a.correctness) if a.correctness else (),
         require_target_ar=a.require_target_ar)
     input_rows=[r for r in estimates if r["run"].startswith("sweep_in_")]
+    input_secondary=[r for r in estimates if r["run"].startswith("lowload_in_")]
     output_rows=[r for r in estimates if r["run"].startswith("sweep_out_")]
+    output_secondary=[r for r in estimates if r["run"] in {"sweep_in_i4k","interaction_i4k_o1024",
+                                                          "lowload_in_i16k"}
+                      or r["run"].startswith("lowload_out_")]
     load_rows=[r for r in estimates if r["run"].startswith("sweep_load_")]
     k_rows=[r for r in estimates if r["run"].startswith("sweep_k_")]
     neighbors=[row for label,key,table in (
-        ("input","input_tokens",input_rows),("output","output_tokens",output_rows),
+        ("input","input_tokens",input_rows+input_secondary),("output","output_tokens",output_rows+output_secondary),
         ("qps","qps",load_rows),("k","k",k_rows))
         for row in axis_neighbors(label,key,table,by_run)]
     extended_keys=("run","ordinal","evidence","workload","method","k","qps","outputs_equal",
@@ -486,8 +490,8 @@ def main():
         ("communication_requests",req),("communication_crossover",estimates),
         ("extended_boundary_accounting",extensions),("blocking_decomposition",block),
         ("physical_edge_pairs",edges),
-        ("initial_draft_preparation",init),("paired_latency_gap",gap),("input_sweep",input_rows),
-        ("output_sweep",output_rows),("qps_sweep",load_rows),("acceptance_sweep",acc),
+        ("initial_draft_preparation",init),("paired_latency_gap",gap),("input_sweep",input_rows+input_secondary),
+        ("output_sweep",output_rows+output_secondary),("qps_sweep",load_rows),("acceptance_sweep",acc),
         ("speculation_k_sweep",k_rows),("round_count_sweep",rounds),
         ("sustained_longbench_accounting",[r for r in req if r["workload"]=="w6"]),
         ("interaction_results",[contrast,*factor_extra]),("adjacent_matched_axis",neighbors),

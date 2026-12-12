@@ -189,6 +189,8 @@ def plots_for_run(args):
     matrix(args.out,"21_round_intensity_load_map","Speculative progress–load crossover",rr_map,
            "round_intensity_bin","qps","Rounds per output token (bin)","Offered requests/s")
     load_indicators(args.out,load)
+    if any(r["run"].startswith("lowload_in_") for r in e):
+        lower_load_length(args.out,e)
     return d,rstats
 
 
@@ -261,6 +263,7 @@ def matrix(out,key,title,rows,x,y,xlabel,ylabel,pred=lambda _:True,*,x_grid=(),y
         bar.solids.set_rasterized(False)
     fig.suptitle(title)
     save(fig,out,key,"Blank cells have no qualified measurement under the displayed definition. "
+         "Each cell uses matched arms on the same GPU set. Different cells can use different GPU sets. "
          "The right panel shows a matched difference, not a causal transport cost.")
 
 
@@ -396,16 +399,19 @@ def comparison_plots(args,d,rep):
     fig.suptitle("Local and remote transition on matched shapes")
     save(fig,out,"14_matched_transitions","The two bars use the same verified positions and batch shapes. "
          "They exclude unpaired cycles.")
-    gap(out,data,d["serving"])
+    gap(out,data,d["serving"],sample)
     sustained(out,e,d["serving"])
     long_input(args,e,d["serving"])
     robust(out,e,d["serving"])
 
 
-def gap(out,data,serving):
+def gap(out,data,serving,sample):
     fig,axes=plt.subplots(2,4,figsize=(12.8,6.4),layout="constrained")
     aa,normal=axes
     if data:
+        profile=(f"{sample['input_tokens']//1024}K/{sample['output_tokens']}" if sample and sample["input_tokens"]
+                 else "Natural EOS")
+        aa[0].set_title(f"{profile} · matched profile",fontsize=8)
         for ax,key,unit in zip(aa[:3],("ttft_ms","tpot_ms","e2e_ms"),
                                ("TTFT (ms)","TPOT (ms/token)","End to end (ms)"),strict=True):
             ax.bar(["P/DV","PV/D"],[np.mean([r[a][key] for r in data]) for a in ("local","remote")],
@@ -614,6 +620,18 @@ def k_mechanics(out,rows):
     fig.suptitle("Speculation length, measured progress, and recurrent data")
     save(fig,out,"24_k_round_mechanics","Plot the registered algorithm panels on common units. "
          "Only changes within an algorithm are K comparisons. Payload bytes are not a DMA service measurement.")
+
+
+def lower_load_length(out,estimates):
+    inputs=[r|dict(input_k=r["input_tokens"]/1024) for r in estimates
+            if r["run"].startswith("lowload_in_") and r["input_tokens"] is not None]
+    outputs=[r for r in estimates if r["run"]=="lowload_in_i16k" or r["run"].startswith("lowload_out_")]
+    fig,aa=plt.subplots(1,2,figsize=(8.9,3.8),layout="constrained")
+    curve(aa[0],inputs,"input_k","Input tokens (Ki)",[8,16],"Fixed 512 output tokens")
+    curve(aa[1],outputs,"output_tokens","Output tokens",[512,1024],"Fixed 16K input tokens")
+    fig.suptitle("Long-context comparison at a fixed 0.40 requests/s")
+    save(fig,out,"25_lower_load_length","This comparison uses the same absolute load, not a normalized capacity. "
+         "It does not fill missing points on the 0.85 requests/s curve.")
 
 
 def main():

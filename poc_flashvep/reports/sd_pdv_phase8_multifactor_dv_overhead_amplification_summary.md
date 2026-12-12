@@ -8,6 +8,8 @@ Phase V `589da794f3`, Phase VI `5daa0ab386`, Phase VII `586880a9aaf7`의 실행 
 
 Qwen3-8B와 DFlash·EAGLE3의 이전 checkpoint를 유지했다. BF16, vLLM 0.32.0+cu129 V2, PyTorch 2.13.0+cu129, NIXL 1.4.1에서 실행했다. Chunked Prefill과 CUDA Graph를 사용했다. APC는 껐다. 물리 GPU는 H100 SXM 80GB다. 실험은 Phase VII에서 분리한 worktree에서 진행했다.
 
+Target은 `b968826d9c46dd6066d109eabc6255188de91218`이다. DFlash는 `9b41424b7109f9c5413454f481b09a82b85333f4`다. EAGLE3는 `9629dfce7a4a10564dd48d3e5485c3976095653c`다. GPU pair와 서버별 옵션은 실행 계획에 남겼다.
+
 ## 비용 정의
 
 | 수준 | 지표 | 해석 |
@@ -28,6 +30,10 @@ Qwen3-8B와 DFlash·EAGLE3의 이전 checkpoint를 유지했다. BF16, vLLM 0.32
 
 같은 prompt hash, 원문 ID와 scheduled ordinal을 대조했다. 실행마다 달라지는 engine request ID는 같은 실행의 host·GPU event를 연결할 때만 사용했다. 양 arm의 상대 도착은 2 μs 이내로 일치해야 한다. 같은 출력 토큰열이 같은 proposal 또는 batch shape를 보장하지 않는다.
 
+모든 부하는 open loop다. 한 요청의 SLO에는 정상 완료, TTFT ≤5 s, TPOT ≤33 ms/token, positive burst-gap p95 ≤150 ms가 필요하다. E2E 기한은 5 s + 허용 출력 토큰 수 ×33 ms다. 실패 및 미완료 요청도 분모에 남겼다. Joint attainment 90%를 채택했다. 85%와 95%는 별도 표에 기록했다.
+
+공통 부하 탐색의 두 arm은 모두 90% 관문과 완료율 100%를 통과해야 한다. 중앙 측정 구간의 완료 처리율은 제공 부하의 85% 이상이어야 한다. 진행 중 요청 수의 추세는 max(0.12, 0.07 × QPS) req/s 이하여야 한다. 이 탐색 결과는 정확한 포화점이 아니다.
+
 ## 초기 검증과 반대 사례
 
 ### DFlash K15, 2GPU, 1K/1,024
@@ -36,7 +42,7 @@ Phase VII에서는 1K/512와 1K/1,024의 초기 KV 및 반복 boundary 중앙값
 
 Phase VII의 독립 재현 파일을 CPU에서 다시 집계했다. 기존 요청 21건과 같은 shape cycle 694개를 되찾았다. 원자료나 Phase VII 결과를 변경하지 않았다.
 
-Phase VIII의 별도 서버 시작에서는 QPS 1.25, 80건의 고정 출력 조건을 사용했다. 양쪽 모두 5% 계측 관문을 통과했다. 공통 capture의 21건과 cycle 778개를 맞췄다. 다음은 같은 21건의 평균이다.
+Phase VIII의 별도 서버 시작에서는 QPS 1.25, 80건의 고정 출력 조건을 사용했다. 양쪽 모두 5% 계측 관문을 통과했다. 양 arm에서 각각 80/80건이 같은 TP1 Target AR와 전 토큰 일치했다. 공통 capture의 21건과 cycle 778개를 맞췄다. 다음은 같은 21건의 평균이다.
 
 | 비용 | 값 |
 |---|---:|
@@ -51,6 +57,12 @@ Phase VIII의 별도 서버 시작에서는 QPS 1.25, 80건의 고정 출력 조
 공통 capture는 25개 원문의 45건이다. 같은 shape cycle은 1,525개다. 초기 KV는 평균 63.123 ms였다. 반복 boundary는 491.894 ms였다. 평균 비용 비율은 7.793× [7.316, 8.287]였다. 문서 단위 95% CI는 실행 간 변동을 포함하지 않는다. 반복 boundary는 generation 시간 합의 14.24%였다. 확장 관측 비용은 502.839 ms였다. 구조적으로 식별한 원격 작업은 92.555 ms였다. 확장 관측 비용에서 미분류 구간은 410.284 ms였다. 미분류 시간을 원격 전송으로 재분류하지 않는다.
 
 Held-out의 aggregate acceptance는 43.90%였다. 엔진의 출력 토큰당 라운드는 0.1328회였다. 이 실행에서 보고한 후보 포함 Verify frame 쌍 중 순수 경계를 잴 수 있었던 비율은 요청 평균 94.35%였다. Discovery와 새 원문은 문서, GPU pair, acceptance가 다르다. 두 시작의 boundary 차이를 acceptance 하나에 귀속하지 않는다.
+
+Held-out 45건의 반복 boundary는 Verify→Draft 294.156 ms와 Draft→Verify 197.738 ms의 합이다. 같은 요청에서 PV/D − P/DV는 TTFT −87.444 ms, TPOT +0.673 ms/token, generation +688.764 ms, E2E +601.340 ms였다. 모두 matched mean이다. Generation 및 E2E 차이는 두 경우 모두 45건에서 양수였다.
+
+Generation 시간 안으로 자른 gross boundary는 두 배치의 양수 generation 격차 합의 70.85%였다. 같은 shape에 한정한 전환 차이는 18.65%였다. Generation 안에서 식별한 원격 작업은 13.25%였다. E2E 안에서 식별한 작업은 양수 E2E 격차 합의 15.39%였다. 이 값은 관측된 회계 비율이다. 동일 범위를 가진 독립 원인들이 아니므로 더하지 않는다.
+
+Collector 설정을 바꾼 동일 held-out N128 재측정 두 건도 보존했다. 첫 재측정의 PV/D TPOT Clean drift는 5.53%였다. 둘째의 PV/D TPOT observer 변화는 5.28%였다. 두 실행에서 5% 기준을 낮추지 않았다. 같은 held-out 원문의 물리 확인은 네 번의 시작 중 한 번을 통과했다. 별도의 discovery 시작과 peer-control 시작도 적격이다. Peer-control은 같은 GPU 예산을 썼지만 context cap과 전송 경로가 달랐다.
 
 ### 32K/64 반대 사례
 
@@ -93,6 +105,8 @@ QPS 6.4의 이전 Poisson trace를 재사용했다. DFlash K15의 일반 서빙�
 
 Graph PV/D의 처리량은 P/DV보다 0.72% 낮았다. SLO-goodput은 51.54% 낮았다. Graph PV/D의 655건이 burst-gap 조건을 위반했다. 66건이 TPOT 조건을 위반했다. 두 위반 건수에는 중복이 있다. 평균 미완료 요청은 P/DV 9.70건, PV/D 19.16건이었다. 지속적인 backlog 증가의 증거는 이 replay에서 확인하지 못했다.
 
+낮은 두 부하에서도 같은 3GPU 구성의 일반 서빙을 비교했다. QPS 3.2의 도착 구간은 308.896초였다. P/DV는 960/960건, PV/D는 926/960건을 통과했다. Goodput은 각각 3.093 및 2.979 req/s였다. QPS 4.8의 도착 구간은 205.930초였다. P/DV는 959/960건, PV/D는 803/960건을 통과했다. Goodput은 각각 4.623 및 3.860 req/s였다. 두 낮은 부하에서 PV/D의 TTFT p95는 더 낮았다. TPOT 및 E2E p95는 더 높았다. 이것은 일반 서빙의 관측이다. 반복 D/V 경계가 같은 방향으로 변했는지는 별도의 물리 관문이 필요하다.
+
 같은 요청의 PV/D − P/DV generation 차이는 평균 1,626.752 ms였다. 문서 단위 bootstrap 95% CI는 [1,433.022, 1,824.194] ms다. 같은 출력 토큰열의 696쌍에서는 평균 1,039.471 ms [858.532, 1,242.328]였다. 같은 토큰열의 부분집합은 132개 원문을 포함한다. 이 부분집합 결과는 전체 1,280건의 효과 추정값이 아니다.
 
 일반 서빙과 Batch-invariant 계측을 분리했다. Batch-invariant 물리 replay에서는 양 arm이 각각 1,280/1,280건에서 같은 TP1 Target AR와 전 토큰 일치했다. P/DV의 TTFT Clean drift는 24.58%였다. PV/D는 5.43%였다. 관문을 넘었으므로 해당 물리 계측은 진단 자료다. 일반 서빙에서 관측한 사용자 latency 차이에 이 계측을 직접 적용하지 않는다.
@@ -132,6 +146,10 @@ Graph PV/D의 처리량은 P/DV보다 0.72% 낮았다. SLO-goodput은 51.54% 낮
 전체 적격 O64 및 O128 표본에서 KV payload는 각각 요청당 1,375,731,712 B였다. NIXL READ service 평균은 104.114 ms에서 99.751 ms로 바뀌었다. 같은 입력과 payload에서 exposed KV가 증가했다고 raw 전송이 느려진 것은 아니다.
 
 같은 8K 입력과 0.85 req/s에서 O1,024도 물리 관문을 통과했다. 공통 capture의 요청은 29건이었다. 초기 KV 평균은 134.643 ms였다. 반복 boundary 평균은 556.614 ms였다. 비율은 4.134× [3.695, 4.650]였다. Gross boundary는 generation 시간 합의 9.84%였다. 별도로 식별한 원격 작업은 평균 124.516 ms였다. 같은 shape의 전환 차이 평균은 60.318 ms였다.
+
+4K 입력의 별도 고정 출력 비교에서도 증가를 확인했다. DFlash K15, 0.85 req/s, 같은 2GPU에서 29개 원문이 공통이었다. 출력 512→1,024토큰에서 boundary는 평균 171.194 ms [149.888, 203.262] 증가했다. 초기 KV 변화는 −3.300 ms [−7.706, 0.645]였다. 같은 29개 원문의 평균 비용 비율은 3.964×에서 5.942×로 증가했다.
+
+4K/1,024의 전체 적격 capture는 39개 원문이다. 각 arm에서 96/96건이 같은 TP1 AR와 일치했다. 초기 KV는 평균 92.793 ms였다. 반복 boundary는 559.959 ms였다. 비율은 6.034× [5.653, 6.442]였다. 해당 boundary는 generation 시간 합의 12.63%였다. Aggregate acceptance는 39.49%였다.
 
 ### 입력 길이: 4K/512
 

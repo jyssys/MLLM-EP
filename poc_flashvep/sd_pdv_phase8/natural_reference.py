@@ -80,7 +80,7 @@ def run(a):
     a.arrival="constant"
     a.startup=420
     a.timeout=480
-    a.context,a.batch,a.seqs,a.kv=18432,8192,32,24
+    a.batch,a.seqs,a.kv=8192,32,24
     a.out.mkdir(parents=True)
     write(a.out/"invocation.json",dict(argv=sys.argv,gpus=a.gpus,scope="CORRECTNESS_ONLY",
         manifest_sha256={workload:digest(bank)},source_sha256=digest(Path(__file__))))
@@ -103,6 +103,7 @@ def main():
     p.add_argument("--fixed",action="store_true")
     p.add_argument("--gpu",choices=tuple("01234567"))
     p.add_argument("--qps",type=float,default=1.2)
+    p.add_argument("--context",type=int,choices=(18432,34816),default=18432)
     p.add_argument("--port",type=int,default=37880)
     p.add_argument("--seed",type=int,default=90741)
     p.add_argument("--batch-invariant",action="store_true")
