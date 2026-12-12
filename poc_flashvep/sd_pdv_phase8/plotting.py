@@ -5,6 +5,7 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+from matplotlib.colors import TwoSlopeNorm
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -160,6 +161,7 @@ def plots_for_run(args):
             and r["run"].startswith(("sweep_out_","sweep_load_"))]
     matrix(args.out,"21_round_intensity_load_map","Speculative progress–load crossover",rr_map,
            "round_intensity_bin","qps","Rounds per output token (bin)","Offered requests/s")
+    load_indicators(args.out,load)
     return d,rstats
 
 
@@ -214,14 +216,20 @@ def matrix(out,key,title,rows,x,y,xlabel,ylabel,pred=lambda _:True,*,x_grid=(),y
         if not np.isfinite(a).any():
             empty(ax)
             continue
-        z=ax.imshow(a,origin="lower",aspect="auto",cmap="coolwarm")
+        norm=TwoSlopeNorm(vcenter=1.,vmin=min(.99,float(np.nanmin(a))),
+                           vmax=max(1.01,float(np.nanmax(a))))
+        z=ax.pcolormesh(np.arange(len(xx)+1)-.5,np.arange(len(yy)+1)-.5,
+                        np.ma.masked_invalid(a),cmap="coolwarm",norm=norm,rasterized=False,
+                        linewidth=.3,edgecolors="#ECECF0")
+        ax.set_aspect("auto")
         for j,i in zip(*np.where(np.isfinite(a)),strict=True):
             ax.text(i,j,f"{a[j,i]:.2f}",ha="center",va="center",fontsize=7)
         ax.set_xticks(range(len(xx)),[f"{v:g}" for v in xx],rotation=30,ha="right")
         ax.set_yticks(range(len(yy)),[f"{v:g}" for v in yy])
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
-        fig.colorbar(z,ax=ax,shrink=.69)
+        bar=fig.colorbar(z,ax=ax,shrink=.69)
+        bar.solids.set_rasterized(False)
     fig.suptitle(title)
     save(fig,out,key,"Blank cells have no qualified measurement under the displayed definition. "
          "The right panel shows a matched difference, not a causal transport cost.")
@@ -362,7 +370,8 @@ def comparison_plots(args,d,rep):
 
 
 def gap(out,data,serving):
-    fig,aa=plt.subplots(1,4,figsize=(12.8,3.8),layout="constrained")
+    fig,axes=plt.subplots(2,4,figsize=(12.8,6.4),layout="constrained")
+    aa,normal=axes
     if data:
         for ax,key,unit in zip(aa[:3],("ttft_ms","tpot_ms","e2e_ms"),
                                ("TTFT (ms)","TPOT (ms/token)","End to end (ms)"),strict=True):
@@ -382,9 +391,30 @@ def gap(out,data,serving):
     else:
         for ax in aa:
             empty(ax)
-    fig.suptitle("Actual paired latency under the physical profile contract")
-    save(fig,out,"15_actual_latency_gap","These are matched request means from the observed profile, not production p95. "
-         "The remainder is the signed mean difference minus identified work. It is not a causal component.")
+    normal_rows=[r for r in serving if r["run"]=="longbench_q64_serving" and r["part"]==0
+                 and r["observer"]=="off" and not r["batch_invariant"]]
+    layouts=("2p_1dv","2pv_1d","agg")
+    names=("P/DV","PV/D","Agg")
+    if normal_rows:
+        mapped={r["layout"]:r for r in normal_rows}
+        for ax,key,label in zip(normal,
+                ("ttft_ms_p95","tpot_ms_p95","e2e_ms_p95","slo_goodput"),
+                ("TTFT p95 (ms)","TPOT p95 (ms/token)","End to end p95 (ms)","SLO goodput (req/s)"),
+                strict=True):
+            for i,(layout,color) in enumerate(zip(layouts,(BLUE,RED,GRAY),strict=True)):
+                value=mapped.get(layout,{}).get(key)
+                if value is not None:
+                    ax.bar([i],[value],color=color)
+            ax.set_ylabel(label)
+            ax.set_xticks(range(3),names)
+        normal[0].set_title("Ordinary 3-GPU LongBench · 6.4 req/s",fontsize=8)
+    else:
+        for ax in normal:
+            empty(ax,"No ordinary-serving result for this cohort")
+    fig.suptitle("Actual serving latency and the measured boundary account")
+    save(fig,out,"15_actual_latency_gap","Top panels use matched request means from the observed profile. "
+         "The top-row remainder is the signed mean difference minus identified work. It is not a causal component. "
+         "The bottom row reports separate ordinary LongBench serving results. Do not apply the top-row account to it.")
 
 
 def sustained(out,e,serving):
@@ -488,6 +518,23 @@ def robust(out,e,serving):
     fig.suptitle("Runtime sensitivity at a fixed deployment")
     save(fig,out,"18_runtime_sensitivity","A runtime change can alter batching and exposed dependencies. "
          "The panels use different workloads. Neither isolates a universal lower bound for PV/D.")
+
+
+def load_indicators(out,rows):
+    axes=(
+        ("remote_admitted_outstanding_at_arrival_mean","Scheduled unfinished requests at arrival"),
+        ("remote_observed_remote_outstanding_at_send_mean_mean","Outstanding remote calls at send"),
+        ("remote_observed_actor_queue_depth_at_entry_mean_mean","Draft actor queue depth at entry"),
+        ("remote_clean_achieved_steady_req_s","Achieved steady completion rate (req/s)"),
+        ("remote_target_kernel_active_percent","Target kernel-active fraction (%)"),
+        ("remote_draft_kernel_active_percent","Draft kernel-active fraction (%)"),
+    )
+    fig,panel=plt.subplots(2,3,figsize=(12.,6.7),layout="constrained")
+    for j,(ax,(key,label)) in enumerate(zip(panel.flat,axes,strict=True)):
+        curve(ax,rows,key,label,legend=j==0,styles="None")
+    fig.suptitle("Serving load, observed occupancy, and D/V boundaries")
+    save(fig,out,"22_load_indicators","Each point is a qualified load-cell mean, not a request-level causal fit. "
+         "Outstanding counts include the current event. Kernel-active fraction excludes copy-only activity.")
 
 
 def main():

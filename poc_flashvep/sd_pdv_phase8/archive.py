@@ -32,6 +32,10 @@ def inventory(raw,out):
         for line in file.read_text(encoding="utf-8").splitlines():
             entries.append(dict(scope=scope)|json.loads(line))
     csv_write(out/"invocations.csv",entries)
+    write(out/"registered_plans.json",
+          {f.stem:read(f) for f in sorted((raw/"plans").glob("*.json"))})
+    launches={f.parent.name:read(f) for f in sorted((raw/"jobs").glob("*/spawn.json"))}
+    write(out/"registered_launches.json",launches)
     files=[]
     for part in ("plans","leases","jobs","runs","workloads"):
         for path in sorted((raw/part).rglob("*")):

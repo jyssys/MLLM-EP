@@ -416,7 +416,8 @@ def read_arm(folder):
           and not rejected["legacy_edge_union_differs"]
           and not rejected["cycles_exceed_scheduled_candidate_pairs"]
           and all(x and x[0]<=.02 and x[1]<=.05 for x in max_closure.values()))
-    details={k:meta.get(k) for k in ("source","layout","device_ids","evidence","full_gate",
+    details={k:meta.get(k) for k in ("source","layout","device_ids","target_device_ids",
+                "draft_device_ids","evidence","full_gate",
                 "peer_copy_present","window_ns","host_trace_errors","errors","window_completed","devices")}
     return cohort,items,dict(details,phase8_gate=gate,closure=max_closure,
                             tagged_inventory=found,eligible_lifecycles=len(items),rejected=dict(rejected))

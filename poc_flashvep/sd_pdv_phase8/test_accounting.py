@@ -4,6 +4,7 @@ import unittest
 
 from .accounting import host_regions, matched_shapes, same_logical_request, subtract_costs
 from .attribution import per_output_gap
+from .correctness import comparison as reference_comparison
 from .intervals import duration, intersect, partition, subtract, union
 from .summary import MATCHED, document_ci, select_representative
 
@@ -51,6 +52,14 @@ class IntervalContract(unittest.TestCase):
         matched={"local":{"output_tokens":11},"remote":{"output_tokens":11}}
         self.assertEqual(per_output_gap(matched, lambda _:15.),1.5)
         self.assertIsNone(per_output_gap(matched|{"local":{"output_tokens":10}},lambda _:15.))
+
+    def test_same_tp_prefix_is_restricted_to_fixed_output(self):
+        request=dict(prompt_sha256="hash",input_tokens=9,natural=False,
+                     expected_output_tokens=2,output_ids=[1,2],status="OK")
+        refs={("hash",9,False):[(4,(1,2,3,4),"ar")],
+              ("hash",9,True):[(4,(1,2,3,4),"ar")]}
+        self.assertEqual(reference_comparison(request,refs)[0],"EXACT_FIXED_CAP_PREFIX")
+        self.assertEqual(reference_comparison(request|{"natural":True},refs)[0],"NO_REFERENCE")
 
     def test_bootstrap_requires_distinct_documents(self):
         rows=[dict(document="same",cost=30.) for _ in range(20)]

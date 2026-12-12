@@ -34,6 +34,7 @@ REMOTE_FIELDS=(
     "peer_sender_event_wait_ms",
     "admitted_outstanding_at_arrival","observed_remote_outstanding_at_send_mean",
     "observed_actor_queue_depth_at_entry_mean",
+    "initial_actor_calls","recurrent_actor_calls",
     "physical_cycles","rounds","acceptance","ttft_ms","tpot_ms","e2e_ms","max_positive_burst_ms",
     "scheduled_candidate_verify_batches","engine_verify_commits","scheduled_candidate_pair_denominator",
     "generation_ms","input_tokens","output_tokens",
@@ -134,6 +135,13 @@ def paired_estimates(rows,base):
     result["dv_boundary_ms_per_observed_cycle"]=(sum(red(r) or 0. for r in rows)/count if count else None)
     result["dv_boundary_ms_per_committed_token"]=(sum(red(r) or 0. for r in rows)/osum
                                                    if osum and count else None)
+    with_actor=[r["remote"] for r in rows if r["remote"]["recurrent_actor_calls"]>0]
+    calls=sum(r["recurrent_actor_calls"] for r in with_actor)
+    result["observed_recurrent_protocol_ms_per_call"]=(
+        sum(r["dv_narrow_messages_ms"] or 0. for r in with_actor)/calls if calls else None)
+    total_calls=calls+sum(r["initial_actor_calls"] for r in with_actor)
+    result["observed_actor_queue_ms_per_linked_call"]=(
+        sum(r["observed_actor_queue_ms"] or 0. for r in with_actor)/total_calls if total_calls else None)
     result["ratio_extended_to_extended_kv"]=ratio(rows,
         lambda r:r["remote"]["dv_extended_remote_boundary_ms"],lambda r:r["kv_extended_ms"])
     result["ratio_identified_to_kv"]=ratio(rows,
@@ -193,17 +201,26 @@ def bucket(rows,assign):
     return sorted(table.items())
 
 
-def collect_evidence(raw,measurements,accounted):
+def collect_evidence(raw,measurements,accounted,correctness=()):
     estimates,qualifiers=[],[]
     requests,blocks,initial,gaps,edges=[],[],[],[],[]
     acceptance,rounds=[],[]
     all_rows={}
+    ar=defaultdict(list)
+    for row in correctness:
+        ar[row["run"]].append(row)
     for f in sorted(accounted.glob("*.json")):
         if f.name=="analysis_receipt.json":
             continue
         run=f.stem
         d=read(f)
         rows=d.pop("pairs")
+        valid_reference=not any(x["mismatches"] or x["ambiguous_target_reference"] for x in ar[run])
+        if not valid_reference:
+            for row in rows:
+                row["evidence"]="DIAGNOSTIC_TARGET_AR_MISMATCH"
+            for edge in d.get("matched_edges",[]):
+                edge["evidence"]="DIAGNOSTIC_TARGET_AR_MISMATCH"
         edges.extend(dict(run=run,method=d["method"],k=d["k"],workload=d["workload"],qps=d["qps"])|row
                      for row in d.pop("matched_edges",[]))
         classic=common_rows(rows)
@@ -223,8 +240,18 @@ def collect_evidence(raw,measurements,accounted):
                   physical_gpu_ids=inv["gpus"],
                   batch_invariant="--batch-invariant" in args,
                   observer_qualified=d["qualified"],evidence=label,
+                  target_AR_full_new_reference=len(ar[run])==2 and all(x["fully_referenced"] for x in ar[run]),
+                  target_AR_observed_mismatch=not valid_reference,
                   sustainable_scope=eligible_load(run,measurements),physical_pairs=len(rows),
                   arrival=args[args.index("--arrival")+1] if "--arrival" in args else None)
+        remote=d["remote"]
+        clean_rows=[r for r in measurements if r["run"]==run and r["layout"]==remote["layout"] and r["part"] in (0,2)]
+        loads=[r["achieved_steady_req_s"] for r in clean_rows if r["achieved_steady_req_s"] is not None]
+        base["remote_clean_achieved_steady_req_s"]=float(np.mean(loads)) if loads else None
+        for role in ("draft","target"):
+            metrics=[remote["devices"][t]["active_fraction"] for t in remote.get(role+"_device_ids",{}) or {}
+                     if t in remote["devices"]]
+            base[f"remote_{role}_kernel_active_percent"]=float(np.mean(metrics))*100 if metrics else None
         estimate=paired_estimates(usable,base)
         strong=([r for r in usable if r["same_shape_cycles"]>0 and r["outputs_equal"]])
         estimate["matched_shape_estimate"]=paired_estimates(strong,{}) if strong else None
@@ -290,7 +317,7 @@ def factorial_result(label,names,lookup,by_run):
     rows=[lookup.get(name,{}) for name in names]
     first,second,third,_=rows
     same_devices=len({tuple(r.get("physical_gpu_ids",[])) for r in rows})==1 and bool(rows[0])
-    qualified=[by_run.get(name,[]) if r.get("observer_qualified") else []
+    qualified=[by_run.get(name,[]) if r.get("evidence") in (MATCHED,UNMATCHED) else []
                for name,r in zip(names,rows,strict=True)]
     contrast=interaction(qualified if same_devices else [[],[],[],[]],
                          first.get("qps"),third.get("qps"),
@@ -310,7 +337,7 @@ def axis_neighbors(label,axis,estimates,by_run):
     groups=defaultdict(dict)
     factors=("input_tokens","output_tokens","qps","k")
     for r in sorted(estimates,key=lambda v:v["run"],reverse=True):
-        if not r["observer_qualified"] or r.get(axis) is None:
+        if r["evidence"] not in (MATCHED,UNMATCHED) or r.get(axis) is None:
             continue
         key=tuple([r["method"],tuple(r["physical_gpu_ids"]),r["batch_invariant"],r["split"],
                    *(r[x] for x in factors if x!=axis)])
@@ -324,7 +351,8 @@ def axis_neighbors(label,axis,estimates,by_run):
                 estimates_by_doc=defaultdict(list)
                 for q in by_run[r["run"]]:
                     estimates_by_doc[q["document"]].append(
-                        (q["kv_exposed_ms"],q["dv_remote_noncompute_boundary_ms"]))
+                        (q["kv_exposed_ms"],q["dv_remote_noncompute_boundary_ms"],
+                         q["remote"]["physical_cycles"]))
                 arms.append(estimates_by_doc)
             docs=sorted(arms[0].keys()&arms[1].keys())
             if not docs:
@@ -338,10 +366,19 @@ def axis_neighbors(label,axis,estimates,by_run):
                 delta=[dict(document=d,y=right[d][idx]-left[d][idx]) for d in docs]
                 result[f"delta_{name}_mean_ms"]=float(np.mean([r["y"] for r in delta]))
                 result[f"delta_{name}_ci95_ms"]=document_ci(delta,lambda r:r["y"])
+            means=[]
             for side,cohort in (("left",left),("right",right)):
                 mean=np.mean(list(cohort.values()),axis=0)
-                result[side+"_kv_mean_ms"],result[side+"_boundary_mean_ms"]=map(float,mean)
+                means.append(mean)
+                result[side+"_kv_mean_ms"],result[side+"_boundary_mean_ms"],result[side+"_observed_cycles"]=map(float,mean)
                 result[side+"_ratio_of_document_means"]=float(mean[1]/mean[0])
+            (_,b0,c0),(_,b1,c1)=means
+            if c0>0 and c1>0:
+                r0,r1=b0/c0,b1/c1
+                result.update(earlier_ms_per_observed_cycle=float(r0),later_ms_per_observed_cycle=float(r1),
+                              count_term_ms=float((c1-c0)*r0),
+                              per_cycle_term_ms=float(c1*(r1-r0)),
+                              term_scope="Descriptive two-term identity using only observed cycles.")
             results.append(result)
     return results
 
@@ -382,6 +419,7 @@ def main():
     p.add_argument("--raw",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--accounted",type=Path)
+    p.add_argument("--correctness",type=Path)
     p.add_argument("--interaction",nargs=4,metavar=("SHORT_LOW","LONG_LOW","SHORT_HIGH","LONG_HIGH"))
     p.add_argument("--factorial",action="append",nargs=5,
                    metavar=("LABEL","CELL_A0_B0","CELL_A1_B0","CELL_A0_B1","CELL_A1_B1"),default=[])
@@ -390,7 +428,7 @@ def main():
         p.error("Use a new summary directory.")
     measurements=collect(a.raw)
     estimates,qual,req,block,init,gap,edges,acc,rounds,by_run=collect_evidence(
-        a.raw,measurements,a.accounted or a.raw/"accounted")
+        a.raw,measurements,a.accounted or a.raw/"accounted",read(a.correctness) if a.correctness else ())
     input_rows=[r for r in estimates if r["run"].startswith("sweep_in_")]
     output_rows=[r for r in estimates if r["run"].startswith("sweep_out_")]
     load_rows=[r for r in estimates if r["run"].startswith("sweep_load_")]
