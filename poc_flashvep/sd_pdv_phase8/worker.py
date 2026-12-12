@@ -105,6 +105,14 @@ class FeatureStagingMixin:
                 with mark("SD8_REMOTE_PEER_PACK",proxy,batch,count,payload_bytes=payload):
                     return peer_control.torch._foreach_copy_(destination,source,non_blocking=True)
 
+            def wait_sender_event(proxy):
+                start=monotonic_ns()
+                proxy.ready_event.synchronize()
+                end=monotonic_ns()
+                if worker.sd6_sink.on:
+                    worker.sd6_sink.emit("sd8_peer_sender_wait",start,end=end,
+                                         lane=proxy.lane,tick=proxy.tick)
+
             if type(proposer) is shared_draft.Proxy:
                 original=shared_draft.Proxy.propose
                 old="view.copy_(value)"
@@ -117,10 +125,13 @@ class FeatureStagingMixin:
                 new="observe_copy(self,destinations,sources,batch,n)"
                 source=dedent(getsource(original))
                 parent="return super().propose(*args,**kwargs)"
-                if source.count(parent)!=1:
-                    raise RuntimeError("The pinned peer fallback changed.")
+                wait="self.ready_event.synchronize()"
+                if source.count(parent)!=1 or source.count(wait)!=1:
+                    raise RuntimeError("The pinned peer fallback or wait changed.")
                 source=source.replace(parent,"return shared_proxy.propose(self,*args,**kwargs)")
+                source=source.replace(wait,"observe_wait(self)")
                 context=vars(peer_control)|{"observe_copy":pack_on_peer,
+                                            "observe_wait":wait_sender_event,
                                             "shared_proxy":shared_draft.Proxy}
             else:
                 raise RuntimeError("No pinned feature staging path matches this worker.")

@@ -2,7 +2,9 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+import json
 from pathlib import Path
+from time import sleep, time
 
 from ..sd_pdv_phase7.common import digest, read, write
 from . import accounting
@@ -17,7 +19,7 @@ def pairs(raw,selected):
         if selected and folder.name not in selected:
             continue
         meta=folder/"phase6_observer.json"
-        if not meta.is_file() or read(meta)["observer"]!="cupti":
+        if not meta.is_file() or time()-meta.stat().st_mtime<2 or read(meta)["observer"]!="cupti":
             continue
         native=[folder/x for x in NATIVE if (folder/x).is_dir()]
         remote=[folder/x for x in REMOTE if (folder/x).is_dir()]
@@ -46,14 +48,27 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--run",action="append",default=[])
     p.add_argument("--workers",type=int,default=3,choices=(1,2,3,4))
+    p.add_argument("--watch-until-epoch",type=float)
+    p.add_argument("--stop-file",type=Path)
     a=p.parse_args()
     a.out.mkdir(parents=True)
-    jobs=[(*row,a.out) for row in pairs(a.raw,set(a.run))]
+    seen=set()
+    statuses=[]
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        statuses=list(pool.map(run,jobs))
+        while True:
+            jobs=[(*row,a.out) for row in pairs(a.raw,set(a.run)) if row[0] not in seen]
+            for s in pool.map(run,jobs):
+                seen.add(s["run"])
+                statuses.append(s)
+                if a.watch_until_epoch:
+                    with (a.out/"observation_status.jsonl").open("a",encoding="utf-8") as out:
+                        out.write(json.dumps(s,sort_keys=True)+"\n")
+                print(s,flush=True)
+            if (not a.watch_until_epoch or time()>=a.watch_until_epoch
+                    or a.stop_file and a.stop_file.exists()):
+                break
+            sleep(25)
     write(a.out/"analysis_receipt.json",statuses)
-    for s in statuses:
-        print(s,flush=True)
 
 
 if __name__=="__main__":

@@ -18,6 +18,14 @@ def contribution(rows, numerator, denominator):
                 ratio=num/den if den else None)
 
 
+def per_output_gap(row,num):
+    value=num(row)
+    tokens=row["remote"]["output_tokens"]
+    if value is None or tokens<2 or tokens!=row["local"]["output_tokens"]:
+        return None
+    return value/(tokens-1)
+
+
 def burst(rows):
     use=[r for r in rows if r["local"]["slo_pass"] and not r["remote"]["slo_pass"]
          and r["remote"]["max_positive_burst_ms"] is not None]
@@ -69,6 +77,17 @@ def summarize(accounted,run):
         ):
             ratios[label+"_by_positive_generation_gap"]=contribution(rows,num,lambda r:r["delta_generation_ms"])
             ratios[label+"_by_positive_e2e_gap"]=contribution(rows,num,lambda r:r["delta_e2e_ms"])
+        for label,num in (
+            ("gross_remote_boundary_within_generation",lambda r:r["remote"].get("noncompute_boundary_in_generation_ms")),
+            ("identified_remote_within_generation",lambda r:r["remote"]["identified_in_generation_ms"]),
+            ("net_identified_minus_kv_within_generation",lambda r:
+                 r["remote"]["identified_in_generation_ms"]-r["local"]["kv_exposed_in_generation_ms"]
+                 if r["remote"]["identified_in_generation_ms"] is not None
+                 and r["local"].get("kv_exposed_in_generation_ms") is not None else None),
+        ):
+            ratios[label+"_by_positive_generation_gap"]=contribution(rows,num,lambda r:r["delta_generation_ms"])
+            ratios[label+"_by_positive_tpot_gap_equal_lengths"]=contribution(
+                rows,lambda r:per_output_gap(r,num),lambda r:r["delta_tpot_ms"])
         variants.append(base|dict(ratios=ratios,largest_burst=burst(rows),initial=initial(rows)))
     return variants
 

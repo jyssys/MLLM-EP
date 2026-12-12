@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from ..sd_pdv_phase4.physical import unpack_native
-from ..sd_pdv_phase6.account import Trace, request_row, to_ns
+from ..sd_pdv_phase6.account import Trace, json_lines, request_row, to_ns
 from ..sd_pdv_phase6.device import analyze, clocks
 from ..sd_pdv_phase6.gates import exact
 from ..sd_pdv_phase7.common import fingerprint, origin, read, write
@@ -64,6 +64,8 @@ def extra_activities(folder, lo,hi):
     inventory=Counter()
     for path in sorted(folder.glob("gpu*.csv")):
         tags,*_=clocks(path)
+        if not any(m["label"] in EXTRA_GPU for m in tags["ranges"]):
+            continue
         captured=unpack_native(path,tags,workers,lo/1e9,hi/1e9)
         records=captured["records"]
         markers=captured["markers"]
@@ -114,7 +116,7 @@ def linked_calls(trace,keyed,req):
     return calls
 
 
-def host_regions(calls):
+def host_regions(calls,sender_waits=None):
     initial=[]
     explicit=[]
     blocking=[]
@@ -134,6 +136,11 @@ def host_regions(calls):
                 (initial_block if is_initial else blocking).append((a,b))
             if name=="draft_actor_queue":
                 actor_queue.append((a,b))
+        if sender_waits and call["k"] in sender_waits:
+            # This OBSERVED wait can still cover normal device work.
+            target=initial_block if is_initial else blocking
+            target.extend(intersect(sender_waits[call["k"]],
+                                    [(call["values"][0],call["values"][1])]))
     return dict(initial=union(initial),explicit=union(explicit),
                 blocking=union(blocking),initial_block=union(initial_block),
                 actor_queue=union(actor_queue),recurrent_calls=sent_calls)
@@ -182,6 +189,13 @@ def read_arm(folder):
     lo,hi,marks=kernel_marks(folder,cohort,set(meta["draft_device_ids"]),trace)
     proto,keyed=get_protocol(trace)
     tagged,found=extra_activities(folder,lo,hi)
+    sender_waits=defaultdict(list)
+    phase8_receipt=folder.parent/"phase8_observer.json"
+    if phase8_receipt.is_file() and "--peer-control" in read(phase8_receipt)["argv"]:
+        for events in sorted(folder.glob("events-*.jsonl")):
+            for m in json_lines(events):
+                if m["e"]=="sd8_peer_sender_wait":
+                    sender_waits[m["lane"],m["tick"]].append((m["t"],m["end"]))
     calls={item["k"]:item for values in keyed.values() for item,_ in values}
     scheduled=np.sort(np.asarray([to_ns(r["scheduled"]) for r in cohort["rows"]]))
     completed=np.sort(np.asarray([to_ns(r["done"]) for r in cohort["rows"] if r["status"]=="OK"]))
@@ -228,7 +242,7 @@ def read_arm(folder):
         cycles=position_cycles(marks[req],proto[req],cohort["k"])
         transition=edge_ranges(cycles.values())
         per_call=linked_calls(trace,keyed,req)
-        hr=host_regions(per_call)
+        hr=host_regions(per_call,sender_waits)
         pending_at_start=int(np.searchsorted(scheduled,left,side="right")
                              -np.searchsorted(completed,left,side="right"))
         calls_at_send=np.asarray([v["values"][1] for v,_ in per_call])
@@ -309,11 +323,15 @@ def read_arm(folder):
                     closure_e2e=rr["closure_e2e"],closure_ttft=rr["closure_ttft"],
                     unattributed_fraction=rr["unclassified_fraction"],
                     kv_raw_service_ms=raw,kv_exposed_ms=ns_to_ms(kv),kv_extended_ms=ns_to_ms(ext),
+                    kv_exposed_before_first_ms=ns_to_ms(rr["exposed_kv_before_first_ns"]) if kv is not None else None,
+                    kv_exposed_in_generation_ms=(
+                        ns_to_ms(rr["generation"].get("initial_kv_dependency",0)) if kv is not None else None),
                     dv_narrow_messages_ms=ns_to_ms(rr["dv_remote_protocol_ns"]) if per_call else None,
                     dv_identified_coordination_ms=ns_to_ms(sum(
                         y[e]["identified_remote_ns"] for y in cycles.values() for e in ("v_to_d","d_to_v")))
                                     if cycles and per_call else None,
                     dv_noncompute_boundary_ms=ns_to_ms(duration(l3)) if cycles else None,
+                    noncompute_boundary_in_generation_ms=ns_to_ms(duration(intersect(l3,[stream]))) if cycles else None,
                     remote_only_noncommon_gap_ceiling_ms=ns_to_ms(legacy_ceiling) if cycles else None,
                     dv_initial_remote_preparation_ms=ns_to_ms(duration(init)) if initial_window else None,
                     observed_initial_before_first_ms=(

@@ -35,6 +35,13 @@ Normal Draft initialization remains common algorithm work.
 Its remote communication and packing can be extra work.
 Tag a dedicated operation before assigning its physical GPU time.
 
+The mapped-host capture can mark the extra write to an exportable Target
+feature buffer. The peer-control capture can mark the staged feature and
+control tensors together. An actor-side copy tag is a source association.
+It identifies a peer endpoint only if the activity record resolves both
+physical devices. A sender-event wait is an observed interval, not an
+additional cost by itself. It can cover normal Target work.
+
 Use temporal interval unions. Do not add raw device time to a host
 blocking interval that already covers it. A missing endpoint or marker
 means unmeasured, not zero. Preserve Level 3 even when Level 4 is available.
@@ -56,6 +63,10 @@ Separate bootstrap uncertainty from independent server-start variation.
 For latency-gap attribution, use sums on the same paired request set.
 Report signed differences on all pairs. Restrict per-request gap ratios
 to positive denominators. Do not cap ratios at 100%.
+Compare per-token contributions only if both arms return the same
+number of tokens and have at least two output tokens. Normalize by the
+number of intervals between tokens. Use only the KV part inside the
+generation window when subtracting KV from a generation-only account.
 
 ## Selection before confirmation
 

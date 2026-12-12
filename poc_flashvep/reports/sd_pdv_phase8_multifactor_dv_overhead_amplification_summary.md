@@ -32,6 +32,8 @@ Qwen3-8B와 DFlash·EAGLE3의 이전 checkpoint를 유지했다. BF16, vLLM 0.32
 
 ### DFlash K15, 2GPU, 1K/1,024
 
+Phase VII에서는 1K/512와 1K/1,024의 초기 KV 및 반복 boundary 중앙값을 비교했다. 1K/512의 비율은 6.31×였다. 1K/1,024의 두 시작에서는 8.26×와 9.16×였다. 다음 Phase VIII 값은 중앙값이 아닌 요청별 평균이다.
+
 Phase VII의 독립 재현 파일을 CPU에서 다시 집계했다. 기존 요청 21건과 같은 shape cycle 694개를 되찾았다. 원자료나 Phase VII 결과를 변경하지 않았다.
 
 Phase VIII의 별도 서버 시작에서는 QPS 1.25, 80건의 고정 출력 조건을 사용했다. 양쪽 모두 5% 계측 관문을 통과했다. 공통 capture의 21건과 cycle 778개를 맞췄다. 다음은 같은 21건의 평균이다.
@@ -57,6 +59,10 @@ DFlash K15, 2GPU, QPS 0.65의 일반 서빙을 같은 N30 trace로 재실행했�
 
 첫 Batch-invariant 물리 재현에서 Native의 TTFT Clean drift는 5.11%였다. E2E observer 변화는 5.17%였다. Graph PV/D의 TTFT observer 변화는 5.23%였다. 이 자료는 12건의 관측 요청을 제공했지만 정식 비교 관문을 통과하지 못했다. 추후 일반 서빙의 TTFT 원인으로 이 값을 대입하지 않는다.
 
+원문을 분리한 N40 Batch-invariant 재측정도 별도로 보존했다. Native의 최대 Clean drift는 5.42%였다. 최대 observer 변화는 5.41%였다. 공통 관측 요청 15건에서 초기 KV 평균은 454.561 ms였다. 반복 boundary 평균은 49.191 ms였다. 확장 관측 boundary 평균은 80.561 ms였다. 세 값은 진단용이다.
+
+이 재측정의 초기 feature payload는 요청당 1,342,177,280 B였다. 초기 원격 call 전체는 평균 1,647.429 ms였다. 관측한 일반 GPU 작업 후 남은 초기 non-compute 구간은 평균 17.312 ms였다. 전체 call을 feature 전송 시간으로 계산하면 과대 계상이다.
+
 ### 3GPU LongBench Natural EOS
 
 QPS 6.4의 이전 Poisson trace를 재사용했다. DFlash K15의 일반 서빙에 같은 요청 1,280건을 보냈다. 도착 구간은 205.665초였다. 측정 요청의 고유 원문은 159개다. 세 배치에서 모든 요청이 완료됐다.
@@ -72,3 +78,16 @@ Graph PV/D의 처리량은 P/DV보다 0.72% 낮았다. SLO-goodput은 51.54% 낮
 같은 요청의 PV/D − P/DV generation 차이는 평균 1,626.752 ms였다. 문서 단위 bootstrap 95% CI는 [1,433.022, 1,824.194] ms다. 같은 출력 토큰열의 696쌍에서는 평균 1,039.471 ms [858.532, 1,242.328]였다. 같은 토큰열의 부분집합은 132개 원문을 포함한다. 이 부분집합 결과는 전체 1,280건의 효과 추정값이 아니다.
 
 일반 서빙과 Batch-invariant 계측을 분리했다. Batch-invariant 물리 replay에서는 양 arm의 출력이 1,280/1,280건 일치했다. P/DV의 TTFT Clean drift는 24.58%였다. PV/D는 5.43%였다. 관문을 넘었으므로 해당 물리 계측은 진단 자료다. 일반 서빙에서 관측한 사용자 latency 차이에 이 계측을 직접 적용하지 않는다.
+
+위 진단의 capture 안에서 P/DV만 SLO를 통과한 요청 81건을 확인했다. 각 요청의 가장 긴 burst를 합하면 25,046.188 ms였다. 89.29%는 해당 요청의 mixed Target GPU 작업과 겹쳤다. 순수 Verify와 겹친 비중은 0.27%였다. 9.66%는 기록된 Target blocking 외부였다. 이 구분은 시간 중첩이다. Mixed batch가 지연을 일으켰다는 인과 증거는 아니다.
+
+별도의 일반 모드 물리 replay에서는 양 arm의 각 Clean/Profile/Clean이 1,280/1,280건을 완료했다. P/DV의 profile과 첫 Clean에서 출력 토큰열이 같은 요청은 760/1,280건이었다. PV/D에서는 800/1,280건이었다. P/DV의 최대 observer 변화는 10.32%였다. 출력과 observer 관문을 모두 충족하지 못해 이 trace도 진단으로 분리했다.
+
+| 일반 모드 물리 replay — 진단 | 공통 요청 | Exposed KV 평균 (ms) | 원격 반복 boundary 평균 (ms) | Boundary / KV |
+|---|---:|---:|---:|---:|
+| Capture 안의 모든 일치 ID | 122 | 182.943 | 220.341 | 1.204× |
+| 전체 출력도 일치한 요청 | 71 | 187.158 | 134.285 | 0.717× |
+
+출력이 같은 71쌍에서 증가한 generation 시간은 평균 656.354 ms였다. 증가가 양수인 66쌍에 한해, generation 구간에 들어온 gross boundary의 합은 양수 격차 합의 19.18%였다. 식별한 원격 작업의 비중은 4.19%였다. 이 비율은 진단용 회계값이며 인과적 기여율이 아니다.
+
+같은 shape는 24건에서 cycle 102개를 비교했다. 이 cycle의 원격 Verify GPU 시간 합은 Local의 0.992×였다. 같은 shape에서의 차이가 작다는 증거다. 전체 요청의 Verify batch와 queueing이 같다는 뜻은 아니다. 순수 cycle이 관측된 위치를 다른 위치로 외삽하지 않았다.

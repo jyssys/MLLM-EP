@@ -2,7 +2,8 @@
 
 import unittest
 
-from .accounting import matched_shapes, same_logical_request, subtract_costs
+from .accounting import host_regions, matched_shapes, same_logical_request, subtract_costs
+from .attribution import per_output_gap
 from .intervals import duration, intersect, partition, subtract, union
 from .summary import MATCHED, document_ci, select_representative
 
@@ -39,6 +40,17 @@ class IntervalContract(unittest.TestCase):
         x={1:dict(shape=[(4,[1,1,5,5])]),2:dict(shape=[(1,[1])])}
         y={1:dict(shape=[(4,[2,2,2,2])]),2:dict(shape=[(1,[1])])}
         self.assertEqual(len(matched_shapes(x,y)),1)
+
+    def test_sender_wait_remains_observed_blocking(self):
+        call={"k":(1,9),"tx":{"prefill":[False]},"spans":[],"values":[2,8,10]}
+        result=host_regions([(call,0)],{(1,9):[(3,7)]})
+        self.assertEqual(result["blocking"],[(3,7)])
+        self.assertEqual(result["explicit"],[])
+
+    def test_tpot_attribution_requires_equal_output_lengths(self):
+        matched={"local":{"output_tokens":11},"remote":{"output_tokens":11}}
+        self.assertEqual(per_output_gap(matched, lambda _:15.),1.5)
+        self.assertIsNone(per_output_gap(matched|{"local":{"output_tokens":10}},lambda _:15.))
 
     def test_bootstrap_requires_distinct_documents(self):
         rows=[dict(document="same",cost=30.) for _ in range(20)]

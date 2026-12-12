@@ -17,6 +17,7 @@ PAIRED_FIELDS=(
     "kv_raw_service_ms","kv_exposed_ms","kv_extended_ms",
     "dv_remote_noncompute_boundary_ms","dv_local_noncompute_boundary_ms",
     "dv_paired_transition_difference_ms","delta_generation_ms","delta_e2e_ms","delta_tpot_ms",
+    "matched_local_verify_gpu_per_cycle_ms","matched_remote_verify_gpu_per_cycle_ms",
 )
 REMOTE_FIELDS=(
     "dv_narrow_messages_ms","dv_identified_coordination_ms","dv_initial_remote_preparation_ms",
@@ -134,6 +135,11 @@ def paired_estimates(rows,base):
          lambda r:r["remote"]["dv_identified_net_separation_overhead_ms"],blue)
     result["ratio_matched_transition_difference_to_kv"]=ratio(rows,
          lambda r:r["dv_paired_transition_difference_ms"],blue)
+    result["ratio_matched_verify_device_time_remote_to_local"]=ratio(rows,
+         lambda r:r["matched_remote_verify_gpu_per_cycle_ms"]*r["same_shape_cycles"]
+         if r["matched_remote_verify_gpu_per_cycle_ms"] is not None else None,
+         lambda r:r["matched_local_verify_gpu_per_cycle_ms"]*r["same_shape_cycles"]
+         if r["matched_local_verify_gpu_per_cycle_ms"] is not None else None)
     result["red_share_of_generation"]=ratio(common,red,lambda r:r["remote"]["generation_ms"])
     result["red_share_of_e2e"]=ratio(common,red,lambda r:r["remote"]["e2e_ms"])
     joint=[r for r in rows if r["delta_generation_ms"]>0 and red(r) is not None]
@@ -209,6 +215,7 @@ def collect_evidence(raw,measurements,accounted):
         shape=absolute_shape(usable)
         base=dict(run=run,source=str(f.relative_to(raw)),method=d["method"],k=d["k"],workload=d["workload"],
                   qps=d["qps"],budget=budget,split=split,input_tokens=shape[0],output_tokens=shape[1],
+                  physical_gpu_ids=inv["gpus"],
                   batch_invariant="--batch-invariant" in args,
                   observer_qualified=d["qualified"],evidence=label,
                   sustainable_scope=eligible_load(run,measurements),physical_pairs=len(rows),
@@ -274,6 +281,25 @@ def interaction(rows,low,high,short,long):
                 ci95_ms=document_ci(paired,lambda r:r["contrast"]))
 
 
+def factorial_result(label,names,lookup,by_run):
+    rows=[lookup.get(name,{}) for name in names]
+    first,second,third,_=rows
+    same_devices=len({tuple(r.get("physical_gpu_ids",[])) for r in rows})==1 and bool(rows[0])
+    qualified=[by_run.get(name,[]) if r.get("observer_qualified") else []
+               for name,r in zip(names,rows,strict=True)]
+    contrast=interaction(qualified if same_devices else [[],[],[],[]],
+                         first.get("qps"),third.get("qps"),
+                         first.get("output_tokens"),second.get("output_tokens"))
+    contract_keys=("run","physical_gpu_ids","input_tokens","output_tokens","qps","method","k","evidence")
+    contrast.update(
+        factorial=label,runs=names,same_gpu_set=same_devices,
+        contract=[{k:r.get(k) for k in contract_keys} for r in rows],
+        cell_load_scopes=[r.get("sustainable_scope","UNMEASURED") for r in rows])
+    contrast["all_cells_common_sustainable_screen"]=all(
+        x=="COMMON_SUSTAINABLE_SCREEN" for x in contrast["cell_load_scopes"])
+    return contrast
+
+
 def select_representative(estimates):
     candidates=[r for r in estimates if r["split"]=="screen"
                 and r["evidence"]==MATCHED and r["unique_documents"]>=8
@@ -311,6 +337,8 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--accounted",type=Path)
     p.add_argument("--interaction",nargs=4,metavar=("SHORT_LOW","LONG_LOW","SHORT_HIGH","LONG_HIGH"))
+    p.add_argument("--factorial",action="append",nargs=5,
+                   metavar=("LABEL","CELL_A0_B0","CELL_A1_B0","CELL_A0_B1","CELL_A1_B1"),default=[])
     a=p.parse_args()
     if a.out.exists():
         p.error("Use a new summary directory.")
@@ -329,14 +357,10 @@ def main():
     extensions=[{k:r.get(k) for k in extended_keys}|dict(
         remote_extended_components_ms=r.get("remote_extended_observed_components_ms"))
         for r in req]
-    if a.interaction:
-        lookup={r["run"]:r for r in estimates}
-        l,s,h,t=[lookup.get(k,{}) for k in a.interaction]
-        contrast=interaction([by_run.get(k,[]) if lookup.get(k,{}).get("observer_qualified") else []
-                              for k in a.interaction],l.get("qps"),h.get("qps"),
-                             l.get("output_tokens"),s.get("output_tokens"))|dict(runs=a.interaction)
-    else:
-        contrast=dict(evidence="UNMEASURED")
+    lookup={r["run"]:r for r in estimates}
+    contrast=(factorial_result("output_by_load",a.interaction,lookup,by_run) if a.interaction
+              else dict(evidence="UNMEASURED"))
+    factor_extra=[factorial_result(label,cells,lookup,by_run) for label,*cells in a.factorial]
     a.out.mkdir(parents=True)
     for filename,table in (
         ("communication_requests",req),("communication_crossover",estimates),
@@ -346,14 +370,15 @@ def main():
         ("output_sweep",output_rows),("qps_sweep",load_rows),("acceptance_sweep",acc),
         ("speculation_k_sweep",k_rows),("round_count_sweep",rounds),
         ("sustained_longbench_accounting",[r for r in req if r["workload"]=="w6"]),
-        ("interaction_results",[contrast]),("online_serving",measurements)
+        ("interaction_results",[contrast,*factor_extra]),("online_serving",measurements)
     ):
         csv_write(a.out/(filename+".csv"),table or [dict(
             evidence="UNMEASURED",reason="No completed observation for this table.")])
     write(a.out/"qualification_receipts.json",qual)
     write(a.out/"representative_workload_selection.json",select_representative(estimates))
     write(a.out/"results.json",dict(estimates=estimates,serving=measurements,
-          acceptance=acc,rounds=rounds,interaction=contrast,paired_request_count=len(req),
+          acceptance=acc,rounds=rounds,interaction=contrast,additional_factorials=factor_extra,
+          paired_request_count=len(req),
           cost_scope="Observed bounds and additional identified work are separate."))
     print("Physical comparisons",len(estimates),"paired requests",len(req),
           "serving cohorts",len(measurements),flush=True)
