@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 from statistics import mean, median
 
-from ..sd_pdv_phase7.common import fingerprint, read, write
+from ..sd_pdv_phase7.common import digest, fingerprint, read, write
 from ..sd_pdv_phase7.evaluation import csv_write
 from .study_plan import canonical
 
@@ -64,10 +64,17 @@ def evaluate(lock, selection, mapping, results, old):
             regret=(oracle-fact["slo_goodput"])/oracle if fact and oracle else None,
             evidence="LOCKED_HELDOUT_ONLINE" if fact else "UNMEASURED"))
     pred_count= len(finished)
+    tp=sum(r["predicted_feasible"] and r["measured_feasible"] for r in finished)
+    fp=sum(r["predicted_feasible"] and not r["measured_feasible"] for r in finished)
+    fn=sum(not r["predicted_feasible"] and r["measured_feasible"] for r in finished)
+    tn=pred_count-tp-fp-fn
     coverage=dict(predicted_rows=len(predictions), matched_predictions=pred_count,
            oracle_candidate_count=len(groups), oracle_goodput=oracle,
            predicted_feasible=len(eligible),
-           false_feasible=sum(not r["measured_feasible"] for r in eligible),
+           feasibility_tp=tp,feasibility_fp=fp,feasibility_fn=fn,feasibility_tn=tn,
+           false_feasible=fp, false_feasible_rate=fp/(tp+fp) if tp+fp else None,
+           feasibility_precision=tp/(tp+fp) if tp+fp else None,
+           feasibility_recall=tp/(tp+fn) if tp+fn else None,
            exact_arm_sharing={r["design"]:r["lock_arm"] for r in rows},
            supported_case="DFlash K15, LongBench, 6.4 req/s, 0/1/2")
     for pred,actual in (("predicted_attainment","attainment"),("predicted_goodput","slo_goodput"),
@@ -83,7 +90,10 @@ def main():
     for name in ("selection","lock","scopes","execution","prior","out"):
         p.add_argument("--"+name,type=Path,required=True)
     a=p.parse_args()
-    predictions,rows,coverage=evaluate(read(a.lock),read(a.selection),
+    seal=read(a.lock)
+    if seal["deployment_selection_sha256"]!=digest(a.selection):
+        raise ValueError("The selection receipt does not match the sealed deployments.")
+    predictions,rows,coverage=evaluate(seal,read(a.selection),
         read(a.scopes)["deployments"],read(a.execution),read(a.prior))
     a.out.mkdir(parents=True)
     csv_write(a.out/"deployment_candidate_predictions.csv",predictions)

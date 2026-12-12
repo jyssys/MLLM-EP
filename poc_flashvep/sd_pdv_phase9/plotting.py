@@ -482,6 +482,37 @@ def serving_figures(out, raw, cohorts, locked):
              "DFlash K15 on two GPUs. A matched 640-request trace with about 199 seconds of arrivals. "
              "The test reuses held-out documents with a different arrival trace.")
 
+    four=[r for r in valid if r["scenario"]=="longbench_g4_short"]
+    if four:
+        fig,aa=plt.subplots(2,2,figsize=(11.1,7.1),layout="constrained")
+        options=grouped(four,"tag")
+        for i,(ax,metric,unit) in enumerate(zip(aa.ravel(),
+                ("slo_goodput","ttft_ms_p95","tpot_ms_p95","e2e_ms_p95"),
+                ("SLO goodput (requests/s)","TTFT p95 (ms)","TPOT p95 (ms/token)","End-to-end p95 (ms)"),
+                strict=True)):
+            hbars(ax,options,metric,unit,ticks=i%2==0)
+        fig.suptitle("Four-GPU scheduler and deployment comparison")
+        save(fig,out,"23_four_gpu_screening",
+             "DFlash K15, matched LongBench trace at 8 requests/s. Each bar uses one locked 128-request "
+             "start on GPUs 4–7. This short comparison does not establish sustainable capacity.")
+
+    confirmation=[r for r in valid if r["scenario"]=="longbench_g3_native_confirmation"]
+    if confirmation:
+        fig,aa=plt.subplots(1,2,figsize=(8.9,3.9),layout="constrained")
+        groups=grouped(confirmation,"tag")
+        for (tag,rows),color in zip(groups.items(),COLORS):
+            for ax,metric in zip(aa,("slo_goodput","e2e_ms_p95"),strict=True):
+                key=lambda r:int(r["arm"].split("_")[3])
+                paired=[(key(r),r[metric]) for r in sorted(rows,key=key)]
+                ax.plot(*zip(*paired,strict=True),marker="o",color=color,label=tag)
+        for ax,unit in zip(aa,("SLO goodput (requests/s)","End-to-end p95 (ms)"),strict=True):
+            ax.set(xlabel="Independent start group",ylabel=unit,xticks=[1,2,3])
+        aa[0].legend(frameon=False,fontsize=8)
+        fig.suptitle("Three-GPU Native Agg scheduler confirmation")
+        save(fig,out,"24_three_gpu_independent_starts",
+             "DFlash K15, 6.4 requests/s, 128 held-out requests per start. Within each group, all policies "
+             "use the same trace. Each point uses a separate server start.")
+
 
 def selection_figures(out, deployment, locked, oracle, choice_results):
     eligible=[r for r in locked if r["evidence"]=="LOCKED_HELDOUT_ONLINE" and r["scenario"]=="longbench_g3_q64"]
