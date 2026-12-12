@@ -278,6 +278,8 @@ def read_arm(folder):
                            for e in ("v_to_d","d_to_v"))
         if duration(l3)!=legacy_ceiling:
             rejected["legacy_edge_union_differs"]+=1
+        direction={e:ns_to_ms(sum(y[e]["noncommon_gap_ceiling_ns"] for y in cycles.values()))
+                   for e in ("v_to_d","d_to_v")} if cycles else {}
         known_gpu=ranges(own,VERIFY|TARGET)
         own_target_gpus={g for m in marks[req] if m["kind"] in VERIFY|TARGET for g in m["gpus"]}
         waiting=union(hr["blocking"]+hr["initial_block"])
@@ -351,6 +353,8 @@ def read_arm(folder):
                         y[e]["identified_remote_ns"] for y in cycles.values() for e in ("v_to_d","d_to_v")))
                                     if cycles and per_call else None,
                     dv_noncompute_boundary_ms=ns_to_ms(duration(l3)) if cycles else None,
+                    dv_v_to_d_noncompute_boundary_ms=direction.get("v_to_d"),
+                    dv_d_to_v_noncompute_boundary_ms=direction.get("d_to_v"),
                     noncompute_boundary_in_generation_ms=ns_to_ms(duration(intersect(l3,[stream]))) if cycles else None,
                     noncompute_boundary_in_e2e_ms=ns_to_ms(duration(intersect(l3,[request]))) if cycles else None,
                     remote_only_noncommon_gap_ceiling_ms=ns_to_ms(legacy_ceiling) if cycles else None,
@@ -499,7 +503,7 @@ def compare(local,remote):
                                      if compatible else None,
             matched_remote_verify_gpu_per_cycle_ms=ns_to_ms(sum(b["v_kernel_ns"] for _,b in compatible)/len(compatible))
                                       if compatible else None,
-            delta_e2e_ms=de,delta_generation_ms=dg,delta_tpot_ms=(
+            delta_ttft_ms=v["ttft_ms"]-u["ttft_ms"],delta_e2e_ms=de,delta_generation_ms=dg,delta_tpot_ms=(
                 v["tpot_ms"]-u["tpot_ms"] if u["tpot_ms"] is not None and v["tpot_ms"] is not None else None),
             gross_boundary_to_positive_generation_delta=gross/dg if gross is not None and dg>0 else None,
             matched_transition_to_positive_generation_delta=net/dg if net is not None and dg>0 else None,

@@ -98,11 +98,12 @@ def component_delta(rows):
     return table
 
 
-def summarize(accounted,run):
+def summarize(accounted,run,qualified=None):
     data=read(accounted/(run+".json"))
     all_rows=data["pairs"]
     matched=[x for x in all_rows if x["outputs_equal"]]
-    evidence=("QUALIFIED_PHYSICAL_PAIR" if data["qualified"] else "DIAGNOSTIC_PHYSICAL_PAIR")
+    passed=data["qualified"] and qualified is not False
+    evidence=("QUALIFIED_PHYSICAL_PAIR" if passed else "DIAGNOSTIC_PHYSICAL_PAIR")
     variants=[]
     for scope,rows in (("ALL_JOINED",all_rows),("FULL_TOKEN_EQUAL",matched)):
         base=dict(run=run,evidence=evidence,scope=scope,method=data["method"],k=data["k"],
@@ -153,11 +154,15 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--raw",type=Path,required=True)
     p.add_argument("--accounted",type=Path)
+    p.add_argument("--qualification",type=Path)
     p.add_argument("--run",action="append",required=True)
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     a.out.mkdir(parents=True)
-    stats=[r for name in a.run for r in summarize(a.accounted or a.raw/"accounted",name)]
+    release=({r["run"]:r["evidence"].startswith("QUALIFIED_") for r in read(a.qualification)}
+             if a.qualification else None)
+    stats=[r for name in a.run for r in summarize(a.accounted or a.raw/"accounted",name,
+           release.get(name,False) if release is not None else None)]
     write(a.out/"latency_attribution.json",stats)
     csv_write(a.out/"positive_gap_ratios.csv",
         [dict(run=r["run"],scope=r["scope"],evidence=r["evidence"],cost=k)|v

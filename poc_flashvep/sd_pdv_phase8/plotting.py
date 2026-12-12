@@ -61,7 +61,7 @@ def curve(ax,rows,x,xlabel,expected=(),note="",legend=True,styles="-"):
             padding=.045*(xx[-1]-xx[0])
             ax.set_xlim(xx[0]-padding,xx[-1]+padding)
         if len(xx)<=8:
-            ax.set_xticks(xx,[f"{v:g}" for v in xx])
+            ax.set_xticks(xx,[f"{v:.1f}" if x=="acceptance_percent" else f"{v:g}" for v in xx])
         ax.set_ylim(bottom=0)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(Y)
@@ -156,7 +156,10 @@ def plots_for_run(args):
     fig.suptitle("Cumulative boundary versus measured speculative progress")
     save(fig,args.out,"06_round_count","Points summarize observed round-count bins. "
          "Missing physical cycles are not extrapolated.")
-    draw_interaction(args.out,d["interaction"],{r["run"]:r for r in e})
+    contrasts=[d["interaction"],*(r for r in d.get("additional_factorials",[])
+                                    if r["factorial"].startswith("output_by"))]
+    shown=next((r for r in contrasts if r.get("contrast_ms")),contrasts[0])
+    draw_interaction(args.out,shown,{r["run"]:r for r in e})
     plotted=[r for r in e if r["evidence"] in QUAL and r["split"]=="screen"]
     matrix(args.out,"08_input_output_map","Input–output crossover",plotted,
            "input_tokens","output_tokens","Input tokens","Output tokens",
@@ -214,7 +217,9 @@ def draw_interaction(out,contrast,rows):
         aa[1].set_xticks([0],[f"{contrast['common_documents']} common documents"])
     else:
         empty(aa[1],"No qualified four-cell common-document contrast")
-    fig.suptitle("Output length by offered load")
+    low,high=contrast.get("low_qps"),contrast.get("high_qps")
+    qps=f" · {low:g} vs {high:g} req/s" if low is not None and high is not None else ""
+    fig.suptitle("Output length by offered load"+qps)
     save(fig,out,"07_interaction","The interaction uses only documents observed in all four qualified cells. "
          "It is not a transport-only effect.")
 
@@ -464,17 +469,20 @@ def sustained(out,e,serving):
         aa[0].legend(frameon=False,fontsize=7)
     else:
         empty(aa[0],"No sustained ordinary-serving receipt")
-    curve(aa[1],[r for r in e if r["workload"]=="w6"],"qps","Offered requests/s",[3.2,4.8,6.4],
-          "Qualified physical observations")
+    controls=[r for r in e if r["workload"]=="w6" and r["run"].endswith("_bi_kernel_only")]
+    curve(aa[1],controls,"qps","Offered requests/s",[3.2,4.8,6.4],
+          "Batch-invariant physical observations")
     fig.suptitle("Sustained LongBench load")
     save(fig,out,"16_sustained_longbench","Ordinary-serving goodput and physical costs come from separate cohorts. "
          "Hollow diamonds show the disjoint-source confirmation at 6.4 requests/s. "
+         "The physical panel uses the same batch-invariant profile protocol at all shown rates. "
          "Diagnostic profiles do not fill the qualified curve.")
 
 
 def long_input(args,e,serving):
     candidates=[r for r in e if r["workload"]=="i32k_o64"]
-    use=next((r for r in candidates if r["evidence"] in QUAL),None)
+    use=next((r for r in sorted(candidates,key=lambda row:row["qps"]!=.65)
+              if r["evidence"] in QUAL),None)
     fig,(service,ax)=plt.subplots(1,2,figsize=(10.8,4.05),layout="constrained")
     ordinary=[r for r in serving if r["run"]=="dflash_k15_32k64_serving"]
     if ordinary:
@@ -514,7 +522,7 @@ def long_input(args,e,serving):
         stacked(ax,["Native P/DV","Graph PV/D"],stack+[residual],
                 [k for k,_ in categories]+["Other classified time"],
                 ["#D2B1A7","#8095C7","#B9B7CC",BLUE,"#8DB4A6",DARK,GRAY,"#DDDDDD"],"Mean TTFT (ms)")
-        ax.set_title("Qualified paired physical profile")
+        ax.set_title(f"Qualified physical profile · {use['qps']:g} req/s")
     else:
         empty(ax,"No qualified 32K/64 profile. Diagnostic rows are in the CSV.")
     fig.suptitle("Long-input, short-output TTFT breakdown")
@@ -595,9 +603,9 @@ def k_mechanics(out,rows):
             points={r["k"]:r[key] for r in subset}
             if points:
                 kk=[7,15] if method=="dflash" else [3,5,7]
-                label=("DFlash" if method=="dflash" else "EAGLE3")+f" ({aspect(subset,'qps'):g} req/s)"
+                legend=("DFlash" if method=="dflash" else "EAGLE3")+f" ({aspect(subset,'qps'):g} req/s)"
                 ax.plot(kk,[points.get(k,np.nan) for k in kk],color=color,marker=symbol,
-                        label=label)
+                        label=legend)
         if ax.get_lines():
             ax.set(xlabel="Speculation length K",ylabel=label,xticks=[3,5,7,15])
             ax.legend(frameon=False,fontsize=7)
@@ -630,14 +638,19 @@ def main():
             ("Input tokens (Ki)","Output tokens","Offered requests/s","Acceptance (%)","Speculation K"),
             ("(a) Input length","(b) Output length","(c) Serving load","(d) Acceptance","(e) Speculation length")):
         rows=r[key] if key!="k" else [v for v in r[key] if v["method"]=="dflash"]
-        curve(ax,rows,x,label,expected=x_grid[key],note=title,
+        rate=aspect(rows,"qps")
+        suffix=f" · {rate:g} req/s" if rate is not None else ""
+        setting={"input":"DFlash K15 · 512 output tokens", "output":"DFlash K15 · 8K input",
+                 "load":"DFlash K15 · 8K/512", "acceptance":"DFlash K15 · 8K/512",
+                 "k":"DFlash · 8K/512"}[key]
+        curve(ax,rows,x,label,expected=x_grid[key],note=title+"\n"+setting+suffix,
               legend=key==legend_key,styles="None" if key=="acceptance" else "-")
     two_bars(axes[1,2],rep)
     axes[1,2].set_title("(f) Representative measured comparison"+
                         ("\n"+case_label(rep) if rep else ""),fontsize=8,wrap=True)
     fig.suptitle("Initial KV dependency and recurrent remote D/V boundaries")
     save(fig,a.out,"19_motivation_composite","Blue and red show matched request means. "
-         "Only qualified points appear. The representative bar uses separately registered evidence.")
+         "Blank positions have no qualified data. The representative bar uses separately registered evidence.")
 
 
 if __name__=="__main__":

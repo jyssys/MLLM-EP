@@ -16,12 +16,13 @@ UNMATCHED="QUALIFIED_PROFILES_UNMATCHED_BATCH"
 PAIRED_FIELDS=(
     "kv_raw_service_ms","kv_exposed_ms","kv_extended_ms","kv_payload_bytes",
     "dv_remote_noncompute_boundary_ms","dv_local_noncompute_boundary_ms",
-    "dv_paired_transition_difference_ms","delta_generation_ms","delta_e2e_ms","delta_tpot_ms",
+    "dv_paired_transition_difference_ms","delta_generation_ms","delta_e2e_ms","delta_ttft_ms","delta_tpot_ms",
     "matched_local_verify_gpu_per_cycle_ms","matched_remote_verify_gpu_per_cycle_ms",
     "local_unattributed_fraction","remote_unattributed_fraction",
 )
 REMOTE_FIELDS=(
     "dv_narrow_messages_ms","dv_identified_coordination_ms","dv_initial_remote_preparation_ms",
+    "dv_v_to_d_noncompute_boundary_ms","dv_d_to_v_noncompute_boundary_ms",
     "dv_initial_gpu_common_ms","dv_initial_observed_call_ms",
     "observed_initial_before_first_ms","observed_initial_after_first_ms",
     "noncompute_initial_before_first_ms","noncompute_initial_after_first_ms",
@@ -171,6 +172,8 @@ def paired_estimates(rows,base):
          if r["matched_local_verify_gpu_per_cycle_ms"] is not None else None)
     result["red_share_of_generation"]=ratio(common,red,lambda r:r["remote"]["generation_ms"])
     result["red_share_of_e2e"]=ratio(common,red,lambda r:r["remote"]["e2e_ms"])
+    for metric in ("ttft","tpot","generation","e2e"):
+        result["delta_"+metric+"_ci95_ms"]=document_ci(rows,lambda r:r.get("delta_"+metric+"_ms"))
     for window in ("ttft","generation","e2e"):
         result["identified_share_of_"+window]=ratio(common,
             lambda r:r["remote"].get("identified_in_"+window+"_ms"),
@@ -221,7 +224,7 @@ def bucket(rows,assign):
     return sorted(table.items())
 
 
-def collect_evidence(raw,measurements,accounted,correctness=()):
+def collect_evidence(raw,measurements,accounted,correctness=(),require_target_ar=False):
     estimates,qualifiers=[],[]
     requests,blocks,initial,gaps,edges=[],[],[],[],[]
     acceptance,rounds=[],[]
@@ -236,11 +239,14 @@ def collect_evidence(raw,measurements,accounted,correctness=()):
         d=read(f)
         rows=d.pop("pairs")
         valid_reference=not any(x["mismatches"] or x["ambiguous_target_reference"] for x in ar[run])
-        if not valid_reference:
+        full_reference=len(ar[run])==2 and all(x["fully_referenced"] for x in ar[run])
+        target_reason=("TARGET_AR_MISMATCH" if not valid_reference else
+                       "TARGET_AR_COVERAGE" if require_target_ar and not full_reference else None)
+        if target_reason:
             for row in rows:
-                row["evidence"]="DIAGNOSTIC_TARGET_AR_MISMATCH"
+                row["evidence"]="DIAGNOSTIC_"+target_reason
             for edge in d.get("matched_edges",[]):
-                edge["evidence"]="DIAGNOSTIC_TARGET_AR_MISMATCH"
+                edge["evidence"]="DIAGNOSTIC_"+target_reason
         edges.extend(dict(run=run,method=d["method"],k=d["k"],workload=d["workload"],qps=d["qps"])|row
                      for row in d.pop("matched_edges",[]))
         classic=common_rows(rows)
@@ -261,8 +267,8 @@ def collect_evidence(raw,measurements,accounted,correctness=()):
                   batch_invariant="--batch-invariant" in args,
                   warm_output_cap=d["remote"].get("cohort_contract",{}).get("warm_output_cap"),
                   observer_qualified=d["qualified"],evidence=label,
-                  target_AR_full_new_reference=len(ar[run])==2 and all(x["fully_referenced"] for x in ar[run]),
-                  target_AR_observed_mismatch=not valid_reference,
+                  target_AR_full_new_reference=full_reference,target_AR_evidence_reason=target_reason,
+                  target_AR_observed_mismatch=not valid_reference,target_AR_required=require_target_ar,
                   sustainable_scope=eligible_load(run,measurements),physical_pairs=len(rows),
                   arrival=args[args.index("--arrival")+1] if "--arrival" in args else None)
         remote=d["remote"]
@@ -442,15 +448,19 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--accounted",type=Path)
     p.add_argument("--correctness",type=Path)
+    p.add_argument("--require-target-ar",action="store_true")
     p.add_argument("--interaction",nargs=4,metavar=("SHORT_LOW","LONG_LOW","SHORT_HIGH","LONG_HIGH"))
     p.add_argument("--factorial",action="append",nargs=5,
                    metavar=("LABEL","CELL_A0_B0","CELL_A1_B0","CELL_A0_B1","CELL_A1_B1"),default=[])
     a=p.parse_args()
     if a.out.exists():
         p.error("Use a new summary directory.")
+    if a.require_target_ar and not a.correctness:
+        p.error("Pass the same-TP Target AR receipt for qualification.")
     measurements=collect(a.raw)
     estimates,qual,req,block,init,gap,edges,acc,rounds,by_run=collect_evidence(
-        a.raw,measurements,a.accounted or a.raw/"accounted",read(a.correctness) if a.correctness else ())
+        a.raw,measurements,a.accounted or a.raw/"accounted",read(a.correctness) if a.correctness else (),
+        require_target_ar=a.require_target_ar)
     input_rows=[r for r in estimates if r["run"].startswith("sweep_in_")]
     output_rows=[r for r in estimates if r["run"].startswith("sweep_out_")]
     load_rows=[r for r in estimates if r["run"].startswith("sweep_load_")]

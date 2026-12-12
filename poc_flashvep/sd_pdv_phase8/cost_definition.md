@@ -31,6 +31,9 @@ The red curve measures a gross remote transition. It is not a net
 latency penalty or a measurement of transport throughput.
 The matched transition difference uses the same request and physical
 batch shapes. It can contain different queueing and resume behavior.
+Use the two directional boundary columns for Verify-to-Draft and
+Draft-to-Verify. They sum to the legacy recurrent boundary on a
+qualified request. They do not give the direction of a DMA operation.
 Remote-only protocol operations have a stronger source-level basis.
 Neither quantity is a causal estimate of the whole serving gap.
 

@@ -42,7 +42,7 @@ python -B -m poc_flashvep.sd_pdv_phase8.correctness \
   --raw "$phase8_raw" --out "$phase8_output/correctness"
 python -B -m poc_flashvep.sd_pdv_phase8.summary \
   --raw "$phase8_raw" --accounted "$phase8_output/accounted" \
-  --correctness "$phase8_output/correctness/same_tp_reference.json" \
+  --correctness "$phase8_output/correctness/same_tp_reference.json" --require-target-ar \
   --out "$phase8_output/tables"
 /home/esjung/.venvs/looped-pd-abc/bin/python -B -m poc_flashvep.sd_pdv_phase8.plotting \
   --results "$phase8_output/tables/results.json" \
@@ -65,6 +65,8 @@ does not use a GPU profile to explain ordinary-serving latency.
 Use `attribution --accounted` for the physical account. It reports ratios
 of paired sums with positive latency-gap denominators. Other requests,
 including negative gaps, remain available in the full paired table.
+Pass `--qualification` with the release receipt to apply the same-TP
+Target AR gate to the attribution labels.
 
 Use `archive --raw --tables --figures --out` to build a compact release.
 It retains the raw file hashes and GPU use. Prompt and output token
