@@ -37,12 +37,12 @@ def gates(raw, out):
                 scope=f"Exact {'DFlash' if method=='dflash' else 'EAGLE3'} Natural EOS; TP1 workers")
     add(natural,run("gate_natural_dflash","pv_shared_ref"),"sass","pv_shared_ref","dflash",
         scope="Exact DFlash Natural EOS; TP1 workers")
-    for mode,layouts in (("load",("agg",)),("deadline",("agg","pd")),
+    for mode,layouts in (("load",("agg","pd")),("deadline",("agg","pd")),
                           ("aggregate",("agg","pd","pv_shared_ref")),
                           ("prefill",("agg","pd","pv_shared_ref"))):
         for layout in layouts:
             suffix="native" if mode=="prefill" and layout!="pv_shared_ref" else "natural"
-            name="gate_dflash_"+mode+"_"+suffix
+            name="gate_dflash_load_pd" if mode=="load" and layout=="pd" else "gate_dflash_"+mode+"_"+suffix
             add(natural,run(name,layout),mode,layout,"dflash",
                 scope="Exact DFlash Natural EOS; TP1 workers")
     for mode in ("deadline","aggregate","prefill"):
@@ -75,12 +75,12 @@ def comparisons(raw, out, agenda, links):
         return run(name,arm["layouts"],arm["workloads"].split(":")[0])
 
     def compare(name,left,right,ablation=False):
-        if left and right and left!=right:
+        if left in arms and right in arms and left!=right:
             if arms[left]["gpus"]!=arms[right]["gpus"]:
                 raise ValueError("Do not pair different physical GPU sets.")
             specs.append(dict(name=name,left=endpoint(left),right=endpoint(right),ablation=ablation))
 
-    native,graph = links["deployments"],links["graph"]
+    native,graph = links.get("deployments",{}),links.get("graph",{})
     for layout in ("agg","pd"):
         ours=native.get(layout+"_sass")
         for mode in ("s1","s2","load","deadline","aggregate"):
@@ -106,11 +106,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--raw",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
-    p.add_argument("--agenda-dir",type=Path)
+    p.add_argument("--agenda-dir",type=Path,action="append",default=[])
     a=p.parse_args()
     gates(a.raw,a.out)
     if a.agenda_dir:
-        comparisons(a.raw,a.out,read(a.agenda_dir/"agenda.json"),read(a.agenda_dir/"scopes.json"))
+        arms, scope = [], {}
+        for directory in a.agenda_dir:
+            arms.extend(read(directory/"agenda.json"))
+            for key,value in read(directory/"scopes.json").items():
+                scope.setdefault(key,{}).update(value)
+        comparisons(a.raw,a.out,arms,scope)
 
 
 if __name__=="__main__":

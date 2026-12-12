@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import re
 
 from ..pd_prefill_acceleration_composability.benchmark import request_metrics
 from ..sd_pdv_phase7.common import digest, fingerprint, read, write
@@ -11,7 +12,7 @@ from ..sd_pdv_phase7.evaluation import csv_write
 from ..sd_pdv_phase8.accounting import same_logical_request
 from ..sd_pdv_phase8.online_pair import join, summarize
 from ..sd_pdv_phase8.serving import summarize as serving_metrics
-from ..sd_pdv_phase8.summary import stats
+from ..sd_pdv_phase8.summary import document_ci, stats
 
 
 def flag(argv, key, default):
@@ -150,6 +151,37 @@ def analyze(raw, trace=False, *, prefixes=()):
     return serving, decisions, predictions, commits, batches, request_actions, errors
 
 
+def protocol_diagnostics(raw):
+    """Keep Target adapter host counters separate from physical boundaries."""
+    counter = re.compile(r"SD4 shared Target lane=(\d+) batches=(\d+) "
+                         r"cpu_payload_bytes=(\d+) peer_payload_bytes=(\d+) host_wait_s=([\d.]+)")
+    rows = []
+    for path in sorted((raw/"runs").glob("*/2pv_1d/agg-*.log")):
+        previous = None
+        with path.open(encoding="utf-8",errors="replace") as stream:
+            for line in stream:
+                match = counter.search(line)
+                if not match:
+                    continue
+                lane, stop, cpu, peer = map(int,match.groups()[:4])
+                wall=float(match.group(5))
+                current=(stop,cpu,peer,wall)
+                if previous is not None:
+                    start,a,b,t=previous
+                    count=stop-start
+                    if count>0 and min(cpu-a,peer-b,wall-t)>=0:
+                        rows.append(dict(source=str(path.relative_to(raw)),lane=lane,
+                             batches_first_exclusive=start,batches_last_inclusive=stop,
+                             counted_batches=count,cpu_payload_bytes=cpu-a,peer_payload_bytes=peer-b,
+                             target_adapter_host_ms=(wall-t)*1000.,
+                             target_adapter_host_ms_per_batch=(wall-t)*1000./count,
+                             evidence="DIAGNOSTIC_TARGET_ADAPTER_HOST_COUNTER",
+                             scope="May include warmup, GPU work, actor queue, and transfer. "
+                                   "Cannot assign an interval to a request or pure communication."))
+                previous=current
+    return rows
+
+
 def correctness(reference, candidate, *, same_arrival=True):
     a, b = read(reference), read(candidate)
     rows_a, rows_b = a["rows"], b["rows"]
@@ -248,6 +280,7 @@ def main():
         ("budget_timeline",[{k:r.get(k) for k in ("run","layout","qps","gpu","seconds_from_first_arrival",
           "cap","global_cap","prompt_rows","verify_rows","reason")} for r in dec]),
         ("mixed_batch_accounting",table_summary(bat)), ("observed_iterations",bat),
+        ("target_dependency_windows",protocol_diagnostics(a.raw)),
     ):
         csv_write(a.out/(name+".csv"), rows or [dict(evidence="UNMEASURED")])
     scores,ablation = [],[]
@@ -258,7 +291,19 @@ def main():
                 scores.append(spec | dict(evidence="UNMEASURED"))
                 continue
             paired = join(read(l),read(r))
+            left_metrics,right_metrics = (serving_metrics(f,a.raw) for f in (l,r))
+            quantities = ("slo_goodput","attainment","ttft_ms_p95","tpot_ms_p95",
+                          "e2e_ms_p95","request_burst_p95_ms_p95","output_tok_s")
+            aggregate_changes = {}
+            for metric in quantities:
+                x,y=left_metrics.get(metric),right_metrics.get(metric)
+                if x is not None and y is not None:
+                    aggregate_changes[metric]=dict(reference=x,candidate=y,difference=y-x,
+                                                    relative=(y/x-1) if x>0 else None)
             row = spec | dict(evidence="MATCHED_ONLINE_NO_PHYSICAL_ATTRIBUTION",
+                              aggregate_changes=aggregate_changes,
+                              paired_attainment_delta_ci95=document_ci(paired,lambda r:
+                                  float(not r["remote_failures"])-float(not r["local_failures"])),
                               summaries=summarize(paired))
             scores.append(row)
             if spec.get("ablation"):

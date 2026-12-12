@@ -37,10 +37,34 @@ def make(paths, split, excluded, out, n, warm, seed):
         unique=len(unique),warm=warm,n=n,split=split,source_checksums={str(f):digest(f) for f in [*paths,*excluded]}))
 
 
+def single(path, excluded, out, n, warm, seed):
+    """Keep the controlled test's warm documents out of its measured rows."""
+    bank=read(path)
+    sources={origin(r) for f in excluded for r in read(f)["rows"]}
+    hashes={r["prompt_sha256"] for f in excluded for r in read(f)["rows"]}
+    unique={}
+    for row in bank["rows"]:
+        k=origin(row)
+        if k not in sources and row["prompt_sha256"] not in hashes:
+            unique.setdefault(k,row | dict(document_group=k))
+    rows=sorted(unique.values(),key=lambda r:stable_rank(seed,r["document_group"]))
+    if len(rows)<warm+16:
+        raise ValueError("Too few unseen documents for independent warm and measured subsets.")
+    parent=out/"unique"/f"{bank['workload']}.confirm.json"
+    write(parent,bank | dict(rows=rows,construction="Reused held-out documents; no warm/test overlap."),
+          compact=True)
+    target=out/parent.name
+    frozen_bank(parent,target,n,warm,seed)
+    write(out/"input_receipt.json",dict(bank=str(target),bank_sha256=digest(target),warm=warm,n=n,
+          unique_measured=len(rows)-warm,split="confirm",
+          source_checksums={str(f):digest(f) for f in [path,*excluded]}))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--left",type=Path,required=True)
-    p.add_argument("--right",type=Path,required=True)
+    p.add_argument("--left",type=Path)
+    p.add_argument("--right",type=Path)
+    p.add_argument("--single",type=Path)
     p.add_argument("--exclude",type=Path,action="append",default=[])
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--split",choices=("screen","confirm"),required=True)
@@ -48,7 +72,12 @@ def main():
     p.add_argument("--warm",type=int,default=12)
     p.add_argument("--seed",type=int,default=654960)
     a=p.parse_args()
-    make([a.left,a.right],a.split,a.exclude,a.out,a.n,a.warm,a.seed)
+    if a.single and not (a.left or a.right) and a.split=="confirm":
+        single(a.single,a.exclude,a.out,a.n,a.warm,a.seed)
+    elif a.left and a.right and not a.single:
+        make([a.left,a.right],a.split,a.exclude,a.out,a.n,a.warm,a.seed)
+    else:
+        p.error("Use both mixed inputs or one previously held-out controlled bank.")
 
 
 if __name__=="__main__":

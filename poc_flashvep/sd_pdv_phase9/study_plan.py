@@ -144,6 +144,9 @@ def graph_runs(agenda, contract):
             name=agenda.add("longbench_graph",case,"graph_"+key,gpu,"dflash",15,contract,record)
         names[key]=name
         unique.append((config,name))
+    for key,record in (("prefill",picked["prefill"]),("aggregate",picked["aggregate"]),
+                       ("sass_matched",picked["sass_matched"])):
+        agenda.add("graph_sustained_repeat",case,"graph_repeat_"+key,gpu,"dflash",15,contract,record)
     return names
 
 
@@ -164,7 +167,11 @@ def two_gpu(agenda, controlled_bank, mixed_bank):
         matrix.append(("medium_"+method,method,k,medium,arms))
     mixed=inputs(mixed_bank,3.0,128,654962,arrival="bursty")
     mix=agenda.developmental(2,("dev_mixed_",),"dflash",15,3.0,"w6")
-    mixes={m:best_development(mix,"agg",{m}) for m in ("native","prefill","deadline","aggregate","sass")}
+    mixes={"native":variant("agg","native"),
+           "static":best_development(mix,"agg",{"native"}),
+           **{m:best_development(mix,"agg",{m}) for m in ("prefill","deadline","aggregate","sass")}}
+    if canonical(mixes["static"])==canonical(mixes["native"]):
+        del mixes["static"]
     matrix.append(("mixed_dflash","dflash",15,mixed,mixes))
     for work,method,k,contract,arms in matrix:
         for mode,rec in arms.items():
@@ -193,6 +200,20 @@ def four_gpu(agenda, main):
                    contract,variant(layout,mode,prior=.15))
 
 
+def native_confirmation(agenda, main):
+    """Three independent server starts for the primary same-layout contrast."""
+    table=agenda.developmental(3,("dev_natural_","dev_longbench_native_"),"dflash",15,6.4,"w6")
+    contract=main | dict(n=128)
+    controls={m:best_development(table,"agg",allowed) for m,allowed in (
+        ("static",{"native","prefill"}),("aggregate",{"aggregate"}),("sass",{"sass"}))}
+    for repeat in range(1,4):
+        # Reverse execution order on the second start to vary run order.
+        order=list(controls.items())
+        for name,record in reversed(order) if repeat==2 else order:
+            agenda.add("native_confirmation","longbench_g3_native_confirmation",
+                       f"confirm_native_{repeat}_{name}","0,1,2","dflash",15,contract,record)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--raw",type=Path,required=True)
@@ -214,6 +235,7 @@ def main():
         agenda=Agenda(a.raw,analyze(a.raw)[0])
         deployments=selected_runs(agenda,read(a.selection),contract)
         graph=graph_runs(agenda,contract)
+        native_confirmation(agenda,contract)
         ablations(agenda,contract)
         four_gpu(agenda,contract)
     else:

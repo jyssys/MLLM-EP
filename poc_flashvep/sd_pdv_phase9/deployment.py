@@ -4,7 +4,7 @@ import argparse
 from copy import deepcopy
 from pathlib import Path
 from statistics import median
-from time import time
+from time import perf_counter, time
 
 import numpy as np
 
@@ -114,6 +114,7 @@ def select(rows):
 
 
 def freeze(raw, inputs, prior, qualified_current):
+    start=perf_counter()
     observed, *_ = analyze(raw)
     if any(r["holdout"] for r in observed):
         raise ValueError("Freeze the selection before any held-out outcomes exist.")
@@ -139,12 +140,14 @@ def freeze(raw, inputs, prior, qualified_current):
             picks[key]=config_record(key,table)|adjusted(f,base,variant,inputs)
     if not picks:
         raise ValueError("No registered configurations with matched development evidence.")
-    existing = {k:v for k,v in table.items() if k[0] in forecast}
+    existing = {k:v for k,v in table.items() if k[0] in forecast
+                and (k[1]=="native" or (k[0],k[1]) in qualified_current)}
     m1 = prior["predictions"]["best_effort"]
     sass = [v for k,v in picks.items() if k[1]=="sass"]
     deadline = [v for k,v in picks.items() if k[1] in {"load","aggregate","deadline"}]
     naive = [v for k,v in picks.items() if k[1] in {"native","prefill"}]
     return dict(epoch=time(), input_fingerprint=fingerprint(inputs), test_bank_sha256=inputs["bank_sha256"],
+                selection_wall_s=perf_counter()-start, development_cohorts=len(filtered),
                 baseline_static=config_record(tune_static(existing),table),
                 fixed_m1=dict(layout=m1,policy="native",batch_tokens=8192,prefill_cap=None),
                 worker_only=config_record(tune_static({k:v for k,v in existing.items() if k[0]!="agg"}),table),

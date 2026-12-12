@@ -21,6 +21,7 @@ CONTRACT_KEYS = ("gpus","method","k","layouts","workloads","seed","arrival","n",
 def seal(raw, agenda, selection):
     sources = {k:sha256((Path(__file__).parent/k).read_bytes()).hexdigest() for k in FILES}
     arms={}
+    bank_contracts={}
     for sketch in agenda:
         if not sketch["name"].startswith("test_") or sketch["name"] in arms:
             raise ValueError("Held-out arm names must be unique and use the test_ prefix.")
@@ -29,14 +30,16 @@ def seal(raw, agenda, selection):
         config = Config(**sketch["policy_config"])
         require = dict(zip(CONTRACT_KEYS,(str(sketch[k]) for k in CONTRACT_KEYS),strict=True))
         bank = Path(sketch["bank"])
-        if digest(bank)!=sketch["bank_sha256"]:
+        if bank not in bank_contracts:
+            bank_contracts[bank]=digest(bank),len(read(bank)["rows"])
+        bank_sha,size = bank_contracts[bank]
+        if bank_sha!=sketch["bank_sha256"]:
             raise ValueError("A test bank differs from its input seal.")
         work = require["workloads"].split(":")
         if (len(work)!=2 or "," in require["workloads"] or
                 bank.name!=f"{work[0]}.{require['split']}.json"):
             raise ValueError("Register a single workload and its exact test bank.")
-        bank_data = read(bank)
-        if len(bank_data["rows"]) < int(require["n"])+int(require["warm"]):
+        if size < int(require["n"])+int(require["warm"]):
             raise ValueError("The frozen bank does not cover its warm and measured request counts.")
         arr = scheduled(int(require["n"]),float(require["workloads"].split(":")[1]),
                         require["arrival"],int(require["seed"]))

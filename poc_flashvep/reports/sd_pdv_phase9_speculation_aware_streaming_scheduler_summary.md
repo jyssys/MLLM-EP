@@ -10,6 +10,10 @@ Phase VIII의 2GPU DFlash K15 held-out 실측에서 초기 KV는 평균 63.123 m
 
 모델은 Qwen3-8B, DFlash, EAGLE3의 이전 checkpoint로 고정했다. Runtime은 vLLM 0.32.0+cu129 V2, PyTorch 2.13.0+cu129, NIXL 1.4.1 및 BF16이다. Chunked Prefill과 CUDA Graph를 유지했다. Core 비교는 APC OFF다. 아래 일반 서빙과 Batch-invariant 정합성 검증은 다른 결과다.
 
+개발과 held-out을 나눴다. 기본 SLO는 TTFT 5 s, TPOT 33 ms/token, 요청별 positive burst-gap p95 150 ms, 그리고 완료 기한 `5 s + 최대 출력 토큰 × 33 ms`다. 정상 완료와 joint attainment 90%가 필요하다. 실패와 미완료도 분모에 둔다. Goodput의 분모는 첫 예정 도착부터 마지막 완료까지다.
+
+새 Scheduler의 이득을 주장하려면 S1/S2, S4 및 S5와 비교한다. TTFT p95 또는 E2E p95가 5% 넘게 늘거나 토큰 처리량이 5% 넘게 줄면 별도 절충으로 표시한다. 전체 SLO 개선만으로 이 절충을 숨기지 않는다. TPOT와 burst gap도 각각 평가한다. 이는 held-out 실행 전의 판정 기준이다.
+
 ## Track A — Prefill admission과 관측 경계
 
 설치된 Native `long_prefill_token_threshold`는 요청 하나의 chunk를 제한한다. 같은 iteration의 전체 Prefill 예산과 같지 않다. 새 훅은 Native KV 할당 전에 실제 prompt 위치만 별도로 제한한다. 이 실험에서는 CUDA Graph의 정적 최대 토큰 예산을 유지할 수 있다.
@@ -33,6 +37,8 @@ Target CUDA 이벤트는 통신 및 요청별 GPU kernel time과 별도다. GPU 
 
 Graph PV/D Prefill cap 2,048의 무계측/표본/무계측에서 각 arm은 256/256건을 완료했다. SLO 통과는 각각 242, 243, 241건이었다. 절대값 기준 최대 observer 변화는 3.86%였다. 최대 Clean drift는 2.23%였다. 시간 기준은 통과했다. 그러나 첫 Clean과 전체 출력 토큰이 같은 쌍은 표본 실행 174/256건, 둘째 Clean 168/256건이었다. 따라서 일반 모드의 CUDA 표본은 진단 자료다. 완전한 요청별 물리 비용 분해도 아니다.
 
+다른 Batch-invariant 대조는 QPS 4.8에서 수행했다. 같은 Prefill cap을 사용했다. 무계측 기준과 표본·둘째 무계측의 전 출력은 각각 256/256건이 일치했다. 최대 observer 변화는 2.20%였다. 최대 Clean drift는 3.80%였다. 두 시간 관문을 모두 통과했다. CUDA stream span 중앙값은 mixed 37개에서 86.719 ms, generation-only 26개에서 20.717 ms였다. 두 집단의 배치 작업량은 다르다. 이 표본은 특정 CUDA 실행 구간의 적격 측정이다. 요청별 TTFT/E2E closure 또는 D/V 물리 전환 비용을 제공하지 않는다.
+
 초기 P/V 엄격 분리 대조는 일시 중단했다. 대기 prompt가 실행 슬롯을 얻을 수 없는데 prompt-only 차례를 강제했다. 이 판단은 generation과 Prefill을 모두 막았다. 실제 스케줄러 접점의 재현 테스트가 수정 전 실패했다. 수정 후 슬롯이 찼을 때 generation을 계속 허용했다. 같은 부하의 재실행에서 128/128건이 완료됐다. SLO는 44/128건이 통과했다. TPOT p95는 184.398 ms/token이었다. 엄격 분리 자체는 이 개발 조건에서 성능 개선이 아니다.
 
 ## Track B — 실제 스케줄러와 정합성
@@ -41,7 +47,7 @@ SASS는 두 동작을 제어한다. Running generation의 순서를 정한다. �
 
 S4는 지난 commit과 deadline을 쓴다. S5는 이전 배치에서 관측한 총 dispatch-to-result 비용을 추가한다. S6는 K와 진행량을 사용한다. 세 정책은 같은 admission 및 aging 제어를 사용한다. User-visible emission을 버퍼링하지 않는다. 샘플러, KV ownership, EOS, rejection 경로는 Native에 남긴다. [구현과 제어점](../sd_pdv_phase9/scheduler_design.md)을 참조한다.
 
-DFlash K15, 3GPU Agg, QPS 6.4 개발 trace에서 SASS는 표본 iteration 270개 중 14개에서 실제 running 순서를 바꿨다. 이 수는 선택한 요청 집합의 변화와 같지 않다. 같은 SASS 상태에서 S5 cap을 별도로 계산한 그림자 대조에서는 15/270개의 cap이 달랐다. 이는 같은 입력 상태에 대한 정책 비교다. 다른 정책으로 실제 실행한 결과가 아니다. Native 2P/1DV의 그림자 차이는 1/97개였다. Graph 2PV/1D는 해당 초기 설정에서 0/94개였다.
+DFlash K15, 3GPU Agg, QPS 6.4 개발 trace에서 SASS는 표본 iteration 270개 중 14개에서 실제 running 순서를 바꿨다. 이 수는 선택한 요청 집합의 변화와 같지 않다. 같은 SASS 상태에서 S5 cap을 별도로 계산한 그림자 대조에서는 15/270개의 cap이 달랐다. 3/270개에서는 실제 실행한 Prefill 위치 수가 그 S5 cap보다 컸다. 이는 같은 입력 상태에 대한 정책 비교다. 다른 정책으로 실제 실행한 결과가 아니다. Native 2P/1DV의 cap 차이는 1/97개였다. Prefill cap을 2,048로 맞춘 Graph 2PV/1D에서는 9/96개였다. 그중 4개에서 실제 실행한 Prefill 위치 수가 S5 cap을 넘었다. 초기 Graph 설정의 S5 그림자 값은 수집하지 않았다.
 
 동일 Agg 개발 대조에서 SASS 정책 계산의 표본 중앙값은 78.65 µs였다. S5는 73.12 µs였다. SASS의 표본에는 270개, S5의 표본에는 271개의 nonempty iteration이 있었다. 계산 시간에는 상태 읽기, 우선순위 계획 및 admission 선택이 들어간다. 전체 serving CPU 또는 사용자 latency에 대한 overhead로 해석하지 않는다.
 
@@ -56,6 +62,17 @@ DFlash의 세 배치에서 취소도 검증했다. 각 배치에서 한 스트�
 새 입력에서 동결 M1은 Agg를 예측 선택했다. M1이 예측한 Agg 및 2P/1DV goodput은 각각 5.898 및 6.038 req/s였다. 차이는 M1의 5% tie-break 범위 안에 있었다. M1은 낮은 예측 TTFT를 선택 기준으로 사용했다. 이 값은 입력 기반 예측이며 실제 held-out 성능이 아니다.
 
 새 선택기는 같은 Native 배치의 개발 대조로 M1의 추정을 보정한다. 정적 8,192-token 기준선과 다른 정책의 차이를 사용한다. 적격 후보의 차이가 5% 안이면 예측 TTFT가 낮은 후보를 고른다. Graph PV/D, Verify cap 실험 및 observer 대조는 이 보정에 들어가지 않는다. 원래 집계에서는 Native 후보가 아닌 PV/D 대조가 같은 키를 사용할 때 fitting이 중단됐다. 회귀 테스트로 다시 만들었다. 후보 집합을 먼저 제한하도록 수정했다. 이 수정은 serving 정책이나 측정값을 변경하지 않았다.
+
+새 LongBench trace는 1,280건을 205.665초 동안 도착시키도록 고정했다. Warm-up 12건과 평가 원문 60개의 문서는 분리했다. 개발 cohort 22개를 사용한 공동 선택기는 M1과 같은 Agg DP3, Native 8,192를 선택했다. 이 배치의 예측 attainment는 95.83%였다. 예측 goodput은 5.898 req/s였다. SASS로 제한하면 Agg DP3를 골랐다. 이 경우 예측 attainment는 97.40%, goodput은 5.994 req/s였다. 두 예측 goodput은 5% 이내다. 공동 선택에서 사용한 예측 TTFT p95는 Native 790.228 ms와 SASS 816.565 ms였다. 이 선택은 첫 최종 서버를 실행하기 전에 봉인했다.
+
+| 봉인된 선택 | 실제 실행할 구성 |
+|---|---|
+| 이전 M1 및 공동 선택 D6 | Agg DP3, Native global 8,192 |
+| D5 일반 스케줄러 | Agg DP3, S4 |
+| M1 배치를 고정한 SASS | Agg DP3, S6 |
+| P/DV만 허용한 튜닝 | 2P/1DV, Native global 4,096 |
+
+같은 구성을 고른 정책은 같은 실제 실행을 공유한다. 이를 독립 두 실행으로 세지 않는다.
 
 ## 관련 연구
 
