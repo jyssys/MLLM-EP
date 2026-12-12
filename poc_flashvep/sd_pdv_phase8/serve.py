@@ -1,6 +1,7 @@
 """Use the Phase VI serving path with additional remote-only event tags."""
 
 from hashlib import sha256
+import os
 from pathlib import Path
 import sys
 from unittest.mock import patch
@@ -28,6 +29,7 @@ def main():
                     fp.write(payload)
             write(out/"phase8_observer.json",dict(argv=sys.argv,
                 scope="REMOTE_ONLY_PACKING_TAGS",
+                feature_view_marks=os.environ.get("SD8_FEATURE_VIEW_MARKS")=="1",
                 source_sha256={name:sha256(payload).hexdigest() for name,payload in sources.items()}))
 
 

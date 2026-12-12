@@ -21,6 +21,7 @@ from .intervals import duration, intersect, partition, subtract, union
 EXTRA_GPU={
     "SD8_REMOTE_CONTROL_PACK","SD8_REMOTE_CONTROL_UNPACK","PACK_CONTROL_D2H",
     "PROPOSAL_H2D","PROPOSAL_D2H","FEATURE_PEER_COPY",
+    "SD8_REMOTE_FEATURE_VIEW_WRITE","SD8_REMOTE_PEER_PACK",
 }
 VERIFY={"V"}
 TARGET={"P","MIX","AR","SAMPLE","ACCEPT","D_FEATURE","ROLLBACK","KV","POSTPROCESS","SCHED_INPUT"}
@@ -263,7 +264,8 @@ def read_arm(folder):
             and waiting and m["end"]>lo_wait and m["start"]<hi_wait
             for a,b in m["ranges"])
         classes=(("verification_gpu",ranges(own,VERIFY)),
-                 ("other_common_target_gpu",ranges(own,TARGET)),
+                 ("mixed_target_gpu",ranges(own,{"MIX"})),
+                 ("other_common_target_gpu",ranges(own,TARGET-{"MIX"})),
                  ("normal_draft_gpu",ranges(own,DRAFT)),
                  ("tagged_remote_operation",tagged_all),("other_request_target_activity",other_active))
         largest=max(((to_ns(a),to_ns(b)) for a,b in zip(row["token_times"],row["token_times"][1:])
@@ -282,6 +284,16 @@ def read_arm(folder):
         initial_window=hr["initial"]
         initial_block=hr["initial_block"]
         initial_protocol=intersect(explicit,initial_window)
+        initial_staging={
+            field:ns_to_ms(duration(intersect(initial_window,union(
+                interval for x in extras if x["label"] in labels for interval in x["ranges"]))))
+            for field,labels in (
+                ("feature_view_write",{"SD8_REMOTE_FEATURE_VIEW_WRITE"}),
+                ("peer_pack",{"SD8_REMOTE_PEER_PACK"}),
+                ("feature_copy",{"FEATURE_PEER_COPY"}),
+            )
+            if initial_window and any(x["label"] in labels for x in extras)
+        }
         stream=(first,to_ns(row["token_times"][-1]))
         sample=dict(ordinal=ordinal,document=fingerprint(origin(row)),
                     input_tokens=row["input_tokens"],output_tokens=len(row["output_ids"]),
@@ -320,6 +332,7 @@ def read_arm(folder):
                     dv_additional_remote_gpu_work_ms=ns_to_ms(duration(gpu_ext)) if extras else None,
                     remote_tagged_kernel_service_ms=ns_to_ms(duration(gpu_ops)) if gpu_ops else None,
                     remote_tagged_dma_service_ms=ns_to_ms(duration(tagged_copy)) if tagged_copy else None,
+                    initial_tagged_staging_ms=initial_staging,
                     tagged_peer_copy_records=sum(v["peer_records"] for v in extras) if extras else None,
                     peer_sender_event_wait_ms=ns_to_ms(rr.get("remote_sender_event_wait_ns")),
                     dv_additional_external_coordination_ms=ns_to_ms(duration(host_ext)) if per_call else None,
@@ -388,6 +401,7 @@ def compare(local,remote):
                           for r,s in zip(a["rows"],b["rows"],strict=True))
     equivalent=ma["phase8_gate"] and mb["phase8_gate"] and equality["passed"] and arrival_match
     rows=[]
+    matched_edges=[]
     removed=Counter()
     for i in sorted(aa.keys()&bb.keys()):
         u,x=aa[i]
@@ -406,6 +420,17 @@ def compare(local,remote):
                         for t in ("v_to_d","d_to_v"))
         evidence=("QUALIFIED_MATCHED_PHYSICAL_EDGES" if compatible
                   else "QUALIFIED_PROFILES_UNMATCHED_BATCH") if equivalent else "DIAGNOSTIC"
+        for xedge,yedge in compatible:
+            for side,edge in (("local",xedge),("remote",yedge)):
+                matched_edges.append(dict(ordinal=i,role=side,evidence=evidence,
+                    document=u["document"],context_position=edge["context_position"],
+                    committed_progress=edge["committed_progress"],shape=edge["shape"],
+                    v_kernel_ms=ns_to_ms(edge["v_kernel_ns"]),d_kernel_ms=ns_to_ms(edge["d_kernel_ns"]),
+                    v_to_d_gap_ms=ns_to_ms(edge["v_to_d"]["gap_ns"]),
+                    d_to_v_gap_ms=ns_to_ms(edge["d_to_v"]["gap_ns"]),
+                    v_to_d_noncompute_ms=ns_to_ms(edge["v_to_d"]["noncommon_gap_ceiling_ns"]),
+                    d_to_v_noncompute_ms=ns_to_ms(edge["d_to_v"]["noncommon_gap_ceiling_ns"]),
+                    physical_uuids=edge["physical"]))
         dg=v["generation_ms"]-u["generation_ms"]
         de=v["e2e_ms"]-u["e2e_ms"]
         gross=v["dv_noncompute_boundary_ms"]
@@ -435,7 +460,7 @@ def compare(local,remote):
                 local=ma,remote=mb,full_token_gate=equality,qualified=bool(equivalent),
                 matched_schedule_within_2us=arrival_match,
                 capacity_scope="serving eligibility and sustainable load scored separately",
-                rejected_pairs=dict(removed),pairs=rows)
+                rejected_pairs=dict(removed),pairs=rows,matched_edges=matched_edges)
 
 
 def main():

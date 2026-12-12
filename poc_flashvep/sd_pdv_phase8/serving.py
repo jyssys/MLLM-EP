@@ -1,11 +1,13 @@
 """Summarize measured serving loads without inferring capacity from completion."""
 
 import argparse
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
 
-from ..sd_pdv_phase7.common import read, write
+from ..sd_pdv_phase3.reporting import reasons
+from ..sd_pdv_phase7.common import origin, read, write
 from ..sd_pdv_phase7.evaluation import csv_write
 
 
@@ -26,6 +28,44 @@ def load_stats(data):
                   achieved_steady_req_s=float(throughput),mean_outstanding=float(np.mean(q)),
                   p95_outstanding=float(np.quantile(q,.95)),steady_sample_range_s=[lo-a[0],hi-a[0]])
     return result
+
+
+def utilization(memory, rows):
+    if not memory:
+        return None
+    start,end=rows[0]["scheduled"],rows[-1]["scheduled"]
+    by_device=defaultdict(list)
+    for s in memory["rows"]:
+        if start<=s["monotonic"]<=end:
+            by_device[s["gpu"]].append(s)
+    return {gpu:dict(samples=len(samples),
+                     peak_memory_bytes=max(s["memory_used_bytes"] for s in samples),
+                     mean_nvml_gpu_util_pct=float(np.mean([s["nvml_util_gpu"] for s in samples])))
+            for gpu,samples in by_device.items()}
+
+
+def worker_queues(data):
+    by_role=defaultdict(list)
+    interval=data["rows"][-1]["scheduled"]-data["rows"][0]["scheduled"]
+    zero=data["rows"][0]["scheduled"]
+    skipped=0
+    for sample in data.get("queue",[]):
+        if not sample or not all("lines" in s and "time" in s and "role" in s for s in sample):
+            skipped+=1
+            continue
+        summed=defaultdict(list)
+        for s in sample:
+            waiting=[line for line in s["lines"] if line.startswith("vllm:num_requests_waiting{")]
+            if waiting:
+                summed[s["role"]].append((s["time"]-zero,sum(float(x.rsplit(" ",1)[1]) for x in waiting)))
+        for role, values in summed.items():
+            by_role[role].append((min(t for t,_ in values),sum(n for _,n in values)))
+    out={}
+    for role,values in by_role.items():
+        steady=[(t,n) for t,n in values if .20*interval<=t<=.85*interval]
+        out[role]=dict(samples=len(values),peak=max(n for _,n in values),
+                       slope_req_s=float(np.polyfit(*np.asarray(steady).T,1)[0]) if len(steady)>=5 else None)
+    return out,skipped
 
 
 def summarize(path,raw):
@@ -58,6 +98,12 @@ def summarize(path,raw):
            for q in ("p50","p95","p99") if isinstance(a["summary"].get(k),dict)}
     gpu_file=path.parent/"device_memory.json"
     memory=read(gpu_file) if gpu_file.is_file() else None
+    failures=[reasons(r) for r in a["rows"]]
+    failure_counts=dict(Counter(k for group in failures for k in group))
+    quarters=[dict(offered=len(ids),slo_pass=sum(not failures[i] for i in ids),
+                   completed=sum(a["rows"][i]["status"]=="OK" for i in ids))
+              for ids in np.array_split(np.arange(offered),4)] if offered>=128 else None
+    by_worker,skips=worker_queues(a)
     return dict(run=root.name,layout=path.parent.name,workload=a["workload"],method=a["method"],k=a["k"],
                 qps=a["qps"],part=phase,source=str(path.relative_to(raw)),
                 observer=observer,batch_invariant="--batch-invariant" in inv["argv"],
@@ -72,11 +118,17 @@ def summarize(path,raw):
                 input_p50=float(np.quantile(inputs,.5)),input_p95=float(np.quantile(inputs,.95)),
                 output_p50=float(np.quantile(outputs,.5)) if outputs else None,
                 output_p95=float(np.quantile(outputs,.95)) if outputs else None,
+                unique_documents=len({origin(r) for r in a["rows"]}),
+                nonexclusive_slo_failures=failure_counts,ordered_arrival_quartiles=quarters,
+                slo_recompute_agrees=sum(not v for v in failures)==slo,
                 observed_spec_rounds=n_round if spec else None,
+                requests_with_spec_counters=len(spec),
                 observed_draft_tokens=n_draft if spec else None,
                 observed_accepted_tokens=n_accept if spec else None,
                 acceptance=n_accept/n_draft if n_draft else None,
                 rounds_per_output=n_round/sum(outputs) if sum(outputs) and spec else None,
+                stage_waiting=by_worker,incomplete_queue_scrapes=skips,
+                sampled_gpu_state=utilization(memory,a["rows"]),
                 memory_receipt=str(gpu_file.relative_to(raw)) if memory else None)|drift|stats
 
 

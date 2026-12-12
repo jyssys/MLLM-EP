@@ -94,11 +94,24 @@ def paired_estimates(rows,base):
     for key in REMOTE_FIELDS:
         result=fields(result,"remote_"+key,[r["remote"][key] for r in rows
                                            if r["remote"].get(key) is not None])
-    nsum=sum(r["remote"]["rounds"] or 0 for r in rows)
+    measured_rounds=[r for r in rows if r["remote"]["rounds"] is not None]
+    nsum=sum(r["remote"]["rounds"] for r in measured_rounds)
+    known_tokens=sum(r["remote"]["output_tokens"] for r in measured_rounds)
     osum=sum(r["remote"]["output_tokens"] for r in rows)
-    result["actual_rounds_per_committed_token"]=nsum/osum if osum else None
-    result["committed_tokens_per_reported_round"]=osum/nsum if nsum else None
+    proposed=sum(r["remote"]["proposed_tokens"] or 0 for r in measured_rounds)
+    accepted=sum(r["remote"]["accepted_tokens"] or 0 for r in measured_rounds)
+    result["observed_round_total"]=nsum
+    result["round_counter_request_count"]=len(measured_rounds)
+    result["committed_tokens_with_round_counter"]=known_tokens
+    result["total_proposals"]=proposed
+    result["total_accepted_draft_tokens"]=accepted
+    result["aggregate_acceptance"]=accepted/proposed if proposed else None
+    result["actual_rounds_per_committed_token"]=nsum/known_tokens if known_tokens else None
+    result["committed_tokens_per_reported_round"]=known_tokens/nsum if nsum else None
     count=sum(r["remote"]["physical_cycles"] for r in rows)
+    result["observed_physical_cycle_total"]=count
+    total_eligible_gaps=sum(max(r["remote"]["rounds"]-1,0) for r in measured_rounds)
+    result["physical_cycle_coverage_ratio"]=(count/total_eligible_gaps if total_eligible_gaps else None)
     red=lambda r:r["dv_remote_noncompute_boundary_ms"]
     blue=lambda r:r["kv_exposed_ms"]
     common=common_rows(rows)
@@ -111,6 +124,7 @@ def paired_estimates(rows,base):
     result["ratio_mean_ci95"]=document_ci(common,red,blue)
     result["median_paired_boundary_to_kv"]=(float(np.median([red(r)/blue(r) for r in common]))
                                             if common else None)
+    result["median_paired_boundary_to_kv_ci95"] = document_median_ratio_ci(common,red,blue)
     result["dv_boundary_ms_per_observed_cycle"]=(sum(red(r) or 0. for r in rows)/count if count else None)
     result["dv_boundary_ms_per_committed_token"]=(sum(red(r) or 0. for r in rows)/osum
                                                    if osum and count else None)
@@ -121,6 +135,7 @@ def paired_estimates(rows,base):
     result["ratio_matched_transition_difference_to_kv"]=ratio(rows,
          lambda r:r["dv_paired_transition_difference_ms"],blue)
     result["red_share_of_generation"]=ratio(common,red,lambda r:r["remote"]["generation_ms"])
+    result["red_share_of_e2e"]=ratio(common,red,lambda r:r["remote"]["e2e_ms"])
     joint=[r for r in rows if r["delta_generation_ms"]>0 and red(r) is not None]
     result["positive_generation_gap_requests"]=len(joint)
     for label,left,group in (
@@ -169,7 +184,7 @@ def bucket(rows,assign):
 
 def collect_evidence(raw,measurements,accounted):
     estimates,qualifiers=[],[]
-    requests,blocks,initial,gaps=[],[],[],[]
+    requests,blocks,initial,gaps,edges=[],[],[],[],[]
     acceptance,rounds=[],[]
     all_rows={}
     for f in sorted(accounted.glob("*.json")):
@@ -178,6 +193,8 @@ def collect_evidence(raw,measurements,accounted):
         run=f.stem
         d=read(f)
         rows=d.pop("pairs")
+        edges.extend(dict(run=run,method=d["method"],k=d["k"],workload=d["workload"],qps=d["qps"])|row
+                     for row in d.pop("matched_edges",[]))
         classic=common_rows(rows)
         # Use one predeclared request scope for the two main curves. Initial
         # measurements remain available even when a request has no recurrent
@@ -192,6 +209,7 @@ def collect_evidence(raw,measurements,accounted):
         shape=absolute_shape(usable)
         base=dict(run=run,source=str(f.relative_to(raw)),method=d["method"],k=d["k"],workload=d["workload"],
                   qps=d["qps"],budget=budget,split=split,input_tokens=shape[0],output_tokens=shape[1],
+                  batch_invariant="--batch-invariant" in args,
                   observer_qualified=d["qualified"],evidence=label,
                   sustainable_scope=eligible_load(run,measurements),physical_pairs=len(rows),
                   arrival=args[args.index("--arrival")+1] if "--arrival" in args else None)
@@ -206,7 +224,9 @@ def collect_evidence(raw,measurements,accounted):
                         method=d["method"],k=d["k"],qps=d["qps"],workload=d["workload"],
                         outputs_equal=row["outputs_equal"],same_shape_cycles=row["same_shape_cycles"])
             u,v=row["local"],row["remote"]
-            requests.append(common | {k:x for k,x in row.items() if k not in {"local","remote"}}
+            canonical={f:v.get(f) for f in REMOTE_FIELDS if f.startswith("dv_") and f not in row}
+            canonical["dv_initial_local_preparation_ms"]=u["dv_initial_local_preparation_ms"]
+            requests.append(common | canonical | {k:x for k,x in row.items() if k not in {"local","remote"}}
                 | {f"remote_{k}":x for k,x in v.items()} | {f"local_{k}":x for k,x in u.items()})
             blocks.append(common | {k:v[k] for k in ("recurrent_blocking_ms","initial_blocking_ms",
                                                      "max_positive_burst_ms")} |
@@ -217,7 +237,8 @@ def collect_evidence(raw,measurements,accounted):
                                 "dv_initial_remote_preparation_ms","dv_initial_observed_call_ms","dv_initial_protocol_ms",
                                 "observed_initial_before_first_ms","observed_initial_after_first_ms",
                                 "noncompute_initial_before_first_ms","noncompute_initial_after_first_ms",
-                                "dv_initial_gpu_common_ms","ttft_ms","ttft_components_ms","normal_initial_draft_gpu_ms")} |
+                                "dv_initial_gpu_common_ms","ttft_ms","ttft_components_ms",
+                                "initial_tagged_staging_ms","normal_initial_draft_gpu_ms")} |
                            {f"local_{k}":u[k] for k in ("ttft_ms","ttft_components_ms","dv_initial_local_preparation_ms",
                                                         "kv_raw_service_ms","kv_exposed_ms","kv_extended_ms")})
             gaps.append(common | {k:x for k,x in row.items() if k not in {"local","remote"}} |
@@ -228,7 +249,7 @@ def collect_evidence(raw,measurements,accounted):
             acceptance.append(paired_estimates(c,base | dict(bin_low=j*.1,bin_high=(j+1)*.1 if j<4 else 1.)))
         for j,c in bucket(usable,lambda r:round_bin(r["remote"]["rounds"])):
             rounds.append(paired_estimates(c,base | dict(round_bin_low=j,round_bin_high=j+40)))
-    return estimates,qualifiers,requests,blocks,initial,gaps,acceptance,rounds,all_rows
+    return estimates,qualifiers,requests,blocks,initial,gaps,edges,acceptance,rounds,all_rows
 
 
 def interaction(rows,low,high,short,long):
@@ -270,6 +291,20 @@ def select_representative(estimates):
                 sustained_reference="DFlash K15, 3 GPU, QPS 6.4, N1280, fixed before discovery")
 
 
+def document_median_ratio_ci(rows,left,right,draws=1000):
+    grouped=defaultdict(list)
+    for r in rows:
+        if right(r)>0:
+            grouped[r["document"]].append(left(r)/right(r))
+    if len(grouped)<4:
+        return None
+    values=list(grouped.values())
+    rng=np.random.default_rng(80519)
+    idx=rng.integers(0,len(values),size=(draws,len(values)))
+    medians=[np.median(np.concatenate([values[j] for j in draw])) for draw in idx]
+    return np.quantile(medians,[.025,.975]).tolist()
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--raw",type=Path,required=True)
@@ -280,11 +315,20 @@ def main():
     if a.out.exists():
         p.error("Use a new summary directory.")
     measurements=collect(a.raw)
-    estimates,qual,req,block,init,gap,acc,rounds,by_run=collect_evidence(
+    estimates,qual,req,block,init,gap,edges,acc,rounds,by_run=collect_evidence(
         a.raw,measurements,a.accounted or a.raw/"accounted")
-    sep=[r for r in estimates if r["input_tokens"]==8192 and r["output_tokens"]==512]
-    input_rows=[r for r in estimates if r["output_tokens"]==512 and r["run"].startswith("sweep_")]
-    output_rows=[r for r in estimates if r["input_tokens"]==8192 and r["run"].startswith("sweep_")]
+    input_rows=[r for r in estimates if r["run"].startswith("sweep_in_")]
+    output_rows=[r for r in estimates if r["run"].startswith("sweep_out_")]
+    load_rows=[r for r in estimates if r["run"].startswith("sweep_load_")]
+    k_rows=[r for r in estimates if r["run"].startswith("sweep_k_")]
+    extended_keys=("run","ordinal","evidence","workload","method","k","qps","outputs_equal",
+                   "same_shape_cycles","kv_raw_service_ms","kv_exposed_ms","kv_extended_ms",
+                   "dv_local_noncompute_boundary_ms","dv_remote_noncompute_boundary_ms",
+                   "dv_paired_transition_difference_ms") + tuple("remote_"+v for v in REMOTE_FIELDS
+                        if v.startswith(("dv_","initial_","observed_initial_","noncompute_initial_","identified_")))
+    extensions=[{k:r.get(k) for k in extended_keys}|dict(
+        remote_extended_components_ms=r.get("remote_extended_observed_components_ms"))
+        for r in req]
     if a.interaction:
         lookup={r["run"]:r for r in estimates}
         l,s,h,t=[lookup.get(k,{}) for k in a.interaction]
@@ -296,14 +340,16 @@ def main():
     a.out.mkdir(parents=True)
     for filename,table in (
         ("communication_requests",req),("communication_crossover",estimates),
-        ("extended_boundary_accounting",req),("blocking_decomposition",block),
+        ("extended_boundary_accounting",extensions),("blocking_decomposition",block),
+        ("physical_edge_pairs",edges),
         ("initial_draft_preparation",init),("paired_latency_gap",gap),("input_sweep",input_rows),
-        ("output_sweep",output_rows),("qps_sweep",sep),("acceptance_sweep",acc),
-        ("speculation_k_sweep",sep),("round_count_sweep",rounds),
+        ("output_sweep",output_rows),("qps_sweep",load_rows),("acceptance_sweep",acc),
+        ("speculation_k_sweep",k_rows),("round_count_sweep",rounds),
         ("sustained_longbench_accounting",[r for r in req if r["workload"]=="w6"]),
         ("interaction_results",[contrast]),("online_serving",measurements)
     ):
-        csv_write(a.out/(filename+".csv"),table)
+        csv_write(a.out/(filename+".csv"),table or [dict(
+            evidence="UNMEASURED",reason="No completed observation for this table.")])
     write(a.out/"qualification_receipts.json",qual)
     write(a.out/"representative_workload_selection.json",select_representative(estimates))
     write(a.out/"results.json",dict(estimates=estimates,serving=measurements,

@@ -35,7 +35,7 @@ python -B -m poc_flashvep.sd_pdv_phase8.review \
 python -B -m poc_flashvep.sd_pdv_phase8.summary \
   --raw "$phase8_raw" --accounted "$phase8_output/accounted" \
   --out "$phase8_output/tables"
-python -B -m poc_flashvep.sd_pdv_phase8.plotting \
+/home/esjung/.venvs/looped-pd-abc/bin/python -B -m poc_flashvep.sd_pdv_phase8.plotting \
   --results "$phase8_output/tables/results.json" \
   --accounted "$phase8_output/accounted" --out "$phase8_output/figures"
 ```
@@ -45,6 +45,18 @@ short/low, long/low, short/high, long/high order.
 Pass the frozen confirmation run to `plotting --representative`.
 The plotter leaves unsupported estimates blank.
 It does not impute a physical boundary for unobserved cycles.
+
+Use `online_pair` for an ordinary-serving latency comparison. It requires
+equal request positions, prompt hashes, and relative arrivals. This tool
+does not use a GPU profile to explain ordinary-serving latency.
+
+Use `attribution --accounted` for the physical account. It reports ratios
+of paired sums with positive latency-gap denominators. Other requests,
+including negative gaps, remain available in the full paired table.
+
+Use `archive --raw --tables --figures --out` to build a compact release.
+It retains the raw file hashes and GPU use. Prompt and output token
+payloads remain in the raw archive, not in the release.
 
 Run the unit checks with
 `python -B -m unittest poc_flashvep.sd_pdv_phase8.test_accounting`.

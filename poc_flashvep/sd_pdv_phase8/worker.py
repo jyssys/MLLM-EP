@@ -1,12 +1,16 @@
-"""Mark work that packs the synchronous remote control packet."""
+"""Mark remote-only control and feature staging on the pinned paths."""
 
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from functools import wraps
 from inspect import getsource
+import os
+from textwrap import dedent
 from time import monotonic_ns
+from types import MethodType
 
 from ..sd_pdv_phase4 import shared_draft
 from ..sd_pdv_phase4.actor_trace import Worker as PhysicalShared
+from ..sd_pdv_phase5 import peer_control
 from ..sd_pdv_phase5.peer_control import Worker as Peer
 from ..sd_pdv_phase6 import worker as legacy
 from ..sd_pdv_phase6.worker import (
@@ -65,7 +69,95 @@ def pack_probe(sink, proposer, mark=None):
 legacy.pack_probe=pack_probe
 
 
-class PeerPhysicalEvents(legacy.ProtocolMixin,PhysicalShared):
+class FeatureStagingMixin:
+    """Add physical marks without moving or synchronizing a tensor."""
+
+    def initialize_from_config(self, config):
+        if os.environ.get("SD8_FEATURE_VIEW_MARKS")!="1":
+            return super().initialize_from_config(config)
+
+        def install():
+            worker=self
+            proposer=worker.model_runner.speculator
+            if not isinstance(proposer,shared_draft.Proxy):
+                return
+
+            def mark(label,proxy,batch,count,**metadata):
+                if not worker._sdp_trace or not any(batch.is_prefilling_np[:count]):
+                    return nullcontext()
+
+                @contextmanager
+                def tag():
+                    with worker._sdp_range(label) as row:
+                        row["shape"]=dict(req=list(batch.req_ids[:count]),lane=proxy.lane,tick=proxy.tick,
+                                          prefill=batch.is_prefilling_np[:count].tolist(),**metadata)
+                        yield
+
+                return tag()
+
+            def copy_view(proxy,view,value,key,batch,count):
+                with mark("SD8_REMOTE_FEATURE_VIEW_WRITE",proxy,batch,count,
+                          tensor=key,payload_bytes=value.nbytes):
+                    return view.copy_(value)
+
+            def pack_on_peer(proxy,destination,source,batch,count):
+                payload=sum(t.nbytes for t in source)
+                with mark("SD8_REMOTE_PEER_PACK",proxy,batch,count,payload_bytes=payload):
+                    return peer_control.torch._foreach_copy_(destination,source,non_blocking=True)
+
+            if type(proposer) is shared_draft.Proxy:
+                original=shared_draft.Proxy.propose
+                old="view.copy_(value)"
+                new="observe_copy(self,view,value,key,batch,n)"
+                source=dedent(getsource(original))
+                context=vars(shared_draft)|{"observe_copy":copy_view}
+            elif type(proposer) is peer_control.Proxy and proposer.peer_control:
+                original=peer_control.Proxy.propose
+                old="torch._foreach_copy_(destinations,sources,non_blocking=True)"
+                new="observe_copy(self,destinations,sources,batch,n)"
+                source=dedent(getsource(original))
+                parent="return super().propose(*args,**kwargs)"
+                if source.count(parent)!=1:
+                    raise RuntimeError("The pinned peer fallback changed.")
+                source=source.replace(parent,"return shared_proxy.propose(self,*args,**kwargs)")
+                context=vars(peer_control)|{"observe_copy":pack_on_peer,
+                                            "shared_proxy":shared_draft.Proxy}
+            else:
+                raise RuntimeError("No pinned feature staging path matches this worker.")
+            if source.count(old)!=1:
+                raise RuntimeError("The pinned feature staging statement changed.")
+            exec(compile(source.replace(old,new),"<phase8_feature_staging>","exec"),context)
+            observed=context["propose"]
+
+            @wraps(original)
+            def dispatch(proxy,*args,**kwargs):
+                if worker._sdp_trace:
+                    return observed(proxy,*args,**kwargs)
+                return original(proxy,*args,**kwargs)
+
+            proposer.propose=MethodType(dispatch,proposer)
+
+        # The Phase VI wrapper must retain the marked implementation as its
+        # inner proposer. Install just before it binds the original method.
+        original=legacy.replace
+
+        def replace(owner,name,wrapper):
+            if name=="propose" and isinstance(owner,shared_draft.Proxy):
+                install()
+            return original(owner,name,wrapper)
+
+        try:
+            legacy.replace=replace
+            return super().initialize_from_config(config)
+        finally:
+            legacy.replace=original
+
+
+class SharedPhysicalEvents(FeatureStagingMixin,legacy.SharedPhysicalEvents):
+    pass
+
+
+class PeerPhysicalEvents(FeatureStagingMixin,legacy.ProtocolMixin,PhysicalShared):
     """Use the existing peer runner with the same activity collector."""
 
     def _make_model_runner(self):

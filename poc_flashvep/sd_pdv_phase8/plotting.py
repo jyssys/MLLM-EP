@@ -46,7 +46,8 @@ def curve(ax,rows,x,xlabel,expected=(),note="",legend=True,styles="-"):
                 ym=r[key]
                 ci=r.get(band)
                 interval=[[max(0.,ym-ci[0])],[max(0.,ci[1]-ym)]] if ci else None
-                ax.errorbar(xi,ym,yerr=interval,fmt="o",ms=4.7,color=color,capsize=2.5,
+                ax.errorbar(xi,ym,yerr=interval,fmt="s" if r["evidence"]==UNMATCHED else "o",
+                            ms=4.7,color=color,capsize=2.5,
                             markerfacecolor=color if r["sustainable_scope"]=="COMMON_SUSTAINABLE_SCREEN" else "white")
         if legend:
             ax.legend(frameon=False,fontsize=7,loc="best")
@@ -70,7 +71,8 @@ def fig1d(out,name,title,rows,key,axis,expected=(),note=""):
     curve(ax,rows,key,axis,expected,note)
     fig.suptitle(title)
     save(fig,out,name,"Qualified paired requests only. Blue and red use the same request set. "
-         "Error bars use a document bootstrap. Open marks lack a common sustainable-load screen.")
+         "Error bars use a document bootstrap. Squares have no same-shape cycles. "
+         "Open marks lack a common sustainable-load screen.")
 
 
 def plots_for_run(args):
@@ -211,7 +213,7 @@ def matrix(out,key,title,rows,x,y,xlabel,ylabel,pred=lambda _:True):
 def case_label(r):
     meth="DFlash" if r["method"]=="dflash" else "EAGLE3"
     shape=f"{r['input_tokens']//1024}K/{r['output_tokens']}" if r.get("input_tokens") else "Natural EOS"
-    acc=r.get("remote_acceptance_mean")
+    acc=r.get("aggregate_acceptance")
     rd=r.get("actual_rounds_per_committed_token")
     detail=f" · acceptance {acc:.1%} · {rd:.3f} rounds/token" if acc is not None and rd is not None else ""
     return f"Qwen3-8B · {meth} K{r['k']} · {shape} · {r['qps']:g} req/s · {r['budget']} GPUs"+detail
@@ -285,7 +287,8 @@ def stacked(ax,x,bins,labels,colors,ylabel):
 def comparison_plots(args,d,rep):
     out=args.out
     e=d["estimates"]
-    q=[r for r in e if r["workload"]=="w6" and r["qps"]==6.4 and r["evidence"] in QUAL]
+    q=sorted([r for r in e if r["workload"]=="w6" and r["qps"]==6.4 and r["evidence"] in QUAL],
+             key=lambda r:(r.get("batch_invariant",True),r["split"]!="confirm",r["run"]))
     reps=[rep,q[0] if q else None]
     for name,title,extended in (("11_representative","Representative paired cost",False),
                                 ("12_extended_boundary","Extended observed separation boundary",True)):
@@ -303,12 +306,13 @@ def comparison_plots(args,d,rep):
     data=[r for r in data if r["evidence"] in QUAL and r[BOUND.removesuffix("_mean")] is not None]
     fig,ax=plt.subplots(figsize=(7.8,4.0),layout="constrained")
     if data:
-        keys=["verification_gpu","other_common_target_gpu","normal_draft_gpu","tagged_remote_operation",
+        keys=["verification_gpu","mixed_target_gpu","other_common_target_gpu","normal_draft_gpu","tagged_remote_operation",
               "other_request_target_activity","unresolved"]
-        bins=[[np.mean([r["remote"][scope][v] for r in data]) for scope in
+        bins=[[np.mean([r["remote"][scope].get(v,0.) for r in data]) for scope in
                ("blocking_components_ms","max_burst_blocking_components_ms")] for v in keys]
         stacked(ax,["Recurrent blocking","Largest burst overlap"],bins,
-                [v.replace("_"," ") for v in keys],[BLUE,"#A0B8D9","#8DB4A6",DARK,"#CAB79F",GRAY],Y)
+                [v.replace("_"," ") for v in keys],
+                [BLUE,"#A0B8D9","#B0B1D7","#8DB4A6",DARK,"#CAB79F",GRAY],Y)
     else:
         empty(ax)
     fig.suptitle("Blocking partition after physical compute classification")
@@ -327,7 +331,7 @@ def comparison_plots(args,d,rep):
          "They exclude unpaired cycles.")
     gap(out,data,d["serving"])
     sustained(out,e,d["serving"])
-    long_input(args,e)
+    long_input(args,e,d["serving"])
     robust(out,e,d["serving"])
 
 
@@ -359,12 +363,17 @@ def gap(out,data,serving):
 
 def sustained(out,e,serving):
     fig,aa=plt.subplots(1,2,figsize=(9.4,4),layout="constrained")
-    relevant=[r for r in serving if r["run"].endswith("serving") and r["observer"]=="off"
+    relevant=[r for r in serving if r["run"] in ("longbench_q64_serving","longbench_q32_q48_serving")
+              and r["observer"]=="off" and not r["batch_invariant"]
               and r["workload"]=="w6" and r["budget"]==3]
+    heldout=[r for r in serving if r["run"]=="longbench_q64_heldout_serving" and r["observer"]=="off"]
     for layout,col in (("2p_1dv",BLUE),("2pv_1d",RED),("agg",GRAY)):
         points=sorted((r["qps"],r["slo_goodput"]) for r in relevant if r["layout"]==layout)
         if points:
             aa[0].plot(*zip(*points),marker="o",color=col,label=layout)
+        held=next((r for r in heldout if r["layout"]==layout),None)
+        if held:
+            aa[0].scatter(held["qps"],held["slo_goodput"],facecolors="none",edgecolors=col,marker="D")
     if relevant:
         aa[0].set(xlabel="Offered requests/s",ylabel="SLO goodput (requests/s)",title="Ordinary serving")
         aa[0].legend(frameon=False,fontsize=7)
@@ -374,30 +383,58 @@ def sustained(out,e,serving):
           "Qualified physical observations")
     fig.suptitle("Sustained LongBench load")
     save(fig,out,"16_sustained_longbench","Ordinary-serving goodput and physical costs come from separate cohorts. "
+         "Hollow diamonds show the disjoint-source confirmation at 6.4 requests/s. "
          "Diagnostic profiles do not fill the qualified curve.")
 
 
-def long_input(args,e):
+def long_input(args,e,serving):
     candidates=[r for r in e if r["workload"]=="i32k_o64"]
     use=next((r for r in candidates if r["evidence"] in QUAL),None)
-    fig,ax=plt.subplots(figsize=(8.2,4.),layout="constrained")
+    fig,(service,ax)=plt.subplots(1,2,figsize=(10.8,4.05),layout="constrained")
+    ordinary=[r for r in serving if r["run"]=="dflash_k15_32k64_serving"]
+    if ordinary:
+        for j,(kind,col) in enumerate((("pd",BLUE),("pv_shared_ref",RED))):
+            point=next((r for r in ordinary if r["layout"]==kind),None)
+            if point:
+                service.bar(np.arange(2)+(j-.5)*.32,
+                            [point["ttft_ms_p95"],point["e2e_ms_p95"]],width=.31,
+                            color=col,label="P/DV" if j==0 else "PV/D")
+        service.set_xticks([0,1],["TTFT","End to end"])
+        service.set_ylabel("Latency p95 (ms)")
+        service.legend(frameon=False,fontsize=7)
+        service.set_title("32K/64 ordinary serving")
+    else:
+        empty(service,"No ordinary-serving receipt")
     rows=read(args.accounted/(use["run"]+".json"))["pairs"] if use else []
     if rows:
-        categories=("initial_kv_dependency","prefill_kernel","target_mixed_kernel",
-                    "initial_target_blocking_cpu_copy_or_prior_gpu","unattributed")
-        stack=[]
-        for k in categories:
-            stack.append([np.mean([r[a]["ttft_components_ms"].get(k,0) for r in rows]) for a in ("local","remote")])
-        residual=[np.mean([r[a]["ttft_ms"] for r in rows])-sum(y[i] for y in stack)
+        categories=(
+            ("Admission and queue",("client_dispatch","http_admission","route_generation",
+                                    "initial_ready_to_dispatch","after_kv_ready_wait")),
+            ("Prefill GPU",("prefill_kernel",)),
+            ("Mixed target GPU",("target_mixed_kernel",)),
+            ("KV dependency and descriptors",("initial_kv_dependency","kv_descriptor_delivery")),
+            ("Draft GPU and local initialization",("draft_init_kernel","draft_mixed_kernel",
+                                                  "draft_kernel","local_draft_init_submit_host")),
+            ("Observed initial remote spans",("initial_actor_after_output_ready","initial_actor_input_staging",
+                "initial_d_to_v_reply_protocol","initial_draft_actor_queue","initial_draft_execute_or_materialize",
+                "initial_target_blocking_cpu_copy_or_prior_gpu","initial_target_control_prepare_host",
+                "initial_target_control_serialize_host","initial_target_pack_or_feature_wait",
+                "initial_target_reply_decode_submit","initial_v_to_d_control_protocol")),
+            ("Unresolved",("unattributed","overlap_unresolved")),
+        )
+        stack=[[np.mean([sum(r[a]["ttft_components_ms"].get(k,0) for k in keys) for r in rows])
+                for a in ("local","remote")] for _,keys in categories]
+        residual=[max(0.,np.mean([r[a]["ttft_ms"] for r in rows])-sum(y[i] for y in stack))
                   for i,a in enumerate(("local","remote"))]
         stacked(ax,["Native P/DV","Graph PV/D"],stack+[residual],
-                [k.replace("_"," ") for k in categories]+["All other recorded time"],
-                [BLUE,"#8095C7","#B9B7CC",DARK,GRAY,"#DDDDDD"],"Mean TTFT (ms)")
+                [k for k,_ in categories]+["Other classified time"],
+                ["#D2B1A7","#8095C7","#B9B7CC",BLUE,"#8DB4A6",DARK,GRAY,"#DDDDDD"],"Mean TTFT (ms)")
+        ax.set_title("Qualified paired physical profile")
     else:
         empty(ax,"No qualified 32K/64 profile. Diagnostic rows are in the CSV.")
     fig.suptitle("Long-input, short-output TTFT breakdown")
-    save(fig,args.out,"17_long_input_ttft","The historical 32K counterexample is not substituted for "
-         "a Phase VIII profile. Initial blocking can include ordinary GPU work.")
+    save(fig,args.out,"17_long_input_ttft","The panels use separate actual serving and physical-profile cohorts. "
+         "Initial blocking can include ordinary GPU work.")
 
 
 def robust(out,e,serving):
@@ -436,7 +473,8 @@ def main():
         rows=r[key] if key!="k" else [v for v in r[key] if v["method"]=="dflash"]
         curve(ax,rows,x,label,note=title)
     two_bars(axes[1,2],rep)
-    axes[1,2].set_title("(f) Representative measured comparison",fontsize=9)
+    axes[1,2].set_title("(f) Representative measured comparison"+
+                        ("\n"+case_label(rep) if rep else ""),fontsize=8)
     fig.suptitle("Initial KV dependency and recurrent remote D/V boundaries")
     save(fig,a.out,"19_motivation_composite","Blue and red show matched request means. "
          "Only qualified points appear. The representative bar uses separately registered evidence.")
