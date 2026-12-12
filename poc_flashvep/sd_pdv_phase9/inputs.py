@@ -44,6 +44,7 @@ def main():
     p.add_argument("--reference", type=Path, required=True)
     p.add_argument("--exclude-bank", type=Path, action="append", default=[])
     p.add_argument("--exclude-split", type=Path, action="append", default=[])
+    p.add_argument("--exclude-history", type=Path, action="append", default=[])
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--seed", type=int, default=571534)
     p.add_argument("--pool-seed", type=int, default=290819)
@@ -63,6 +64,15 @@ def main():
         for entry in read(path)["entries"]:
             blocked.update(entry["sources"])
             prompts.update(entry["prompt_sha256"])
+    # The split files do not cover older online cohorts used in the
+    # frozen fit. Check both the fitted prompt and its original source.
+    history_sources = set()
+    for path in a.exclude_history:
+        for cohort in read(path):
+            prompts.update(row[9] for row in cohort["rows"])
+            history_sources.add(Path(cohort["path"]))
+    for path in sorted(history_sources):
+        blocked.update(origin(row) for row in read(path)["rows"])
     tok = AutoTokenizer.from_pretrained(snapshot(TARGET_REPO), local_files_only=True)
     records = [r for r in load_sources("holdout") + load_sources("screen") if r[0] not in blocked]
     records.sort(key=lambda r: stable_rank(a.pool_seed, r[0]))
@@ -87,7 +97,9 @@ def main():
         document_hashes=[fingerprint(origin(r)) for r in selection[a.warm:]],
         prompt_hashes=[r["prompt_sha256"] for r in selection[a.warm:]],
         excluded_sources=len(blocked), excluded_prompt_hashes=len(prompts),
-        excluded_files={str(f):digest(f) for f in sorted(bank_files|set(a.exclude_split))}))
+        excluded_actual_history_cohorts=len(history_sources),
+        excluded_files={str(f):digest(f)
+                        for f in sorted(bank_files|set(a.exclude_split)|set(a.exclude_history))}))
     print("New LongBench test documents:", a.documents, "scheduled seconds:", arrivals[-1], flush=True)
 
 

@@ -174,8 +174,10 @@ def decide(config, cost, now, native_cap, generation, prefill_age_ms, waiting, e
     if tight == float("inf"):
         tight = None
     limit, global_tokens, why = cap, native_cap, mode
-    if mode in {"native", "no_adaptive"}:
+    if mode == "native":
         limit = native_cap
+    elif mode == "no_adaptive":
+        limit = cap
     elif mode == "separate" and count:
         limit, why = 0, "generation-only-with-aging"
     elif mode == "load" and count:

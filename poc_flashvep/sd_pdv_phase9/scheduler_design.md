@@ -26,6 +26,9 @@ the forward pass. A new NIXL receiver can allocate remote KV without
 consuming prompt compute. An eligible verify request retains its usual
 allocation and speculative length. The optional verify cap defers whole
 running requests. It does not change the draft configuration.
+Report scheduled proposal rows and generation query rows separately.
+Generation query rows can include a correction anchor or replay.
+The runner can add graph padding outside these scheduler counts.
 
 ## Online information
 
@@ -83,6 +86,10 @@ trade-off alone does not establish the SD-specific contribution.
 No event in the scheduler JSON log is a GPU kernel interval. Still
 images and HTML show only observed actions. Report observer overhead
 and Clean-to-clean drift before assigning a physical evidence label.
+The optional CUDA observer samples matching batches on the Target
+stream. It reads elapsed events only after both events report ready.
+This records an execute-model stream span, not a GPU kernel sum or
+the duration of remote Draft coordination. Missing samples stay blank.
 
 ## Nearby work
 

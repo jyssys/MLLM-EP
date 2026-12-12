@@ -1,6 +1,6 @@
 """A source-pinned hook for the vLLM V1 scheduler and V2 runner."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from hashlib import sha256
 import inspect
 from itertools import islice
@@ -15,6 +15,7 @@ from vllm.v1.core.sched.async_scheduler import AsyncScheduler
 
 from ..sd_pdv_phase4.shared_draft import GreedyScheduler
 from .policy import Config, Cost, MS, RequestState, decide
+from .telemetry import batch_key, selected as device_selected
 
 
 SCHEDULER_SHA = "d9a39870286c424cef2fc0730e24092ee3df67e848608e2278944846bab804ae"
@@ -124,6 +125,7 @@ class PolicyMixin:
         self._p9_cost = Cost()
         self._p9_no_prompt = 0
         self._p9_every = int(os.environ.get("SD9_SAMPLE_EVERY", "0"))
+        self._p9_cuda_every = int(os.environ.get("SD9_CUDA_SAMPLE", "0"))
         self._p9_trace = None
         self._p9_events = 0
         self._p9_hook = _inject_schedule() if self._p9_config.mode != "native" or self._p9_verify_cap else None
@@ -133,6 +135,7 @@ class PolicyMixin:
                                pid=os.getpid(), gpu=os.environ.get("SD9_GPU"),
                                role=os.environ.get("SD9_ROLE"), k=self.num_spec_tokens,
                                verify_cap=self._p9_verify_cap, scheduler_sha=SCHEDULER_SHA,
+                               device_sample=self._p9_cuda_every,
                                time_clock="monotonic_ns", source="engine_scheduler"))
             self._p9_trace.flush()
 
@@ -170,13 +173,19 @@ class PolicyMixin:
             if (work > 0 and req.next_decode_eligible_step <= self.current_step + 1
                     and not req.num_stale_output_tokens):
                 selected.append((req.request_id, state, req.num_computed_tokens, work))
-        # Test a bounded queue prefix. KV copies retain their native path.
-        for queue in (self.waiting, self.kv_holding_waiting):
-            for req in islice(queue, 4):
-                state = self._p9_state.get(req.request_id)
-                if state is not None and req.num_computed_tokens < req.num_prompt_tokens:
-                    pending_prompt.append(state.arrival)
+        # A prompt-only guard may not stop decode to serve a prompt that
+        # cannot enter the running queue. Running prompt chunks still count.
+        separate_blocked = (self._p9_config.mode == "separate" and
+            (len(self.running) + self.num_waiting_for_streaming_input >= self.max_num_active_reqs
+             or self.kv_cache_manager.usage >= .90))
+        if not separate_blocked:
+            for queue in (self.waiting, self.kv_holding_waiting):
+                for req in islice(queue, 4):
+                    state = self._p9_state.get(req.request_id)
+                    if state is not None and req.num_computed_tokens < req.num_prompt_tokens:
+                        pending_prompt.append(state.arrival)
         age = (start - min(pending_prompt)) / MS if pending_prompt else None
+        prior_empty = self._p9_no_prompt
         self._p9_choice = choice = decide(
             self._p9_config, self._p9_cost, start, self.max_num_scheduled_tokens,
             selected, age, len(self.waiting), self._p9_no_prompt, self.num_spec_tokens,
@@ -208,13 +217,19 @@ class PolicyMixin:
         self._p9_no_prompt = self._p9_no_prompt + 1 if pending_prompt and not p_rows else 0
         if not out.num_scheduled_tokens:
             return out
-        sample = self._p9_every > 0 and self.current_step % self._p9_every == 0
+        key = batch_key(out) if self._p9_cuda_every else None
+        sample = self._p9_every > 0 and (
+            device_selected(key, self._p9_cuda_every) if key else self.current_step % self._p9_every == 0)
         d_reqs = sum(q > prompt.get(rid, 0) for rid, q in out.num_scheduled_tokens.items())
         spec_rows = sum(map(len, out.scheduled_spec_decode_tokens.values()))
         context = max((r[2] for r in selected if r[0] in out.num_scheduled_tokens), default=0)
         expected_ms = self._p9_cost.estimate(d_reqs, context, spec_rows + d_reqs,
                                               self._p9_config.mode in {"sass","no_priority","no_adaptive"})
         expected_ms += self._p9_cost.prefill_slope * p_rows
+        shadow = (decide(replace(self._p9_config, mode="aggregate"), self._p9_cost,
+                        start, self.max_num_scheduled_tokens, selected, age, len(self.waiting),
+                        prior_empty, self.num_spec_tokens)
+                  if sample and self._p9_config.mode=="sass" else None)
         for rid in out.num_scheduled_tokens:
             state = self._p9_state.get(rid)
             if state is not None:
@@ -222,14 +237,23 @@ class PolicyMixin:
         self._p9_pending[id(out)] = (end, self.current_step, p_rows, d_reqs, context, sample, expected_ms)
         if sample:
             self._p9_emit(dict(event="decision", step=self.current_step, t_ns=start,
+                               batch_key=key,
                                schedule_return_ns=end, policy_ns=begin_native-start,
                                scheduler_ns=end-start, ready=len(selected), waiting=len(self.waiting),
                                cap=choice.prefill, global_cap=choice.global_tokens,
                                prompt_rows=p_rows, gen_reqs=d_reqs, verify_rows=spec_rows,
+                               generation_query_rows=out.total_num_scheduled_tokens-p_rows,
+                               scheduled_proposal_rows=spec_rows,
                                total_rows=out.total_num_scheduled_tokens, reason=choice.reason,
                                context=context, predicted_ms=expected_ms, oldest_prefill_ms=age,
+                               shadow_aggregate_prefill_cap=shadow.prefill if shadow else None,
+                               shadow_aggregate_slack_ms=shadow.slack_ms if shadow else None,
                                slack_ms=choice.slack_ms, ordered=bool(restored),
-                               blocked_by_native=max(0, len(selected)-d_reqs),
+                               unscheduled_ready=sum(rid not in out.num_scheduled_tokens for rid, *_ in selected),
+                               ready_native_order=[x[0] for x in selected],
+                               priority_changed_order=bool(restored and
+                                   [rid for rid in out.num_scheduled_tokens if rid in initial] !=
+                                   [r.request_id for r in before if r.request_id in out.num_scheduled_tokens]),
                                selected=[
                                    dict(id=rid, rows=q, prefill_rows=prompt.get(rid,0),
                                         proposals=len(out.scheduled_spec_decode_tokens.get(rid,())),
