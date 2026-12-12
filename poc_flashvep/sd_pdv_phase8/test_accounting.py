@@ -1,0 +1,44 @@
+"""Protect the legacy boundary and the extended accounting identities."""
+
+import unittest
+
+from .accounting import matched_shapes, same_logical_request, subtract_costs
+from .intervals import duration, intersect, partition, subtract, union
+
+
+class IntervalContract(unittest.TestCase):
+    def test_union_merges_adjacency_and_keeps_positive_intervals(self):
+        self.assertEqual(union([(19,20),(2,4),(0,2),(8,8),(7,6)]),[(0,4),(19,20)])
+
+    def test_subtraction_handles_clip_within_and_across_intervals(self):
+        self.assertEqual(subtract([(0,5),(10,20)], [(3,11),(14,15)]),
+                         [(0,3),(11,14),(15,20)])
+
+    def test_partition_gives_compute_precedence(self):
+        bins=partition([(0,10)],[("verify",[(1,9)]),("tagged",[(8,10)])])
+        self.assertEqual(bins,{"verify":8,"tagged":1,"unresolved":1})
+
+    def test_extended_cost_uses_exclusive_union(self):
+        l3,ini,gpu,host,gross,identified=subtract_costs(
+            [(20,25),(30,37)],[(33,35)],[(0,15)],[(12,19),(22,24),(31,36)],
+            [(18,22),(29,34)],[(0,10),(33,35)])
+        self.assertEqual([duration(x) for x in (l3,ini,gpu,host,gross,identified)],
+                         [10,5,3,3,21,17])
+        self.assertEqual(duration(intersect(gpu, l3)),0)
+
+    def test_request_identity_keeps_ordinal_but_drops_engine_namespace(self):
+        a=dict(id="longbench/qmsum/69",prompt_sha256="same",
+               requested_id="sd2-1797033117-287726-2-longbench/qmsum/69")
+        b=dict(a,requested_id="sd2-1797033409-891919-2-longbench/qmsum/69")
+        self.assertTrue(same_logical_request(a,b,2))
+        self.assertFalse(same_logical_request(a,b,3))
+        self.assertFalse(same_logical_request(a,dict(b,prompt_sha256="different"),2))
+
+    def test_common_positions_do_not_imply_common_batch_shape(self):
+        x={1:dict(shape=[(4,[1,1,5,5])]),2:dict(shape=[(1,[1])])}
+        y={1:dict(shape=[(4,[2,2,2,2])]),2:dict(shape=[(1,[1])])}
+        self.assertEqual(len(matched_shapes(x,y)),1)
+
+
+if __name__=="__main__":
+    unittest.main()

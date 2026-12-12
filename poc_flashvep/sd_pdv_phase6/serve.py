@@ -18,6 +18,9 @@ from .cohort import cancellation, cohort
 
 
 EXTENDED={}
+# Phase VIII can supply a dedicated peer-aware physical worker. The
+# original Phase VI entry point still rejects that combination.
+PEER_PHYSICAL_OBSERVER=False
 for count, ratios in ((5,(1,4)),(6,(1,2,3,4,5)),(8,(1,2,3,4,5,6,7))):
     for p in ratios:
         dv=count-p
@@ -53,7 +56,8 @@ def main():
 
     def parse():
         a=parser()
-        if (chosen.observer!="off" and a.actor_pipeline) or (chosen.observer=="cupti" and a.peer_control):
+        if (chosen.observer!="off" and a.actor_pipeline) or (
+                chosen.observer=="cupti" and a.peer_control and not PEER_PHYSICAL_OBSERVER):
             opt.error("Use the synchronous retained engine paths for the observer.")
         if chosen.observer=="host":
             a.profile="host"
