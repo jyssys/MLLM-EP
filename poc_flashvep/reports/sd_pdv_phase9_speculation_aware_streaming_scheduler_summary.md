@@ -4,7 +4,7 @@
 
 **Track A — Prefill 개입 효과 확인.** Graph 2PV/1D에서 전체 토큰 상한을 8,192로 유지하고 Prefill cap만 4,096으로 제한했다. 3GPU LongBench 지속 부하에서 SLO 통과가 712/1,280건에서 1,196/1,280건으로 늘었다. 독립 반복은 1,200/1,280건이었다. 이 개입은 P/DV 대비 평균 E2E 격차를 줄이지 못했다. 고부하에서 원격 D/V가 차지하는 시간은 별도로 식별하지 못했다.
 
-**Track B — `NO_INCREMENTAL_SD_SCHEDULER_BENEFIT`.** SASS는 실제 실행에서 generation 요청 순서와 Prefill admission을 바꿨다. 그러나 3GPU Native Agg 지속 실행에서 SASS와 S5는 모두 1,280/1,280건을 통과했다. 두 goodput은 약 6.210 req/s였다. 2GPU 혼합 지속 부하에서 SASS는 S5보다 한 건 더 통과했지만 E2E p95는 높았다. 평가한 범위에서 강한 S5 대비 실질적인 추가 이득을 확인하지 못했다.
+**Track B — `NO_INCREMENTAL_SD_SCHEDULER_BENEFIT`.** SASS는 실제 실행에서 generation 요청 순서와 Prefill admission을 바꿨다. 그러나 3GPU Native Agg 지속 실행에서 SASS와 S5는 모두 1,280/1,280건을 통과했다. 두 goodput은 약 6.21 req/s였다. 2GPU 혼합 지속 부하에서 SASS는 S5보다 한 건 더 통과했지만 E2E p95는 높았다. 평가한 범위에서 강한 S5 대비 실질적인 추가 이득을 확인하지 못했다.
 
 **Track C — 공동 선택의 추가 이득 미확인.** 배치와 정책을 함께 고른 D6는 실행 전에 이전 M1과 동일한 Agg DP3, global 8,192를 선택했다. 실제 goodput은 6.050 req/s였다. 같은 GPU의 측정 후보 15개에서 Oracle 대비 regret은 2.58%였다. 이 결과는 3GPU의 한 봉인된 배치 선택에 한정한다.
 
@@ -87,7 +87,7 @@ GPU 0–2의 첫 지속 실행에서 SASS는 1,280/1,280건을 충족했다. 개
 
 별도로 봉인한 정적 global 2,048도 같은 GPU에서 실행했다. 1,278/1,280건이 통과했다. Goodput은 6.200 req/s였다. Burst-gap p95는 66.686 ms로 SASS와 비슷했다. E2E p95는 2,476.600 ms였다. 따라서 67.971 ms의 SASS 결과는 정적 Prefill cap 대비 개선이지만, 정적 global 상한을 충분히 튜닝했을 때도 유지되는 개선은 아니다.
 
-같은 Native Agg의 S5와 SASS는 각각 1,280/1,280건을 통과했다. 두 goodput은 반올림하면 모두 6.210 req/s였다. S5와 SASS의 burst-gap p95는 각각 69.457 및 67.971 ms였다. E2E p95는 각각 2,531.935 및 2,544.935 ms였다. 이 시작에서는 추가 speculative progress 정보가 실질적인 goodput 개선을 보이지 않았다.
+같은 Native Agg의 S5와 SASS는 각각 1,280/1,280건을 통과했다. Goodput은 각각 6.210516 및 6.210471 req/s였다. S5와 SASS의 burst-gap p95는 각각 69.457 및 67.971 ms였다. E2E p95는 각각 2,531.935 및 2,544.935 ms였다. 이 시작에서는 추가 speculative progress 정보가 실질적인 goodput 개선을 보이지 않았다.
 
 동일 GPU의 별도 확인은 정책별 서버 시작 세 번으로 수행했다. 각 시작에서 128건의 같은 도착 trace를 재생했다. 명목 QPS는 6.4다. 실제 도착 구간은 19.494초였다. 정적 대조는 global 상한 8,192와 독립 Prefill cap 4,096을 사용했다. 아래 지연은 각 시작의 p95 세 값 중 중앙값이다. Goodput의 대괄호는 최솟값과 최댓값이다.
 
