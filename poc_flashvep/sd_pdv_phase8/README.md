@@ -32,8 +32,11 @@ phase8_raw=/home/esjung/external/sd-pdv-phase8-20261212
 phase8_output=$(mktemp -d)
 python -B -m poc_flashvep.sd_pdv_phase8.review \
   --raw "$phase8_raw" --out "$phase8_output/accounted" --workers 3
+python -B -m poc_flashvep.sd_pdv_phase8.correctness \
+  --raw "$phase8_raw" --out "$phase8_output/correctness"
 python -B -m poc_flashvep.sd_pdv_phase8.summary \
   --raw "$phase8_raw" --accounted "$phase8_output/accounted" \
+  --correctness "$phase8_output/correctness/same_tp_reference.json" \
   --out "$phase8_output/tables"
 /home/esjung/.venvs/looped-pd-abc/bin/python -B -m poc_flashvep.sd_pdv_phase8.plotting \
   --results "$phase8_output/tables/results.json" \
@@ -42,6 +45,9 @@ python -B -m poc_flashvep.sd_pdv_phase8.summary \
 
 Pass the four registered run names to `summary --interaction`, in
 short/low, long/low, short/high, long/high order.
+Use `--factorial LABEL CELL_A0_B0 CELL_A1_B0 CELL_A0_B1 CELL_A1_B1`
+for each registered secondary four-cell comparison. A missing or
+non-qualified cell stays unmeasured.
 Pass the frozen confirmation run to `plotting --representative`.
 The plotter leaves unsupported estimates blank.
 It does not impute a physical boundary for unobserved cycles.

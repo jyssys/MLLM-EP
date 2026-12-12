@@ -419,6 +419,8 @@ def read_arm(folder):
     details={k:meta.get(k) for k in ("source","layout","device_ids","target_device_ids",
                 "draft_device_ids","evidence","full_gate",
                 "peer_copy_present","window_ns","host_trace_errors","errors","window_completed","devices")}
+    details["cohort_contract"]={k:cohort.get(k) for k in ("split","arrival","arrival_seed","warm_output_cap",
+                                                          "capture_includes_warmup","source")}
     return cohort,items,dict(details,phase8_gate=gate,closure=max_closure,
                             tagged_inventory=found,eligible_lifecycles=len(items),rejected=dict(rejected))
 

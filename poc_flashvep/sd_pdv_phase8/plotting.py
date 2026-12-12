@@ -1,6 +1,7 @@
 """Draw observed costs and retain unmeasured cells."""
 
 import argparse
+from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
@@ -75,6 +76,23 @@ def aspect(rows,key):
     return None
 
 
+def k_contracts(rows):
+    groups=defaultdict(list)
+    for r in rows:
+        if r["input_tokens"]==8192 and r["output_tokens"]==512:
+            groups[r["method"],r["qps"],tuple(r.get("physical_gpu_ids",[])),r.get("warm_output_cap")].append(r)
+    chosen=[]
+    for method in ("dflash","eagle3"):
+        options=[v for key,v in groups.items() if key[0]==method]
+        if options:
+            def order(rows):
+                return (-len({r["k"] for r in rows if r["evidence"] in QUAL}),
+                        rows[0]["qps"]!=.85,
+                        min(r["run"] for r in rows))
+            chosen.extend(sorted(options,key=order)[0])
+    return chosen
+
+
 def fig1d(out,name,title,rows,key,axis,expected=(),note="",styles="-"):
     fig,ax=plt.subplots(figsize=(6.7,4.15),layout="constrained")
     curve(ax,rows,key,axis,expected,note,styles=styles)
@@ -90,7 +108,7 @@ def plots_for_run(args):
     inp=[r for r in e if r["run"].startswith("sweep_in_") and r["output_tokens"]==512]
     out=[r for r in e if r["run"].startswith("sweep_out_") and r["input_tokens"]==8192]
     load=[r for r in e if r["run"].startswith("sweep_load_")]
-    krows=[r for r in e if r["run"].startswith("sweep_k_")]
+    krows=k_contracts([r for r in e if r["run"].startswith("sweep_k_")])
     acc=[r|dict(acceptance_percent=r.get("remote_acceptance_mean",0.)*100)
          for r in d["acceptance"] if r["run"]==args.acceptance_run and r["unique_documents"]>=4]
     rbins=[r for r in d["rounds"] if r["run"]==args.acceptance_run and r["unique_documents"]>=4]
@@ -116,13 +134,19 @@ def plots_for_run(args):
     ):
         fig1d(args.out,name,title,rows,key,axis,expected,note,
               styles="None" if key=="acceptance_percent" else "-")
+    extended_input(args.out,inp,fixed_rate)
     fig,aa=plt.subplots(1,2,figsize=(9.1,4.1),layout="constrained")
     for ax,m,kk in zip(aa,("dflash","eagle3"),([7,15],[3,5,7]),strict=True):
-        curve(ax,[r for r in krows if r["method"]==m],"k","Speculation length K",kk,
-              f"{'DFlash' if m=='dflash' else 'EAGLE3'} · 8K/512")
+        series=[r for r in krows if r["method"]==m]
+        rate=aspect(series,"qps")
+        label=f"{rate:g} req/s" if rate is not None else "registered rate"
+        curve(ax,series,"k","Speculation length K",kk,
+              f"{'DFlash' if m=='dflash' else 'EAGLE3'} · 8K/512 · {label}")
     fig.suptitle("Impact of speculation length within each algorithm")
     save(fig,args.out,"05_speculation_length","Each panel holds the algorithm and registered workload fixed. "
+         "Use one physical GPU set, arrival rate, and warmup contract per method. "
          "Lines do not compare EAGLE3 K with DFlash K.")
+    k_mechanics(args.out,krows)
     fig,aa=plt.subplots(1,3,figsize=(12.2,4.),layout="constrained")
     for ax,key,axis in zip(aa,("remote_rounds_mean","actual_rounds_per_committed_token",
                               "committed_tokens_per_reported_round"),
@@ -333,11 +357,14 @@ def comparison_plots(args,d,rep):
     sample=rep or next((r for r in e if r["evidence"] in QUAL),None)
     data=read(args.accounted/(sample["run"]+".json"))["pairs"] if sample else []
     data=[r for r in data if r["evidence"] in QUAL and r[BOUND.removesuffix("_mean")] is not None]
+    peer=next((r for r in e if r["run"]=="runtime_peer" and r["evidence"] in QUAL),None)
+    blocking_rows=([r for r in read(args.accounted/(peer["run"]+".json"))["pairs"] if r["evidence"] in QUAL
+                    and r[BOUND.removesuffix("_mean")] is not None] if peer else data)
     fig,(ax,after)=plt.subplots(1,2,figsize=(10.5,4.0),layout="constrained")
-    if data:
+    if blocking_rows:
         keys=["verification_gpu","mixed_target_gpu","other_common_target_gpu","normal_draft_gpu","tagged_remote_operation",
               "other_request_target_activity","unresolved"]
-        bins=[[np.mean([r["remote"][scope].get(v,0.) for r in data]) for scope in
+        bins=[[np.mean([r["remote"][scope].get(v,0.) for r in blocking_rows]) for scope in
                ("blocking_components_ms","max_burst_blocking_components_ms")] for v in keys]
         x=["Recurrent blocking","Largest burst overlap"]
         labels=[v.replace("_"," ") for v in keys]
@@ -349,7 +376,8 @@ def comparison_plots(args,d,rep):
         empty(after)
     ax.set_title("Observed blocking")
     after.set_title("After excluding same-request common GPU work")
-    fig.suptitle("Blocking partition after physical compute classification")
+    fig.suptitle("Blocking partition after physical compute classification"+
+                 ("\nPeer-control PV/D · "+case_label(peer) if peer else ""),fontsize=10)
     save(fig,out,"13_blocking_decomposition","Common GPU work is shown separately. "
          "Other-request activity is not proof that it caused the wait.")
     fig,ax=plt.subplots(figsize=(6.3,3.9),layout="constrained")
@@ -419,7 +447,8 @@ def gap(out,data,serving):
 
 def sustained(out,e,serving):
     fig,aa=plt.subplots(1,2,figsize=(9.4,4),layout="constrained")
-    relevant=[r for r in serving if r["run"] in ("longbench_q64_serving","longbench_q32_q48_serving")
+    relevant=[r for r in serving if r["run"] in ("longbench_q64_serving","longbench_q32_q48_serving",
+                                               "longbench_q32_q48_agg_serving")
               and r["observer"]=="off" and not r["batch_invariant"]
               and r["workload"]=="w6" and r["budget"]==3]
     heldout=[r for r in serving if r["run"]=="longbench_q64_heldout_serving" and r["observer"]=="off"]
@@ -535,6 +564,48 @@ def load_indicators(out,rows):
     fig.suptitle("Serving load, observed occupancy, and D/V boundaries")
     save(fig,out,"22_load_indicators","Each point is a qualified load-cell mean, not a request-level causal fit. "
          "Outstanding counts include the current event. Kernel-active fraction excludes copy-only activity.")
+
+
+def extended_input(out,rows,rate):
+    comparable=[r|{KVM:r.get("paired_extended_kv_ms_mean"),BOUND:r.get("paired_extended_dv_ms_mean"),
+                    "kv_exposed_ci95_ms":r.get("paired_extended_kv_ci95_ms"),
+                    "dv_remote_boundary_ci95_ms":r.get("paired_extended_dv_ci95_ms")}
+                for r in rows]
+    fig,ax=plt.subplots(figsize=(6.7,4.),layout="constrained")
+    curve(ax,comparable,"input_k","Input tokens (Ki)",[1,4,8,16,32],
+          "DFlash K15 · 512 output tokens · "+rate,legend=False,styles="--")
+    labels=("Extended KV","Extended D/V boundary")
+    lines,_=ax.get_legend_handles_labels()
+    if lines:
+        ax.legend(lines[:2],labels,frameon=False,fontsize=7)
+    fig.suptitle("Impact of input length on the extended cost boundary")
+    save(fig,out,"23_input_extended","The two means use the same captured request set. "
+         "The extended remote boundary can include unidentified work. It is not net communication time.")
+
+
+def k_mechanics(out,rows):
+    fig,plots=plt.subplots(2,2,figsize=(8.5,6.1),layout="constrained")
+    axes=(("remote_rounds_mean","Reported rounds per request"),
+          ("committed_tokens_per_reported_round","Committed tokens per reported round"),
+          ("dv_boundary_ms_per_observed_cycle","Remote boundary (ms/observed cycle)"),
+          ("recurrent_payload_bytes_per_committed_token","Feature and reply payload (B/token)"))
+    for ax,(key,label) in zip(plots.flat,axes,strict=True):
+        for method,color,symbol in (("dflash",RED,"o"),("eagle3",DARK,"s")):
+            subset=[r for r in rows if r["method"]==method and r["evidence"] in QUAL and r.get(key) is not None]
+            points={r["k"]:r[key] for r in subset}
+            if points:
+                kk=[7,15] if method=="dflash" else [3,5,7]
+                label=("DFlash" if method=="dflash" else "EAGLE3")+f" ({aspect(subset,'qps'):g} req/s)"
+                ax.plot(kk,[points.get(k,np.nan) for k in kk],color=color,marker=symbol,
+                        label=label)
+        if ax.get_lines():
+            ax.set(xlabel="Speculation length K",ylabel=label,xticks=[3,5,7,15])
+            ax.legend(frameon=False,fontsize=7)
+        else:
+            empty(ax)
+    fig.suptitle("Speculation length, measured progress, and recurrent data")
+    save(fig,out,"24_k_round_mechanics","Plot the registered algorithm panels on common units. "
+         "Only changes within an algorithm are K comparisons. Payload bytes are not a DMA service measurement.")
 
 
 def main():

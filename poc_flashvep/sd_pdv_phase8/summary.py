@@ -144,6 +144,20 @@ def paired_estimates(rows,base):
         sum(r["observed_actor_queue_ms"] or 0. for r in with_actor)/total_calls if total_calls else None)
     result["ratio_extended_to_extended_kv"]=ratio(rows,
         lambda r:r["remote"]["dv_extended_remote_boundary_ms"],lambda r:r["kv_extended_ms"])
+    extended=[r for r in rows if r["kv_extended_ms"] is not None
+              and r["remote"]["dv_extended_remote_boundary_ms"] is not None]
+    for name,field in (
+        ("paired_extended_kv",lambda r:r["kv_extended_ms"]),
+        ("paired_extended_dv",lambda r:r["remote"]["dv_extended_remote_boundary_ms"]),
+    ):
+        result=fields(result,name+"_ms",[field(r) for r in extended])
+        result[name+"_ci95_ms"]=document_ci(extended,field)
+    known_payload=[r["remote"] for r in rows if all(r["remote"][k] is not None
+                     for k in ("recurrent_feature_bytes","recurrent_proposal_bytes"))]
+    payload_output=sum(r["output_tokens"] for r in known_payload)
+    result["recurrent_payload_bytes_per_committed_token"]=(
+        sum(r["recurrent_feature_bytes"]+r["recurrent_proposal_bytes"] for r in known_payload)/payload_output
+        if payload_output else None)
     result["ratio_identified_to_kv"]=ratio(rows,
          lambda r:r["remote"]["dv_identified_net_separation_overhead_ms"],blue)
     result["ratio_matched_transition_difference_to_kv"]=ratio(rows,
@@ -239,6 +253,7 @@ def collect_evidence(raw,measurements,accounted,correctness=()):
                   qps=d["qps"],budget=budget,split=split,input_tokens=shape[0],output_tokens=shape[1],
                   physical_gpu_ids=inv["gpus"],
                   batch_invariant="--batch-invariant" in args,
+                  warm_output_cap=d["remote"].get("cohort_contract",{}).get("warm_output_cap"),
                   observer_qualified=d["qualified"],evidence=label,
                   target_AR_full_new_reference=len(ar[run])==2 and all(x["fully_referenced"] for x in ar[run]),
                   target_AR_observed_mismatch=not valid_reference,
@@ -340,6 +355,7 @@ def axis_neighbors(label,axis,estimates,by_run):
         if r["evidence"] not in (MATCHED,UNMATCHED) or r.get(axis) is None:
             continue
         key=tuple([r["method"],tuple(r["physical_gpu_ids"]),r["batch_invariant"],r["split"],
+                   r.get("warm_output_cap") if axis=="k" else None,
                    *(r[x] for x in factors if x!=axis)])
         groups[key][r[axis]]=r
     results=[]
