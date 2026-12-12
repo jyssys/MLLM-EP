@@ -1,0 +1,63 @@
+{
+  "scope": "PHASE8_AXIS_AND_SELECTION_RULES",
+  "registered_at": "2026-12-12T05:26:20.348Z",
+  "primary_bank": "workloads/bank_receipt.json",
+  "reference_shape": [
+    8192,
+    512
+  ],
+  "context": 34816,
+  "load": {
+    "candidate_qps": [
+      0.85,
+      1.35,
+      1.85
+    ],
+    "observational_stability": "Both layouts: >=90% SLO, all complete, >=85% achieved steady completion rate and backlog slope <=max(0.12,0.07*qps). This is a screen, not a proven ceiling.",
+    "anchor_rule": "Use QPS 0.85 if both ordinary and batch-invariant pass there. If that fails, test 0.55 before the axes. Use kernel-only profiles for fixed-factor sweeps.",
+    "sweep_fractions": [
+      0.25,
+      0.5,
+      0.7,
+      0.85,
+      0.95
+    ],
+    "round_qps_to": 0.05
+  },
+  "factors": {
+    "input_tokens": [
+      1024,
+      4096,
+      8192,
+      16384,
+      32768
+    ],
+    "output_tokens": [
+      64,
+      128,
+      256,
+      512,
+      1024
+    ],
+    "dflash_k": [
+      7,
+      15
+    ],
+    "eagle3_k": [
+      3,
+      5,
+      7
+    ]
+  },
+  "interaction": {
+    "input_tokens": 8192,
+    "output_tokens": [
+      128,
+      1024
+    ],
+    "load": "Use lowest and highest screened load levels with common sustainability. Retain diagnostic contrasts separately."
+  },
+  "independence": "Match one bank and arrival seed within each factor axis. Keep the same GPU pair within each primary axis.",
+  "known_counterexample": "32K/64, QPS 0.65, DFlash K15",
+  "real_confirmation": "3GPU Natural EOS LongBench QPS 6.4, N1280, separate ordinary and BI qualification"
+}

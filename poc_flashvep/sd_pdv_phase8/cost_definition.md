@@ -37,6 +37,12 @@ qualified request. They do not give the direction of a DMA operation.
 Remote-only protocol operations have a stronger source-level basis.
 Neither quantity is a causal estimate of the whole serving gap.
 
+The Phase VIII request CSV uses one wide row per pair. It retains
+`remote_only_noncommon_gap_ceiling_ms` and its generation share. It also
+retains `kv_backend_ms` and `narrow_messages_ms` as aliases. The new
+coverage denominator uses scheduler frames, not the old relative round
+index. Matched raw gaps are not aliases for matched non-compute gaps.
+
 Compute time belongs to the request only when the trace supplies a link.
 Other-request GPU activity during blocking remains a separate category.
 Normal Draft initialization remains common algorithm work.

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from shutil import copy2
 
-from ..sd_pdv_phase6.inventory import include, reservations
+from ..sd_pdv_phase6.inventory import reservations
 from ..sd_pdv_phase7.common import digest, fingerprint, read, write
 from ..sd_pdv_phase7.evaluation import csv_write
 
@@ -60,11 +60,9 @@ def inventory(raw,out):
     launches={f.parent.name:read(f) for f in sorted((raw/"jobs").glob("*/spawn.json"))}
     write(out/"registered_launches.json",launches)
     files=[]
-    for part in ("plans","leases","jobs","runs","workloads"):
+    for part in ("plans","leases","jobs","runs","workloads","accounted_final"):
         for path in sorted((raw/part).rglob("*")):
-            if path.is_file() and (part!="runs" or include(path)
-                                   or path.name=="phase8_observer.json"
-                                   or any(x.startswith("phase") and x.endswith("_source") for x in path.parts)):
+            if path.is_file():
                 files.append(path)
     files+=sorted(raw.glob("*.json"))
     table=out/"raw_sha256.tsv"
@@ -123,6 +121,28 @@ for (const row of document.getElementById("rows").rows)
 </script></html>""")
 
 
+def html_figures(folder):
+    with (folder/"index.html").open("x",encoding="utf-8") as stream:
+        stream.write("""<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>SD-PDV Phase VIII figures</title>
+<style>body{font:16px system-ui;max-width:65rem;margin:2rem auto;padding:0 1rem;color:#202638}
+details{margin:1rem 0;border-bottom:1px solid #dde;padding-bottom:.7rem}
+summary{cursor:pointer;font-weight:600}img{max-width:100%;height:auto}</style>
+<h1>SD-PDV Phase VIII figures</h1>
+<p>Expand a figure for the measured data and its scope. Blank positions have no qualified measurement.
+<a href="online_serving.html">Filter the serving table</a>.</p>
+""")
+        for caption in sorted(folder.glob("*.caption.txt")):
+            stem=caption.name.removesuffix(".caption.txt")
+            title=stem.replace("_"," ")
+            state=" open" if stem=="19_motivation_composite" else ""
+            stream.write(f'<details{state}><summary>{html.escape(title)}</summary><figure>'
+                         f'<img loading="lazy" src="{html.escape(stem)}.png" alt="{html.escape(title)}">'
+                         f'<figcaption>{html.escape(caption.read_text(encoding="utf-8").strip())} '
+                         f' <a href="{html.escape(stem)}.pdf">Vector PDF</a></figcaption></figure></details>\n')
+        stream.write("</html>\n")
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("raw","out","tables","figures"):
@@ -147,6 +167,7 @@ def main():
         if f.suffix in {".png",".pdf",".txt",".csv"}:
             copy2(f,art/f.name)
     html_table(a.tables/"online_serving.csv",art/"online_serving.html")
+    html_figures(art)
     write(a.out/"release_sha256.json",[
         dict(name=str(f.relative_to(a.out)),bytes=f.stat().st_size,sha256=digest(f))
         for f in sorted(a.out.rglob("*")) if f.is_file()])

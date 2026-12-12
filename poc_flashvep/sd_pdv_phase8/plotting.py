@@ -499,7 +499,7 @@ def long_input(args,e,serving):
     candidates=[r for r in e if r["workload"]=="i32k_o64"]
     use=next((r for r in sorted(candidates,key=lambda row:row["qps"]!=.65)
               if r["evidence"] in QUAL),None)
-    fig,(service,ax)=plt.subplots(1,2,figsize=(10.8,4.05),layout="constrained")
+    fig,(service,ax)=plt.subplots(1,2,figsize=(11.1,4.72),layout="constrained")
     ordinary=[r for r in serving if r["run"]=="dflash_k15_32k64_serving"]
     if ordinary:
         for j,(kind,col) in enumerate((("pd",BLUE),("pv_shared_ref",RED))):
@@ -511,7 +511,7 @@ def long_input(args,e,serving):
         service.set_xticks([0,1],["TTFT","End to end"])
         service.set_ylabel("Latency p95 (ms)")
         service.legend(frameon=False,fontsize=7)
-        service.set_title("32K/64 ordinary serving")
+        service.set_title("32K/64 ordinary serving · 0.65 req/s")
     else:
         empty(service,"No ordinary-serving receipt")
     rows=read(args.accounted/(use["run"]+".json"))["pairs"] if use else []
@@ -538,6 +538,7 @@ def long_input(args,e,serving):
         stacked(ax,["Native P/DV","Graph PV/D"],stack+[residual],
                 [k for k,_ in categories]+["Other classified time"],
                 ["#D2B1A7","#8095C7","#B9B7CC",BLUE,"#8DB4A6",DARK,GRAY,"#DDDDDD"],"Mean TTFT (ms)")
+        ax.legend(frameon=False,fontsize=6.7,ncols=2,loc="upper center",bbox_to_anchor=(.5,-.13))
         ax.set_title(f"Qualified physical profile · {use['qps']:g} req/s")
     else:
         empty(ax,"No qualified 32K/64 profile. Diagnostic rows are in the CSV.")
@@ -547,7 +548,7 @@ def long_input(args,e,serving):
 
 
 def robust(out,e,serving):
-    fig,(ax,online)=plt.subplots(1,2,figsize=(10.5,4.),layout="constrained")
+    fig,(ax,online,held)=plt.subplots(1,3,figsize=(14.,4.1),layout="constrained")
     rows=[r for r in e if r["run"].startswith("runtime_") and r["evidence"] in QUAL]
     if rows:
         ax.bar(range(len(rows)),[r[BOUND] for r in rows],color=RED)
@@ -556,7 +557,7 @@ def robust(out,e,serving):
         ax.set_ylabel(Y)
     else:
         empty(ax,"No qualified transport intervention")
-    ax.set_title("Qualified transport comparison")
+    ax.set_title("Qualified physical transport observations")
     names={"reference":"Reference","merge0":"No merge window","budget4096":"4,096-token budget"}
     measured={r["run"].split("sensitivity_",1)[1]:r for r in serving
               if r["run"].startswith("longbench_q64_sensitivity_") and r["observer"]=="off"}
@@ -567,10 +568,58 @@ def robust(out,e,serving):
         online.set_ylabel("SLO goodput (requests/s)")
     else:
         empty(online,"No completed ordinary-serving intervention")
-    online.set_title("3-GPU LongBench · 6.4 req/s")
+    tuned=runtime_qos(out,serving)
+    if tuned:
+        for i,k in enumerate(("native","reference","budget4096")):
+            if k in tuned:
+                held.bar(i,tuned[k]["slo_goodput"],color={"native":BLUE,"reference":RED,"budget4096":DARK}[k])
+        held.set_xticks(range(3),["Native P/DV","Reference PV/D","4,096-token PV/D"],rotation=14,ha="right")
+        held.set_ylabel("SLO goodput (requests/s)")
+    else:
+        empty(held,"No completed held-out budget confirmation")
+    online.set_title("Original LongBench · 6.4 req/s")
+    held.set_title("Held-out LongBench · 6.4 req/s")
     fig.suptitle("Runtime sensitivity at a fixed deployment")
     save(fig,out,"18_runtime_sensitivity","A runtime change can alter batching and exposed dependencies. "
-         "The panels use different workloads. Neither isolates a universal lower bound for PV/D.")
+         "The mapped-host control failed physical qualification. "
+         "The panels use separate cohorts and do not isolate a transport effect.")
+
+
+def runtime_qos(out,serving):
+    held={r["run"].removeprefix("longbench_q64_tuning_heldout_"):r for r in serving
+          if r["run"].startswith("longbench_q64_tuning_heldout_") and r["part"]==0}
+    look={r["run"]:r for r in serving if r["part"]==0
+          and (r["run"]!="longbench_q64_serving" or r["layout"]=="2p_1dv")}
+    model_names=("native","reference","budget4096")
+    original={k:look.get(name) for k,name in zip(model_names,(
+        "longbench_q64_serving","longbench_q64_sensitivity_reference","longbench_q64_sensitivity_budget4096"),strict=True)}
+    if not all(original.values()):
+        return held
+    fig,axes=plt.subplots(2,3,figsize=(11.,6.5),layout="constrained")
+    titles=("Original source bank","Held-out source bank")
+    metrics=(("request_burst_p95_ms_p95","Burst-gap p95 (ms)",150),
+             ("tpot_ms_p95","TPOT p95 (ms/token)",33),("e2e_ms_p95","End to end p95 (ms)",None))
+    for row,label,arms in zip(axes,titles,(original,held),strict=True):
+        for j,(ax,(field,unit,target)) in enumerate(zip(row,metrics,strict=True)):
+            for i,(k,color) in enumerate(zip(model_names,(BLUE,RED,DARK),strict=True)):
+                y=(arms.get(k) or {}).get(field)
+                if y is not None:
+                    ax.bar(i,y,color=color)
+            if ax.patches:
+                ax.set_xticks(range(3),["Native P/DV","Default PV/D","4,096 PV/D"],rotation=15,ha="right")
+                ax.set_ylabel(unit)
+                if target is not None:
+                    ax.axhline(target,color=GRAY,lw=.9,ls="--")
+            else:
+                empty(ax,"No completed held-out result")
+            if j==0:
+                ax.set_title(label,fontsize=8)
+    fig.suptitle("Effect of the global batched-token budget on streaming latency")
+    save(fig,out,"26_budget_streaming_sensitivity","The burst statistic is the p95 over per-request positive-gap p95 values. "
+         "The dashed lines mark the unchanged per-request SLO thresholds. "
+         "The 4,096-token setting does not change the placement or isolate Prefill. "
+         "This ordinary-serving intervention does not measure changes in physical transfer time.")
+    return held
 
 
 def load_indicators(out,rows):
@@ -635,13 +684,15 @@ def k_mechanics(out,rows):
 def lower_load_length(out,estimates):
     inputs=[r|dict(input_k=r["input_tokens"]/1024) for r in estimates
             if r["run"].startswith("lowload_in_") and r["input_tokens"] is not None]
-    outputs=[r for r in estimates if r["run"]=="lowload_in_i16k" or r["run"].startswith("lowload_out_")]
+    outputs=[r for r in estimates if r["run"].startswith(("lowload_in_i16k","lowload_out_"))]
     fig,aa=plt.subplots(1,2,figsize=(8.9,3.8),layout="constrained")
     curve(aa[0],inputs,"input_k","Input tokens (Ki)",[8,16],"Fixed 512 output tokens")
-    curve(aa[1],outputs,"output_tokens","Output tokens",[512,1024],"Fixed 16K input tokens")
+    curve(aa[1],outputs,"output_tokens","Output tokens",[512,1024],
+          "Fixed 16K input tokens",styles="None")
     fig.suptitle("Long-context comparison at a fixed 0.40 requests/s")
     save(fig,out,"25_lower_load_length","This comparison uses the same absolute load, not a normalized capacity. "
-         "It does not fill missing points on the 0.85 requests/s curve.")
+         "The 16K output measurements use different GPU pairs. "
+         "These points do not fill the 0.85 requests/s curve.")
 
 
 def main():

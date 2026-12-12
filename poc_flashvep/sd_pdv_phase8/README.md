@@ -43,10 +43,22 @@ python -B -m poc_flashvep.sd_pdv_phase8.correctness \
 python -B -m poc_flashvep.sd_pdv_phase8.summary \
   --raw "$phase8_raw" --accounted "$phase8_output/accounted" \
   --correctness "$phase8_output/correctness/same_tp_reference.json" --require-target-ar \
+  --representative confirm_bridge_1k1024_r2 \
+  --interaction interaction_o128_low_short_capture interaction_o1024_low \
+    interaction_o128_high interaction_o1024_high_short_capture \
+  --factorial output_by_load_original interaction_o128_low interaction_o1024_low \
+    interaction_o128_high interaction_o1024_high \
+  --factorial output_by_near_capacity interaction_o128_q070 interaction_o1024_q070 \
+    interaction_o128_high interaction_o1024_high_short_capture \
+  --factorial input_by_output_fixed_pair sweep_in_i4k interaction_i4k_o1024 \
+    sweep_in_i8k interaction_i8k_o1024_on_input_pair \
+  --factorial k_by_load interaction_k7_q020 sweep_load_q020_short_retry \
+    interaction_k7_q080 sweep_load_q080 \
   --out "$phase8_output/tables"
 /home/esjung/.venvs/looped-pd-abc/bin/python -B -m poc_flashvep.sd_pdv_phase8.plotting \
   --results "$phase8_output/tables/results.json" \
-  --accounted "$phase8_output/accounted" --out "$phase8_output/figures"
+  --accounted "$phase8_output/accounted" --out "$phase8_output/figures" \
+  --representative confirm_bridge_1k1024_r2 --acceptance-run sweep_in_i8k
 ```
 
 Pass the four registered run names to `summary --interaction`, in
@@ -61,6 +73,8 @@ It does not impute a physical boundary for unobserved cycles.
 Use `online_pair` for an ordinary-serving latency comparison. It requires
 equal request positions, prompt hashes, and relative arrivals. This tool
 does not use a GPU profile to explain ordinary-serving latency.
+Use `--label` to distinguish the original, held-out and budget-change
+comparisons in the release.
 
 Use `attribution --accounted` for the physical account. It reports ratios
 of paired sums with positive latency-gap denominators. Other requests,

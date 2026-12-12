@@ -292,7 +292,13 @@ def collect_evidence(raw,measurements,accounted,correctness=(),require_target_ar
             u,v=row["local"],row["remote"]
             canonical={f:v.get(f) for f in REMOTE_FIELDS if f.startswith("dv_") and f not in row}
             canonical["dv_initial_local_preparation_ms"]=u["dv_initial_local_preparation_ms"]
-            requests.append(common | canonical | {k:x for k,x in row.items() if k not in {"local","remote"}}
+            legacy_boundary=v["remote_only_noncommon_gap_ceiling_ms"]
+            legacy=dict(kv_backend_ms=u["kv_raw_service_ms"],narrow_messages_ms=v["dv_narrow_messages_ms"],
+                        remote_only_noncommon_gap_ceiling_ms=legacy_boundary,
+                        remote_only_noncommon_gap_ceiling_generation_share=(
+                            legacy_boundary/v["generation_ms"]
+                            if legacy_boundary is not None and v["generation_ms"]>0 else None))
+            requests.append(common | canonical | legacy | {k:x for k,x in row.items() if k not in {"local","remote"}}
                 | {f"remote_{k}":x for k,x in v.items()} | {f"local_{k}":x for k,x in u.items()})
             blocks.append(common | {k:v[k] for k in ("recurrent_blocking_ms","initial_blocking_ms",
                                                      "max_positive_burst_ms")} |
@@ -331,11 +337,15 @@ def interaction(rows,low,high,short,long):
     docs=sorted(set.intersection(*(set(x) for x in lookup)))
     if not docs:
         return dict(evidence="NO_COMMON_DOCUMENTS",common_documents=0)
+    means=[float(np.mean([np.mean(cell[d]) for d in docs])) for cell in lookup]
     paired=[dict(document=doc,contrast=float(
         np.mean(lookup[3][doc])-np.mean(lookup[2][doc])
         -np.mean(lookup[1][doc])+np.mean(lookup[0][doc]))) for doc in docs]
     return dict(evidence="OBSERVED_MATCHED_DOCUMENT_CONTRAST",common_documents=len(docs),
                 low_qps=low,high_qps=high,short_output=short,long_output=long,
+                common_document_cell_means_ms=means,
+                length_effect_first_condition_ms=means[1]-means[0],
+                length_effect_second_condition_ms=means[3]-means[2],
                 contrast_ms=stats([r["contrast"] for r in paired]),
                 ci95_ms=document_ci(paired,lambda r:r["contrast"]))
 
