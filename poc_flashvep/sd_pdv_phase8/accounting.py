@@ -244,7 +244,9 @@ def read_arm(folder):
         tagged_copy=union(r for x in extras for r in x["copy"])
         # The Phase VI actor encode interval is directly identified only
         # for one message. Keep the same rule as the Phase VII reducer.
-        explicit=union(hr["explicit"]+[(a,b) for a,b,k,_ in proto[req] if k in EXTRA_HOST])
+        encode=union((a,b) for a,b,k,_ in proto[req]
+                     if k=="actor_single_message_result_encode")
+        explicit=union(hr["explicit"]+intersect(encode,transition))
         l3,init,gpu_ext,host_ext,l4,identified=subtract_costs(
             transition,comp_edge,hr["initial"],explicit,tagged_all,normal)
         legacy_ceiling=sum(y[e]["noncommon_gap_ceiling_ns"] for y in cycles.values()
@@ -302,6 +304,14 @@ def read_arm(folder):
                     dv_noncompute_boundary_ms=ns_to_ms(duration(l3)) if cycles else None,
                     remote_only_noncommon_gap_ceiling_ms=ns_to_ms(legacy_ceiling) if cycles else None,
                     dv_initial_remote_preparation_ms=ns_to_ms(duration(init)) if initial_window else None,
+                    observed_initial_before_first_ms=(
+                        ns_to_ms(duration(intersect(initial_window,[(left,first)]))) if initial_window else None),
+                    observed_initial_after_first_ms=(
+                        ns_to_ms(duration(intersect(initial_window,[(first,right)]))) if initial_window else None),
+                    noncompute_initial_before_first_ms=(
+                        ns_to_ms(duration(intersect(init,[(left,first)]))) if initial_window else None),
+                    noncompute_initial_after_first_ms=(
+                        ns_to_ms(duration(intersect(init,[(first,right)]))) if initial_window else None),
                     dv_initial_observed_call_ms=ns_to_ms(duration(initial_window)) if initial_window else None,
                     dv_initial_protocol_ms=ns_to_ms(duration(subtract(initial_protocol,normal))) if initial_window else None,
                     dv_initial_gpu_common_ms=ns_to_ms(duration(intersect(initial_window,normal))) if initial_window else None,
@@ -314,7 +324,15 @@ def read_arm(folder):
                     peer_sender_event_wait_ms=ns_to_ms(rr.get("remote_sender_event_wait_ns")),
                     dv_additional_external_coordination_ms=ns_to_ms(duration(host_ext)) if per_call else None,
                     dv_extended_remote_boundary_ms=ns_to_ms(duration(l4)) if initial_window or cycles and per_call else None,
+                    extended_observed_components_ms=(
+                        dict(recurrent=ns_to_ms(duration(l3)),initial=ns_to_ms(duration(init)),
+                             new_gpu_region=ns_to_ms(duration(gpu_ext)),
+                             external_coordination=ns_to_ms(duration(host_ext)))
+                        if initial_window or cycles and per_call else None),
                     dv_identified_net_separation_overhead_ms=ns_to_ms(duration(identified)) if per_call else None,
+                    identified_outside_recurrent_ms=ns_to_ms(duration(subtract(identified,l3))) if per_call else None,
+                    identified_inside_initial_ms=ns_to_ms(duration(intersect(identified,initial_window)))
+                                                if initial_window else None,
                     identified_in_generation_ms=ns_to_ms(duration(intersect(identified,[stream]))) if per_call else None,
                     dv_unresolved_boundary_ms=ns_to_ms(duration(subtract(l4,identified))) if per_call else None,
                     initial_feature_bytes=rr.get("initial_draft_feature_bytes"),

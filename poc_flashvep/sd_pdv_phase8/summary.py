@@ -21,8 +21,11 @@ PAIRED_FIELDS=(
 REMOTE_FIELDS=(
     "dv_narrow_messages_ms","dv_identified_coordination_ms","dv_initial_remote_preparation_ms",
     "dv_initial_gpu_common_ms","dv_initial_observed_call_ms",
+    "observed_initial_before_first_ms","observed_initial_after_first_ms",
+    "noncompute_initial_before_first_ms","noncompute_initial_after_first_ms",
     "dv_additional_remote_gpu_work_ms","dv_additional_external_coordination_ms",
     "dv_extended_remote_boundary_ms","dv_identified_net_separation_overhead_ms",
+    "identified_outside_recurrent_ms","identified_inside_initial_ms",
     "dv_unresolved_boundary_ms","initial_feature_bytes","recurrent_feature_bytes",
     "recurrent_proposal_bytes","recurrent_blocking_ms","remote_tagged_kernel_service_ms",
     "remote_tagged_dma_service_ms","observed_actor_queue_ms","physical_coverage",
@@ -210,8 +213,10 @@ def collect_evidence(raw,measurements,accounted):
                 {f"{region}_{k}_ms":x for region in ("blocking_components_ms","initial_blocking_components_ms",
                                                     "max_burst_blocking_components_ms")
                  for k,x in v[region].items()})
-            initial.append(common | {k:v[k] for k in ("input_tokens","output_tokens","initial_feature_bytes",
+            initial.append(common | {k:v.get(k) for k in ("input_tokens","output_tokens","initial_feature_bytes",
                                 "dv_initial_remote_preparation_ms","dv_initial_observed_call_ms","dv_initial_protocol_ms",
+                                "observed_initial_before_first_ms","observed_initial_after_first_ms",
+                                "noncompute_initial_before_first_ms","noncompute_initial_after_first_ms",
                                 "dv_initial_gpu_common_ms","ttft_ms","ttft_components_ms","normal_initial_draft_gpu_ms")} |
                            {f"local_{k}":u[k] for k in ("ttft_ms","ttft_components_ms","dv_initial_local_preparation_ms",
                                                         "kv_raw_service_ms","kv_exposed_ms","kv_extended_ms")})

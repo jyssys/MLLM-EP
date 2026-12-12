@@ -4,6 +4,7 @@ import unittest
 
 from .accounting import matched_shapes, same_logical_request, subtract_costs
 from .intervals import duration, intersect, partition, subtract, union
+from .summary import MATCHED, document_ci, select_representative
 
 
 class IntervalContract(unittest.TestCase):
@@ -38,6 +39,19 @@ class IntervalContract(unittest.TestCase):
         x={1:dict(shape=[(4,[1,1,5,5])]),2:dict(shape=[(1,[1])])}
         y={1:dict(shape=[(4,[2,2,2,2])]),2:dict(shape=[(1,[1])])}
         self.assertEqual(len(matched_shapes(x,y)),1)
+
+    def test_bootstrap_requires_distinct_documents(self):
+        rows=[dict(document="same",cost=30.) for _ in range(20)]
+        self.assertIsNone(document_ci(rows,lambda r:r["cost"]))
+
+    def test_diagnostic_maximum_is_not_a_confirmation_candidate(self):
+        base=dict(split="screen",unique_documents=20,sustainable_scope="COMMON_SUSTAINABLE_SCREEN",
+                  dv_remote_noncompute_boundary_ms_mean=60.,kv_exposed_ms_mean=30.,
+                  red_share_of_generation=.10,input_tokens=8192,output_tokens=512,
+                  qps=.85,k=15,method="dflash",arrival="constant",budget=2)
+        valid=base|dict(run="valid",evidence=MATCHED,ratio_mean_boundary_to_kv=2.)
+        unsupported=base|dict(run="diagnostic",evidence="DIAGNOSTIC",ratio_mean_boundary_to_kv=30.)
+        self.assertEqual(select_representative([unsupported,valid])["winner"],"valid")
 
 
 if __name__=="__main__":

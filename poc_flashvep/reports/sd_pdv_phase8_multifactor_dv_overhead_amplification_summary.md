@@ -1,0 +1,58 @@
+# SD-PDV Phase VIII — Multi-factor D/V overhead and crossover
+
+## 연구 범위
+
+초기 Target KV 이관과 반복 D/V 실행 전환을 같은 요청에서 비교했다. 큰 전환 시간이 곧바로 원격 통신의 인과 효과라는 가정은 사용하지 않았다. 이번 연구는 배치 선택기나 새 서빙 방식을 구현하지 않는다.
+
+Phase V `589da794f3`, Phase VI `5daa0ab386`, Phase VII `586880a9aaf7`의 실행 경로와 계측 제한을 검토했다. Phase V의 Graph PV/D는 기존 기법의 이식이다. 공식 MineDraft 또는 StarSD의 전체 재현이 아니다. Phase VII의 [통신 요청 CSV](../sd_pdv_phase7/artifacts/communication_requests.csv), [crossover CSV](../sd_pdv_phase7/artifacts/communication_crossover.csv), [물리 전환 CSV](../sd_pdv_phase7/artifacts/physical_edge_pairs.csv), [Online 결과 CSV](../sd_pdv_phase7/artifacts/online_layouts.csv)를 확인했다.
+
+Qwen3-8B와 DFlash·EAGLE3의 이전 checkpoint를 유지했다. BF16, vLLM 0.32.0+cu129 V2, PyTorch 2.13.0+cu129, NIXL 1.4.1에서 실행했다. Chunked Prefill과 CUDA Graph를 사용했다. APC는 껐다. 물리 GPU는 H100 SXM 80GB다. 실험은 Phase VII에서 분리한 worktree에서 진행했다.
+
+## 비용 정의
+
+| 수준 | 지표 | 해석 |
+|---|---|---|
+| 1 | 좁은 D/V host 메시지 | 실제 GPU DMA 시간과 다르다. |
+| 2 | 식별한 원격 작업 | 물리 경계 안에서 확인한 원격 전용 조율이다. |
+| 3 | 반복 D/V non-compute boundary | Phase VII 필드를 유지했다. 미분류 host 작업과 대기가 포함될 수 있다. |
+| 4 | 확장 관측 boundary와 별도의 식별 비용 | 초기 원격 작업과 추가 표시 구간을 확인했다. 중복 시간을 빼고 정상 GPU 작업을 제외했다. |
+| 5 | 분리의 시스템 효과 | 실제 개입 비교가 없으면 인과 효과를 확정하지 않는다. |
+
+파란색 기본 지표는 `kv_exposed_ms`다. 확장 KV는 확인한 descriptor 전달과 수신 후 재개를 별도로 포함한다. NIXL READ service는 backend가 보고한 값이다. 전체 GPU DMA 시간과 같다고 보지 않는다.
+
+빨간색 기본 지표는 `remote_only_noncommon_gap_ceiling_ms`와 호환된다. Verify 종료에서 Draft 시작까지, Draft 종료에서 다음 Verify 시작까지를 잰다. 관측한 공통 GPU 작업을 뺀다. 관측하지 못한 cycle을 외삽하지 않는다. 같은 shape로 맞춘 Local–Remote 차이는 별도 지표다.
+
+요청별 구간의 합집합을 사용했다. 겹친 GPU와 host 시간을 두 번 세지 않았다. 가장 큰 positive burst 안에서도 같은 규칙을 적용했다. 다른 요청의 GPU 활성은 현재 요청의 정상 compute와 구분했다. 다른 요청이 그 대기를 유발했다는 뜻은 아니다.
+
+전체 규칙은 [비용 정의](../sd_pdv_phase8/cost_definition.md)에 있다. Clean/Profile/Clean의 최대 observer 변화와 Clean drift는 각각 5% 이하다. Median closure는 2% 이하, p95 closure는 5% 이하를 요구한다. 원인이 분류되지 않은 구간도 closure에 남긴다. Closure가 작다고 원인 분해가 완전한 것은 아니다.
+
+같은 prompt hash, 원문 ID와 scheduled ordinal을 대조했다. 실행마다 달라지는 engine request ID는 같은 실행의 host·GPU event를 연결할 때만 사용했다. 양 arm의 상대 도착은 2 μs 이내로 일치해야 한다. 같은 출력 토큰열이 같은 proposal 또는 batch shape를 보장하지 않는다.
+
+## 초기 검증과 반대 사례
+
+### DFlash K15, 2GPU, 1K/1,024
+
+Phase VII의 독립 재현 파일을 CPU에서 다시 집계했다. 기존 요청 21건과 같은 shape cycle 694개를 되찾았다. 원자료나 Phase VII 결과를 변경하지 않았다.
+
+Phase VIII의 별도 서버 시작에서는 QPS 1.25, 80건의 고정 출력 조건을 사용했다. 양쪽 모두 5% 계측 관문을 통과했다. 공통 capture의 21건과 cycle 778개를 맞췄다. 다음은 같은 21건의 평균이다.
+
+| 비용 | 값 |
+|---|---:|
+| 초기 exposed KV | 59.417 ms [57.134, 61.636] |
+| 반복 원격 boundary | 614.051 ms [518.783, 720.513] |
+| 평균 비용 비율 | 10.335× [8.700, 12.173] |
+
+구간은 실행 내 문서 단위 bootstrap 95% CI다. 반복 boundary는 같은 요청 generation 시간 합의 15.04%였다. 관측 구간 전체가 추가 통신이라는 뜻은 아니다.
+
+### 32K/64 반대 사례
+
+DFlash K15, 2GPU, QPS 0.65의 일반 서빙을 같은 N30 trace로 재실행했다. Native P/DV는 30/30건이 SLO를 충족했다. Graph PV/D는 1/30건이었다.
+
+| 일반 서빙 | TTFT p95 | TPOT p95 | E2E p95 |
+|---|---:|---:|---:|
+| P/DV | 1,917.224 ms | 7.206 ms/token | 2,329.422 ms |
+| PV/D | 1,502.417 ms | 96.007 ms/token | 7,523.799 ms |
+
+이 시작에서는 PV/D의 TTFT가 더 낮았다. 이전 Batch-invariant 조건에서 본 TTFT 순서와 다르다. 큰 E2E 격차는 그대로 남았다. 따라서 두 모드의 관측을 한 원인으로 합치지 않는다.
+
+첫 Batch-invariant 물리 재현에서 Native의 TTFT Clean drift는 5.11%였다. E2E observer 변화는 5.17%였다. Graph PV/D의 TTFT observer 변화는 5.23%였다. 이 자료는 12건의 관측 요청을 제공했지만 정식 비교 관문을 통과하지 못했다. 추후 일반 서빙의 TTFT 원인으로 이 값을 대입하지 않는다.

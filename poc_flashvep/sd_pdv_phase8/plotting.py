@@ -6,7 +6,6 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
 import numpy as np
 
 from ..sd_pdv_phase7.common import read
@@ -74,7 +73,7 @@ def fig1d(out,name,title,rows,key,axis,expected=(),note=""):
          "Error bars use a document bootstrap. Open marks lack a common sustainable-load screen.")
 
 
-def plots_for_run(args,summaries):
+def plots_for_run(args):
     d=read(args.results)
     e=d["estimates"]
     inp=[r for r in e if r["run"].startswith("sweep_in_") and r["output_tokens"]==512]
@@ -242,6 +241,38 @@ def two_bars(ax,r,extended=False):
     ax.set_title(case_label(r),fontsize=8,wrap=True)
 
 
+def extended_bars(ax,r,accounted):
+    if not r or r["evidence"] not in QUAL:
+        empty(ax,"No qualified extended comparison")
+        return
+    rows=read(accounted/(r["run"]+".json"))["pairs"]
+    rows=[s for s in rows if s["evidence"] in QUAL and s["kv_extended_ms"] is not None
+          and s["dv_remote_noncompute_boundary_ms"] is not None
+          and s["remote"].get("extended_observed_components_ms")]
+    if not rows:
+        two_bars(ax,r,True)
+        return
+    a=float(np.mean([s["kv_extended_ms"] for s in rows]))
+    ax.bar([0],[a],color=BLUE,width=.56)
+    bottom=0.
+    for key,label,color in (
+        ("recurrent","Recurrent boundary",RED),("initial","Additional initial boundary","#AD324C"),
+        ("new_gpu_region","Recorded remote GPU work",DARK),
+        ("external_coordination","Other identified remote region","#65313F")
+    ):
+        y=float(np.mean([s["remote"]["extended_observed_components_ms"][key] for s in rows]))
+        if y>0:
+            ax.bar([1],[y],bottom=bottom,color=color,width=.56,label=label)
+            bottom+=y
+    for i,v in enumerate((a,bottom)):
+        ax.text(i,v,f"{v:.1f}",ha="center",va="bottom")
+    ax.set_xticks([0,1],["Extended KV","Extended D/V boundary"])
+    ax.set_ylabel(Y)
+    ax.set_title(case_label(r),fontsize=8,wrap=True)
+    if bottom:
+        ax.legend(frameon=False,fontsize=6.5)
+
+
 def stacked(ax,x,bins,labels,colors,ylabel):
     left=np.zeros(len(x))
     for y,lab,col in zip(bins,labels,colors,strict=True):
@@ -260,7 +291,10 @@ def comparison_plots(args,d,rep):
                                 ("12_extended_boundary","Extended observed separation boundary",True)):
         fig,aa=plt.subplots(1,2,figsize=(10,4),layout="constrained")
         for ax,r in zip(aa,reps,strict=True):
-            two_bars(ax,r,extended)
+            if extended:
+                extended_bars(ax,r,args.accounted)
+            else:
+                two_bars(ax,r)
         fig.suptitle(title)
         save(fig,out,name,"The recurrent red bar is a gross observed boundary. "
              "Extended values use both sides of the accounting contract. This is not a causal speedup.")
@@ -298,19 +332,29 @@ def comparison_plots(args,d,rep):
 
 
 def gap(out,data,serving):
-    fig,aa=plt.subplots(1,3,figsize=(10,3.7),layout="constrained")
+    fig,aa=plt.subplots(1,4,figsize=(12.8,3.8),layout="constrained")
     if data:
-        for ax,key,unit in zip(aa,("ttft_ms","tpot_ms","e2e_ms"),
+        for ax,key,unit in zip(aa[:3],("ttft_ms","tpot_ms","e2e_ms"),
                                ("TTFT (ms)","TPOT (ms/token)","End to end (ms)"),strict=True):
             ax.bar(["P/DV","PV/D"],[np.mean([r[a][key] for r in data]) for a in ("local","remote")],
                   color=[BLUE,RED])
             ax.set_ylabel("Mean "+unit)
+        observed=[r for r in data if r["remote"]["identified_in_generation_ms"] is not None]
+        if observed:
+            delta=float(np.mean([r["delta_generation_ms"] for r in observed]))
+            known=float(np.mean([r["remote"]["identified_in_generation_ms"] for r in observed]))
+            aa[3].bar(range(3),[delta,known,delta-known],color=[RED,DARK,GRAY])
+            aa[3].axhline(0,color=GRAY,lw=.8)
+            aa[3].set_xticks(range(3),["Signed gap","Identified","Remainder"],rotation=22,ha="right")
+            aa[3].set_ylabel("Mean generation time (ms)")
+        else:
+            empty(aa[3],"No identified generation cost")
     else:
         for ax in aa:
             empty(ax)
     fig.suptitle("Actual paired latency under the physical profile contract")
-    save(fig,out,"15_actual_latency_gap","These are the matched request means from the observed profile, not production p95. "
-         "Signed gap and identified-cost contributions are in paired_latency_gap.csv.")
+    save(fig,out,"15_actual_latency_gap","These are matched request means from the observed profile, not production p95. "
+         "The remainder is the signed mean difference minus identified work. It is not a causal component.")
 
 
 def sustained(out,e,serving):
@@ -381,7 +425,7 @@ def main():
     a.out.mkdir(parents=True)
     plt.rcParams.update({"axes.spines.right":False,"axes.spines.top":False,
                          "pdf.fonttype":42,"font.size":10})
-    d,r=plots_for_run(a,None)
+    d,r=plots_for_run(a)
     rep=next((s for s in d["estimates"] if s["run"]==a.representative),None)
     comparison_plots(a,d,rep)
     fig,axes=plt.subplots(2,3,figsize=(13.7,8.),layout="constrained")
