@@ -30,6 +30,14 @@ def pairs(raw,selected):
 def run(job):
     name,native,remote,out=job
     try:
+        for arm in (native,remote):
+            cohorts=list(arm.glob("0*_1.json"))
+            if len(cohorts)!=1:
+                fail=arm.parent/"arm_failures.json"
+                return dict(run=name,status="ACCOUNTING_HOLD",arm=arm.name,
+                            reason=f"Expected one physical cohort. Observed {len(cohorts)}.",
+                            raw_failure_receipt=str(fail) if fail.is_file() else None,
+                            raw_dispatch_log=str(arm.parent.with_name(arm.parent.name+".dispatch.log")))
         d=accounting.compare(native,remote)
         filename=out/(name+".json")
         d["analysis_source_sha256"]=dict(

@@ -23,6 +23,12 @@ Input variants keep the document head and original tail.
 The bank retains both full source and cropped prompt hashes.
 Do not publish the prompt or output tokens from the raw archive.
 
+The Natural-EOS TP1 AR check keeps the original prompt and output cap.
+`natural_reference --source PATH --warm N --out DIR` builds a unique-prompt
+reference bank. The registered one-GPU run uses this bank after the load
+and layouts are fixed. Use its tokens only for correctness. Its load and
+queue state are not performance baselines for multi-GPU serving.
+
 ## Reproduce the analysis
 
 Use a fresh destination for each command.

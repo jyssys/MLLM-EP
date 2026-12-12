@@ -107,6 +107,8 @@ def summarize(path,raw):
     return dict(run=root.name,layout=path.parent.name,workload=a["workload"],method=a["method"],k=a["k"],
                 qps=a["qps"],part=phase,source=str(path.relative_to(raw)),
                 observer=observer,batch_invariant="--batch-invariant" in inv["argv"],
+                correctness_only=(inv.get("scope")=="CORRECTNESS_ONLY" or
+                                  a.get("status")=="CORRECTNESS_ONLY"),
                 budget=len(inv["gpus"]),same_gpu_set=inv["gpus"],offered=offered,completed=completed,
                 completion=completed/offered,slo_count=slo,attainment=slo/offered,
                 slo_85=slo/offered>=.85,slo_90=eligible,slo_95=slo/offered>=.95,

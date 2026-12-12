@@ -28,6 +28,8 @@ REMOTE_FIELDS=(
     "dv_additional_remote_gpu_work_ms","dv_additional_external_coordination_ms",
     "dv_extended_remote_boundary_ms","dv_identified_net_separation_overhead_ms",
     "identified_outside_recurrent_ms","identified_inside_initial_ms",
+    "identified_in_ttft_ms","identified_in_generation_ms","identified_in_e2e_ms",
+    "noncompute_boundary_in_generation_ms","noncompute_boundary_in_e2e_ms","extended_boundary_in_e2e_ms",
     "dv_unresolved_boundary_ms","initial_feature_bytes","recurrent_feature_bytes",
     "recurrent_proposal_bytes","recurrent_blocking_ms","remote_tagged_kernel_service_ms",
     "remote_tagged_dma_service_ms","observed_actor_queue_ms","physical_coverage",
@@ -169,6 +171,10 @@ def paired_estimates(rows,base):
          if r["matched_local_verify_gpu_per_cycle_ms"] is not None else None)
     result["red_share_of_generation"]=ratio(common,red,lambda r:r["remote"]["generation_ms"])
     result["red_share_of_e2e"]=ratio(common,red,lambda r:r["remote"]["e2e_ms"])
+    for window in ("ttft","generation","e2e"):
+        result["identified_share_of_"+window]=ratio(common,
+            lambda r:r["remote"].get("identified_in_"+window+"_ms"),
+            lambda r:r["remote"][window+"_ms"])
     joint=[r for r in rows if r["delta_generation_ms"]>0 and red(r) is not None]
     result["positive_generation_gap_requests"]=len(joint)
     for label,left,group in (

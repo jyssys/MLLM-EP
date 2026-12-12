@@ -46,6 +46,10 @@ Phase VIII의 별도 서버 시작에서는 QPS 1.25, 80건의 고정 출력 조
 
 구간은 실행 내 문서 단위 bootstrap 95% CI다. 반복 boundary는 같은 요청 generation 시간 합의 15.04%였다. 관측 구간 전체가 추가 통신이라는 뜻은 아니다.
 
+독립 서버 시작과 새 원문으로 이 조건을 다시 검사했다. Held-out bank는 영향을 받는 원문을 discovery에서 제외했다. GPU 0과 1에서 128건을 실행했다. 양 arm 모두 128/128건이 같은 TP1 Target AR와 전 토큰 일치했다. 첫 시작의 Native active profile은 CUDA 오류로 종료했다. 두 번째 시작은 양 arm이 물리 관문을 통과했다. 최대 observer 변화는 P/DV 2.42%, PV/D 3.63%였다. 최대 Clean drift는 각각 1.24%, 0.87%였다.
+
+공통 capture는 25개 원문의 45건이다. 같은 shape cycle은 1,525개다. 초기 KV는 평균 63.123 ms였다. 반복 boundary는 491.894 ms였다. 평균 비용 비율은 7.793× [7.316, 8.287]였다. 문서 단위 95% CI는 실행 간 변동을 포함하지 않는다. 반복 boundary는 generation 시간 합의 14.24%였다. 확장 관측 비용은 502.839 ms였다. 구조적으로 식별한 원격 작업은 92.555 ms였다. 미분류 반복 경계는 410.284 ms였다. 미분류 시간을 원격 전송으로 재분류하지 않는다.
+
 ### 32K/64 반대 사례
 
 DFlash K15, 2GPU, QPS 0.65의 일반 서빙을 같은 N30 trace로 재실행했다. Native P/DV는 30/30건이 SLO를 충족했다. Graph PV/D는 1/30건이었다.
@@ -68,6 +72,12 @@ DFlash K15, 2GPU, QPS 0.65의 일반 서빙을 같은 N30 trace로 재실행했�
 이 일반 모드 capture에서 Target의 exportable feature buffer 쓰기를 처음 구분했다. 완전한 관측 요청 28건에서 평균은 0.932 ms였다. 범위는 Target GPU 내부의 관측 쓰기다. 요청당 1,342,177,280 B가 다른 GPU에 도달하는 시간은 아니다. Peer-copy endpoint는 확인하지 못했다. 초기 호출 전체 1,304.328 ms 중 1,275.732 ms는 관측한 공통 GPU 작업과 겹쳤다. 남은 초기 구간은 평균 28.596 ms였다. 그중 원격 전용으로 구분한 관측 구간은 평균 4.668 ms였다.
 
 위 물리 시간은 진단용이다. PV/D TPOT observer 변화는 20.75%였다. 두 프로파일 arm의 전체 토큰열은 51/80건만 같았다. 이 자료는 초기 호출 전체를 전송으로 분류할 수 없음을 보여준다. 일반 서빙의 TTFT 차이를 정량적으로 설명하는 적격 비교는 아니다.
+
+### 계측 실패와 재측정
+
+1K/512 입력 축과 1K/1,024 첫 N128 confirmation의 Native P/DV에서 active profile 중 CUDA launch failure가 발생했다. 해당 Clean은 완료했다. 이후의 HTTP 연결 실패는 서버 종료 뒤에 발생했다. CUDA 오류의 원인은 확정하지 않았다. Capture가 없는 요청에서 물리 시간을 0으로 채우지 않았다.
+
+EAGLE3 K3와 K5의 Batch-invariant PV/D에서는 기본 반복의 observer 허용치를 넘었다. K7에서는 PV/D가 관문을 통과했다. 같은 K의 P/DV TTFT Clean drift는 5.35%였다. 첫 세 K를 적격 배치 대조로 합치지 않았다. 별도의 낮은 고정 부하, 긴 warm-up과 짧은 capture로 세 K를 같은 조건에서 다시 시험한다.
 
 ### 3GPU LongBench Natural EOS
 
@@ -151,6 +161,8 @@ DFlash K15, 2GPU, 0.85 req/s의 적격 요청 33건을 비교했다. 초기 KV�
 두 조건의 비율은 2.252×와 3.244×였다. 큰 비율 변화만으로 D/V boundary가 부하와 함께 빠르게 증가했다고 결론내리지 않는다. 관측 cycle당 평균은 2.910 ms에서 3.153 ms였다. 실제 관측 cycle 수의 변화와 회당 비용의 변화를 분리해 기록했다.
 
 0.70→0.80 req/s에서는 공통 원문 24개를 맞췄다. 반복 boundary는 평균 84.885 ms [51.050, 118.003] 증가했다. Exposed KV는 평균 10.617 ms [0.047, 22.825] 증가했다. cycle당 boundary는 3.101 ms에서 3.839 ms로 증가했다. 반면 기록한 actor queue는 호출당 0.084 ms에서 0.083 ms였다. 두 방향의 좁은 메시지는 호출당 0.395 ms에서 0.436 ms였다. 이 범위에서는 반복 boundary의 증가를 단순 메시지 또는 actor queue 증가만으로 설명하지 못한다.
+
+요청당 관측 cycle은 125.83개에서 123.75개로 줄었다. 두 항으로 분해하면 cycle count 항은 −6.460 ms였다. Cycle당 관측 비용 항은 +91.345 ms였다. 두 항의 합은 관측 증가분과 일치한다. 이 분해는 측정된 곱의 항등식이다. 인과적 비용 비율이 아니다.
 
 ## 확장 회계: Peer-control PV/D
 

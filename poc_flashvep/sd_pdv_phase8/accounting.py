@@ -323,6 +323,8 @@ def read_arm(folder):
             if initial_window and any(x["label"] in labels for x in extras)
         }
         stream=(first,to_ns(row["token_times"][-1]))
+        ttft=(left,first)
+        request=(left,right)
         sample=dict(ordinal=ordinal,document=fingerprint(origin(row)),
                     input_tokens=row["input_tokens"],output_tokens=len(row["output_ids"]),
                     rounds=nr,proposed_tokens=nd,accepted_tokens=na,
@@ -350,6 +352,7 @@ def read_arm(folder):
                                     if cycles and per_call else None,
                     dv_noncompute_boundary_ms=ns_to_ms(duration(l3)) if cycles else None,
                     noncompute_boundary_in_generation_ms=ns_to_ms(duration(intersect(l3,[stream]))) if cycles else None,
+                    noncompute_boundary_in_e2e_ms=ns_to_ms(duration(intersect(l3,[request]))) if cycles else None,
                     remote_only_noncommon_gap_ceiling_ms=ns_to_ms(legacy_ceiling) if cycles else None,
                     dv_initial_remote_preparation_ms=ns_to_ms(duration(init)) if initial_window else None,
                     observed_initial_before_first_ms=(
@@ -382,7 +385,10 @@ def read_arm(folder):
                     identified_outside_recurrent_ms=ns_to_ms(duration(subtract(identified,l3))) if per_call else None,
                     identified_inside_initial_ms=ns_to_ms(duration(intersect(identified,initial_window)))
                                                 if initial_window else None,
+                    identified_in_ttft_ms=ns_to_ms(duration(intersect(identified,[ttft]))) if per_call else None,
                     identified_in_generation_ms=ns_to_ms(duration(intersect(identified,[stream]))) if per_call else None,
+                    identified_in_e2e_ms=ns_to_ms(duration(intersect(identified,[request]))) if per_call else None,
+                    extended_boundary_in_e2e_ms=ns_to_ms(duration(intersect(l4,[request]))) if per_call else None,
                     dv_unresolved_boundary_ms=ns_to_ms(duration(subtract(l4,identified))) if per_call else None,
                     initial_feature_bytes=rr.get("initial_draft_feature_bytes"),
                     recurrent_feature_bytes=rr.get("recurrent_v_to_d_feature_bytes"),

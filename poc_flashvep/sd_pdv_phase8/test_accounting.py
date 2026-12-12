@@ -6,6 +6,7 @@ from .accounting import host_regions, matched_shapes, same_logical_request, subt
 from .attribution import per_output_gap
 from .correctness import comparison as reference_comparison
 from .intervals import duration, intersect, partition, subtract, union
+from .natural_reference import unique_natural
 from .summary import MATCHED, document_ci, select_representative
 
 
@@ -60,6 +61,14 @@ class IntervalContract(unittest.TestCase):
               ("hash",9,True):[(4,(1,2,3,4),"ar")]}
         self.assertEqual(reference_comparison(request,refs)[0],"EXACT_FIXED_CAP_PREFIX")
         self.assertEqual(reference_comparison(request|{"natural":True},refs)[0],"NO_REFERENCE")
+
+    def test_ar_reference_deduplicates_prompt_and_cap_without_changing_eos(self):
+        a=dict(prompt_sha256="x",natural=True,output_tokens=64)
+        b=dict(a,prompt_sha256="y")
+        self.assertEqual(unique_natural([a,b,b,dict(b,output_tokens=128)],1),
+                         [a,b,dict(b,output_tokens=128)])
+        with self.assertRaises(ValueError):
+            unique_natural([dict(a,natural=False),b],1)
 
     def test_bootstrap_requires_distinct_documents(self):
         rows=[dict(document="same",cost=30.) for _ in range(20)]

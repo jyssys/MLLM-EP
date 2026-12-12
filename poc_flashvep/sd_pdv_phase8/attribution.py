@@ -111,6 +111,7 @@ def summarize(accounted,run):
                   unique_documents=len({r["document"] for r in rows}))
         for k in ("delta_e2e_ms","delta_generation_ms","delta_tpot_ms"):
             base[k]=stats([r[k] for r in rows if r[k] is not None])
+        base["delta_ttft_ms"]=stats([r["remote"]["ttft_ms"]-r["local"]["ttft_ms"] for r in rows])
         ratios={}
         for label,num in (
             ("gross_remote_boundary",lambda r:r["dv_remote_noncompute_boundary_ms"]),
@@ -135,6 +136,14 @@ def summarize(accounted,run):
             ratios[label+"_by_positive_generation_gap"]=contribution(rows,num,lambda r:r["delta_generation_ms"])
             ratios[label+"_by_positive_tpot_gap_equal_lengths"]=contribution(
                 rows,lambda r:per_output_gap(r,num),lambda r:r["delta_tpot_ms"])
+        for label,key,window in (
+            ("gross_remote_boundary","noncompute_boundary_in_e2e_ms","e2e"),
+            ("extended_observed_boundary","extended_boundary_in_e2e_ms","e2e"),
+            ("identified_remote","identified_in_e2e_ms","e2e"),
+            ("identified_remote","identified_in_ttft_ms","ttft"),
+        ):
+            ratios[label+"_within_"+window+"_by_positive_"+window+"_gap"]=contribution(
+                rows,lambda r:r["remote"].get(key),lambda r:r["remote"][window+"_ms"]-r["local"][window+"_ms"])
         variants.append(base|dict(ratios=ratios,largest_burst=burst(rows),initial=initial(rows),
                                   paired_components=component_delta(rows)))
     return variants
