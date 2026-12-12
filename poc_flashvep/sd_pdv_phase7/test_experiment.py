@@ -136,6 +136,17 @@ class ExperimentContract(unittest.TestCase):
             with self.assertRaises(ValueError):
                 serving_args(c,["agg"],"dflash",15,"0,1",12345,Path(d),out,"native",0)
 
+    def test_interrupted_lease_preserves_completed_layouts(self):
+        from .deployment_launcher import continue_args
+        cmd=["--seed","7","--layouts","agg_tp2,agg,1p_3dv,2p_2dv,3p_1dv","--port","20100"]
+        followup=continue_args(cmd,["agg_tp2","agg"])
+        self.assertEqual(followup,["--seed","7","--layouts","1p_3dv,2p_2dv,3p_1dv","--port","20100"])
+        self.assertEqual(cmd[3],"agg_tp2,agg,1p_3dv,2p_2dv,3p_1dv")
+        with self.assertRaises(ValueError):
+            continue_args(cmd,["4p_1dv"])
+        with self.assertRaises(ValueError):
+            continue_args(cmd,cmd[3].split(","))
+
 
 if __name__=="__main__":
     unittest.main()

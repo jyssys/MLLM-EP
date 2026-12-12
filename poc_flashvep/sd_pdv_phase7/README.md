@@ -54,6 +54,11 @@ The GPU launcher checks the sealed input hash, GPU list, and repeat index.
 The evaluator checks actual prompt order and recorded scheduled arrival times.
 The allocator does not read held-out output lengths or acceptance counters.
 
+If a lease ends between layouts, keep the old receipt. Start a new output
+directory with `--continue-from OLD.deployment.json` under the same lock.
+The launcher validates the old receipts and runs only missing layouts.
+It preserves a valid layout even when it misses its SLO.
+
 ## Prior work
 
 - [DistServe](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)

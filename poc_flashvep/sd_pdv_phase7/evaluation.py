@@ -62,10 +62,11 @@ def online_diagnostics(data,full,slo,arrival_window):
                 nonexclusive_slo_failures=why)
 
 
-def read_arms(raw,lock_sha,cases,locked_at):
+def read_arms(raw,lock_sha,cases,locked_at,*,receipt_files=None):
     results=[]
     excluded=[]
-    for receipt in sorted((raw/"runs").glob("b_eval_*.deployment.json")):
+    files=(raw/"runs").glob("b_eval_*.deployment.json") if receipt_files is None else receipt_files
+    for receipt in sorted(files):
         r=read(receipt)
         name=receipt.name.removesuffix(".deployment.json")
         target=receipt.with_name(name)
@@ -131,6 +132,11 @@ def read_arms(raw,lock_sha,cases,locked_at):
                     operational=operational))
             except (KeyError,TypeError,ValueError,FileNotFoundError) as exc:
                 excluded.append(key|dict(reason=str(exc)))
+    key_of=lambda r:(r["case"],r["group"],r["repeat"],r["layout"])
+    retained={key_of(r):r["file"] for r in results}
+    for row in excluded:
+        if key_of(row) in retained:
+            row["replacement_receipt"]=retained[key_of(row)]
     return results,excluded
 
 
@@ -426,7 +432,9 @@ def main():
         csv_write(a.out/"slo_sensitivity_one_axis.csv",[r for r in rows if
                   sum(r[key]!=limit for key,limit in
                       (("ttft_ms",5000.),("tpot_ms",33.),("burst_ms",150.)))<=1])
-    print(f"{len(arms)} online layout starts. {len(excluded)} missing or invalid receipts.",flush=True)
+    recovered=sum("replacement_receipt" in r for r in excluded)
+    print(f"{len(arms)} online layout starts. {recovered} interrupted layouts recovered. "
+          f"{len(excluded)-recovered} missing or invalid receipts.",flush=True)
 
 
 if __name__=="__main__":
