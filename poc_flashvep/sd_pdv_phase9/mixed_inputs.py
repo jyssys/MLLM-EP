@@ -65,6 +65,7 @@ def main():
     p.add_argument("--left",type=Path)
     p.add_argument("--right",type=Path)
     p.add_argument("--single",type=Path)
+    p.add_argument("--replay-parent",type=Path)
     p.add_argument("--exclude",type=Path,action="append",default=[])
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--split",choices=("screen","confirm"),required=True)
@@ -72,9 +73,19 @@ def main():
     p.add_argument("--warm",type=int,default=12)
     p.add_argument("--seed",type=int,default=654960)
     a=p.parse_args()
-    if a.single and not (a.left or a.right) and a.split=="confirm":
+    if a.replay_parent and not (a.single or a.left or a.right or a.exclude) and a.split=="confirm":
+        data=read(a.replay_parent)
+        rows=data["rows"]
+        if len({r["document_group"] for r in rows})!=len(rows):
+            p.error("A replay parent must contain only unique documents.")
+        target=a.out/f"{data['workload']}.confirm.json"
+        frozen_bank(a.replay_parent,target,a.n,a.warm,a.seed)
+        write(a.out/"input_receipt.json",dict(bank=str(target),bank_sha256=digest(target),
+            parent_sha256=digest(a.replay_parent), n=a.n,warm=a.warm,seed=a.seed,
+            distinct_measured_documents=len(rows)-a.warm,reuses_registered_test_documents=True))
+    elif a.single and not (a.left or a.right or a.replay_parent) and a.split=="confirm":
         single(a.single,a.exclude,a.out,a.n,a.warm,a.seed)
-    elif a.left and a.right and not a.single:
+    elif a.left and a.right and not (a.single or a.replay_parent):
         make([a.left,a.right],a.split,a.exclude,a.out,a.n,a.warm,a.seed)
     else:
         p.error("Use both mixed inputs or one previously held-out controlled bank.")

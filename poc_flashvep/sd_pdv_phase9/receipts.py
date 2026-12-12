@@ -51,6 +51,10 @@ def gates(raw, out):
     for mode in ("deadline","aggregate","sass","prefill"):
         add(natural,run("gate_graph_"+mode+"_natural","2pv_1d"),mode,"2pv_1d","dflash",
             scope="Exact DFlash Natural EOS; 3GPU Shared Drafter")
+    for mode,layouts in (("aggregate",("agg",)),("sass",("agg","2p_2dv"))):
+        for layout in layouts:
+            add(natural,run("gate_four_"+mode,layout),mode,layout,"dflash",
+                scope="Exact DFlash Natural EOS; 4GPU TP1 workers")
     for layout in ("agg","pd","pv_shared_ref"):
         add(fixed,run("gate_cancel_dflash",layout,"i1k_o1024"),"sass",layout,"dflash",True,
             scope="Cancellation, concurrent siblings, and same-prompt refill")
@@ -90,8 +94,11 @@ def comparisons(raw, out, agenda, links):
     for base in ("pv8192","pv4096","prefill","deadline","aggregate"):
         compare(f"Graph/S6 vs {base}",graph.get(base),graph.get("sass_matched"))
     compare("Graph same global: static prefill cap",graph.get("pv8192"),graph.get("prefill"))
+    compare("Native P/DV vs Agg on the Graph experiment GPU set",graph.get("agg"),graph.get("pd"))
     compare("Graph static PV/D vs Native P/DV",graph.get("pd"),graph.get("pv4096"))
     compare("Graph tuned SASS vs Native P/DV",graph.get("pd"),graph.get("sass"))
+    compare("Graph independent sustained repeat: SASS vs S5",
+            "test_graph_repeat_aggregate","test_graph_repeat_sass_matched")
     for mode in ("aggregate","no_progress","no_acceptance","no_adaptive","no_priority","global"):
         compare("SASS ablation vs "+mode,"test_ablation_"+mode,"test_ablation_sass",True)
     for work in ("medium_dflash","medium_eagle3","mixed_dflash"):
@@ -99,6 +106,16 @@ def comparisons(raw, out, agenda, links):
             key=f"test_{work}_{mode}"
             if key in arms:
                 compare(f"{work}/SASS vs {mode}",key,f"test_{work}_sass")
+    for i in (1,2,3):
+        prefix=f"test_confirm_native_{i}_"
+        for mode in ("static","aggregate"):
+            compare(f"Agg independent start {i}/S6 vs {mode}",prefix+mode,prefix+"sass")
+    compare("Bursty sustained/S5 vs static","test_mixed_sustained_static","test_mixed_sustained_s5")
+    compare("Bursty sustained/S6 vs static","test_mixed_sustained_static","test_mixed_sustained_s6")
+    compare("Bursty sustained/S6 vs S5","test_mixed_sustained_s5","test_mixed_sustained_s6")
+    compare("Four GPUs/Agg S6 vs S5","test_four_dp4_s5","test_four_dp4_s6")
+    compare("Four GPUs/Agg S6 vs Native TP2×DP2","test_four_tp_dp","test_four_dp4_s6")
+    compare("Four GPUs/2P/2DV S6 vs Native","test_four_2p2dv","test_four_2p2dv_s6")
     write(out/"comparison_plan.json",specs)
 
 

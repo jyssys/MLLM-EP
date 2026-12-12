@@ -155,7 +155,7 @@ def graph_development(agenda):
                                   "dev_pv_sass_", "dev_pv_tuned_"),"dflash",15,6.4,"w6")
 
 
-def two_gpu(agenda, controlled_bank, mixed_bank):
+def two_gpu(agenda, controlled_bank, mixed_bank, sustained_mixed=None):
     matrix = []
     medium=inputs(controlled_bank,1.6,128,201580,work="i8k_o512")
     for method,k in (("dflash",15),("eagle3",5)):
@@ -176,6 +176,12 @@ def two_gpu(agenda, controlled_bank, mixed_bank):
     for work,method,k,contract,arms in matrix:
         for mode,rec in arms.items():
             agenda.add("cross_algorithms",work,f"{work}_{mode}","6,7",method,k,contract,rec)
+    if sustained_mixed:
+        sustained=inputs(sustained_mixed,3.0,640,202370,arrival="bursty")
+        for key,rec in (("static",config_record(tune_static(mix),mix)),
+                        ("s5",mixes["aggregate"]),("s6",mixes["sass"])):
+            agenda.add("mixed_sustained","mixed_g2_sustained",
+                       "mixed_sustained_"+key,"6,7","dflash",15,sustained,rec)
 
 
 def ablations(agenda, main):
@@ -222,6 +228,7 @@ def main():
     p.add_argument("--selection",type=Path)
     p.add_argument("--controlled-bank",type=Path)
     p.add_argument("--mixed-bank",type=Path)
+    p.add_argument("--sustained-mixed-bank",type=Path)
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     if a.stage != "secondary":
@@ -247,7 +254,7 @@ def main():
     if a.stage != "core":
         if not (a.controlled_bank and a.mixed_bank):
             p.error("The secondary stage needs both predeclared held-out banks.")
-        two_gpu(agenda,a.controlled_bank,a.mixed_bank)
+        two_gpu(agenda,a.controlled_bank,a.mixed_bank,a.sustained_mixed_bank)
     write(a.out/"agenda.json",agenda.items)
     write(a.out/"scopes.json",dict(scopes=dict(agenda.scopes),deployments=deployments,graph=graph))
     print("Held-out arms registered:",len(agenda.items),flush=True)

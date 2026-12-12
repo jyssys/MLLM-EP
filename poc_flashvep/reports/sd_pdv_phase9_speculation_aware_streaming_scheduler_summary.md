@@ -41,6 +41,22 @@ Graph PV/D Prefill cap 2,048의 무계측/표본/무계측에서 각 arm은 256/
 
 초기 P/V 엄격 분리 대조는 일시 중단했다. 대기 prompt가 실행 슬롯을 얻을 수 없는데 prompt-only 차례를 강제했다. 이 판단은 generation과 Prefill을 모두 막았다. 실제 스케줄러 접점의 재현 테스트가 수정 전 실패했다. 수정 후 슬롯이 찼을 때 generation을 계속 허용했다. 같은 부하의 재실행에서 128/128건이 완료됐다. SLO는 44/128건이 통과했다. TPOT p95는 184.398 ms/token이었다. 엄격 분리 자체는 이 개발 조건에서 성능 개선이 아니다.
 
+### 새 원문에서의 지속 Prefill 개입
+
+아래 실행은 GPU 3–5에서 같은 DFlash K15, LongBench 원문, QPS 6.4 및 N1,280 예정 도착 trace를 사용했다. 모두 1,280건을 완료했다. 각 행은 첫 독립 시작이다. 표본 계측을 붙이지 않았다.
+
+| 배치 및 예산 | SLO 통과 | Goodput (req/s) | TTFT p95 (ms) | TPOT p95 (ms/token) | Burst-gap p95 (ms) | E2E p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Native Agg DP3, global 8,192 | 1,244/1,280 | 6.036 | 457.343 | 10.671 | 113.354 | 2,534.670 |
+| Native 2P/1DV, global 8,192 | 1,280/1,280 | 6.195 | 816.235 | 10.545 | 81.742 | 3,050.289 |
+| Graph 2PV/1D, global 8,192 | 712/1,280 | 3.434 | 802.799 | 29.219 | 232.433 | 6,318.305 |
+| Graph 2PV/1D, global 4,096 | 1,231/1,280 | 5.939 | 775.216 | 29.824 | 135.564 | 6,206.119 |
+| Graph 2PV/1D, global 8,192, Prefill cap 4,096 | 1,196/1,280 | 5.761 | 788.087 | 31.903 | 146.586 | 6,654.798 |
+
+Graph PV/D의 전체 상한만 줄였을 때 토큰 처리량은 1,497.979에서 1,493.324 tok/s로 변했다. 독립 Prefill cap의 처리량은 1,493.801 tok/s였다. 두 개입 모두 스트리밍 SLO 통과를 크게 늘렸다. 전체 상한을 줄이는 효과를 전부 Prefill 때문이라고 볼 수는 없다. 독립 Prefill cap은 그 효과 중 일부를 재현했다. 두 개입 모두 Native 2P/1DV의 E2E와 TPOT에는 도달하지 못했다.
+
+같은 1,280건과 원문 60개를 짝지었다. 개입 전 Graph PV/D의 평균 E2E는 P/DV보다 1,304.586 ms 길었다. 전체 상한 4,096은 이 격차를 61.844 ms 줄였다. 원문 단위 95% CI는 [38.598, 85.153] ms였다. 관측한 격차의 4.74%였다. Prefill만 제한하면 E2E 격차는 147.965 ms 증가했다. 증가량의 95% CI는 [122.355, 174.215] ms였다. 평균 generation 격차도 132.997 ms 증가했다. 세 실행에서 전 출력이 같은 부분집합에서도 효과 방향은 같았다. 전체 상한 대조는 605쌍이었다. Prefill-only 대조는 593쌍이었다. 이 수치는 배치 처리 개입이 바꾼 사용자 지연이다. 통신이나 순수 P/V 간섭의 기여율이 아니다.
+
 ## Track B — 실제 스케줄러와 정합성
 
 SASS는 두 동작을 제어한다. Running generation의 순서를 정한다. 같은 iteration에 들어갈 Prefill 위치의 수를 정한다. K, 이전 수락 prefix, 이전 확정 진행량은 다음 commit의 slack 계산에 반영한다. 사용자에게 아직 방출하지 않은 token을 미래 정보로 읽지 않는다. Engine commit과 client emission은 분리한다.
@@ -54,6 +70,10 @@ DFlash K15, 3GPU Agg, QPS 6.4 개발 trace에서 SASS는 표본 iteration 270개
 2GPU, 1K 입력과 1,024 고정 출력의 Batch-invariant 검증에서 DFlash K15와 EAGLE3 K5는 Agg 및 P/DV 각각 48/48건이 같은 TP1 Target AR와 전 토큰 일치했다. DFlash의 Natural EOS에서는 Agg, P/DV, Graph PV/D가 각각 48/48건 일치했다. EAGLE3의 Natural EOS는 Agg와 P/DV가 각각 48/48건 일치했다. 이 검증은 stochastic exactness를 의미하지 않는다.
 
 DFlash의 세 배치에서 취소도 검증했다. 각 배치에서 한 스트림을 일곱 토큰에서 닫았다. 나머지 일곱 요청은 완료했다. 취소한 동일 입력을 다시 보냈을 때 128/128 출력 토큰이 Target AR와 일치했다. 취소 검증의 완료율은 일반 서빙 순위에 포함하지 않는다.
+
+GPU 0–2의 첫 지속 실행에서 SASS는 1,280/1,280건을 충족했다. 개발에서 고른 Agg 정적 Prefill cap은 1,277/1,280건을 충족했다. Goodput은 각각 6.210 및 6.196 req/s였다. SASS의 burst-gap p95는 67.971 ms였다. 정적 cap은 106.939 ms였다. SASS의 TTFT p95는 499.783 ms, E2E p95는 2,544.935 ms였다. 정적 cap에서는 각각 478.758 ms와 2,497.137 ms였다. 이 첫 대조에서는 고정 예산 대비 burst gap이 감소했다. Goodput 차이는 약 0.24%였다. 한 시작의 결과만으로 S5 대비 SD-specific 이득을 판정하지 않는다.
+
+별도로 봉인한 정적 global 2,048도 같은 GPU에서 실행했다. 1,278/1,280건이 통과했다. Goodput은 6.200 req/s였다. Burst-gap p95는 66.686 ms로 SASS와 비슷했다. E2E p95는 2,476.600 ms였다. 따라서 67.971 ms의 SASS 결과는 정적 Prefill cap 대비 개선이지만, 정적 global 상한을 충분히 튜닝했을 때도 유지되는 개선은 아니다.
 
 ## Track C — 사전 배치 선택
 

@@ -344,6 +344,19 @@ def bars(ax, values, field, label):
     ax.set_ylabel(label)
 
 
+def hbars(ax, values, field, label, *, ticks=True):
+    keys=list(values)
+    for i,name in enumerate(keys):
+        value=aggregate(values[name],field)
+        if value is not None:
+            ax.barh(i,value,color=COLORS[i%len(COLORS)])
+    if not ax.patches:
+        empty(ax,"No measured arm")
+        return
+    ax.set(yticks=range(len(keys)),xlabel=label,ylim=(len(keys)-.5,-.5))
+    ax.set_yticklabels(keys if ticks else [""]*len(keys),fontsize=8)
+
+
 def serving_figures(out, raw, cohorts, locked):
     valid=[r for r in locked if r["evidence"]=="LOCKED_HELDOUT_ONLINE"]
     main=[r for r in valid if r["scenario"]=="longbench_g3_q64"]
@@ -360,20 +373,21 @@ def serving_figures(out, raw, cohorts, locked):
     save(fig,out,"10_fixed_architecture_policies","Short DFlash K15 development cohorts. "
          "The scheduling actuator is shared across these policies. These results are not a sustained claim.")
 
-    fig,aa=plt.subplots(1,2,figsize=(10.2,4.5),layout="constrained")
+    bar_height=max(4.15, 1.45+.29*len(series))
+    fig,aa=plt.subplots(1,2,figsize=(10.2,bar_height),layout="constrained")
     ratios={k:[t|dict(attainment_pct=100*t["attainment"]) for t in r] for k,r in series.items()}
-    bars(aa[0],series,"slo_goodput","SLO goodput (requests/s)")
-    bars(aa[1],ratios,"attainment_pct","All offered requests passing SLO (%)")
+    hbars(aa[0],series,"slo_goodput","SLO goodput (requests/s)")
+    hbars(aa[1],ratios,"attainment_pct","All offered requests passing SLO (%)",ticks=False)
     if aa[1].patches:
-        aa[1].axhline(90,color=GRAY,ls="--")
+        aa[1].axvline(90,color=GRAY,ls="--")
     fig.suptitle("SLO outcomes on the locked LongBench workload")
     save(fig,out,"12_heldout_goodput","Median across recorded starts for each arm. "
         "The figure keeps physical GPU sets separate. Failed and incomplete requests remain in the denominator.")
 
-    fig,aa=plt.subplots(1,3,figsize=(12.5,4.2),layout="constrained")
-    for ax,metric,unit in zip(aa,("ttft_ms_p95","tpot_ms_p95","e2e_ms_p95"),
-                             ("TTFT p95 (ms)","TPOT p95 (ms/token)","End-to-end p95 (ms)"),strict=True):
-        bars(ax,series,metric,unit)
+    fig,aa=plt.subplots(1,3,figsize=(12.5,bar_height),layout="constrained")
+    for i,(ax,metric,unit) in enumerate(zip(aa,("ttft_ms_p95","tpot_ms_p95","e2e_ms_p95"),
+                             ("TTFT p95 (ms)","TPOT p95 (ms/token)","End-to-end p95 (ms)"),strict=True)):
+        hbars(ax,series,metric,unit,ticks=i==0)
     fig.suptitle("Timing on the matched held-out online workload")
     save(fig,out,"13_heldout_latency","DFlash K15, LongBench, 6.4 requests/s. "
          "Bars show medians of per-start p95 values, not p95 of a pooled request distribution.")
@@ -455,17 +469,29 @@ def serving_figures(out, raw, cohorts, locked):
     fig.suptitle("Ablation of scheduler information and control")
     save(fig,out,"18_scheduler_ablation","Use only matched held-out execution for the displayed arms. "
          "A reporting cell with no execution remains empty.")
+    mixed=[r for r in valid if r["scenario"]=="mixed_g2_sustained"]
+    if mixed:
+        fig,aa=plt.subplots(2,2,figsize=(9.8,7.0),layout="constrained")
+        for i,(ax,metric,unit) in enumerate(zip(aa.ravel(),
+                ("slo_goodput","ttft_ms_p95","tpot_ms_p95","e2e_ms_p95"),
+                ("SLO goodput (requests/s)","TTFT p95 (ms)","TPOT p95 (ms/token)","End-to-end p95 (ms)"),
+                strict=True)):
+            hbars(ax,grouped(mixed,"tag"),metric,unit,ticks=i%2==0)
+        fig.suptitle("Sustained serving with bursty short and long requests")
+        save(fig,out,"22_sustained_mixed_workload",
+             "DFlash K15 on two GPUs. A matched 640-request trace with about 199 seconds of arrivals. "
+             "The test reuses held-out documents with a different arrival trace.")
 
 
 def selection_figures(out, deployment, locked, oracle, choice_results):
     eligible=[r for r in locked if r["evidence"]=="LOCKED_HELDOUT_ONLINE" and r["scenario"]=="longbench_g3_q64"]
     candidates=physical_groups(eligible)
-    fig,ax=plt.subplots(figsize=(9,4.1),layout="constrained")
+    fig,ax=plt.subplots(figsize=(9,max(4.1,1.3+.29*len(candidates))),layout="constrained")
     values={}
     for tag,r in candidates.items():
         layout=r[0]["layout"]
         values[f"{layout} · {tag}"]=r
-    bars(ax,values,"slo_goodput","SLO goodput (requests/s)")
+    hbars(ax,values,"slo_goodput","SLO goodput (requests/s)")
     fig.suptitle("Measured architecture, worker allocation, and scheduler")
     save(fig,out,"19_architecture_allocation","Only executed configurations appear. "
          "This is not an exhaustive map of GPU or worker counts.")
@@ -508,11 +534,11 @@ def selection_figures(out, deployment, locked, oracle, choice_results):
     save(fig,out,"20_deployment_choice","Predictions use development observations and frozen M1. "
          "A missing predicted or measured value remains blank. Identical selections share an execution.")
 
-    fig,ax=plt.subplots(figsize=(8.7,4.2),layout="constrained")
     variants={f"{r['tag']} · GPU {r['gpus']}":[r|dict(percent=100*float(r["relative_goodput_regret"]))]
               for r in oracle if r.get("scenario")=="longbench_g3_q64"
               and number(r,"relative_goodput_regret") is not None}
-    bars(ax,variants,"percent","Relative goodput regret (%)")
+    fig,ax=plt.subplots(figsize=(8.7,max(4.2,1.3+.29*len(variants))),layout="constrained")
+    hbars(ax,variants,"percent","Relative goodput regret (%)")
     fig.suptitle("Regret against the measured candidate oracle")
     save(fig,out,"21_offline_oracle","Offline comparison after execution. "
          "The oracle covers the executed subset of same-budget configurations. "
