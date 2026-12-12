@@ -54,6 +54,40 @@ The GPU launcher checks the sealed input hash, GPU list, and repeat index.
 The evaluator checks actual prompt order and recorded scheduled arrival times.
 The allocator does not read held-out output lengths or acceptance counters.
 
+The Phase VII archive is `/home/esjung/external/sd-pdv-phase7-20261212`.
+The release includes the registered plans, execution receipts, and a
+checksum index. Use those receipts for the exact GPU commands. Set a new
+deadline and use a new reservation and output path for a new campaign.
+
+To re-account the qualified 1K/1,024 independent start without using GPUs:
+
+```sh
+phase7_raw=/home/esjung/external/sd-pdv-phase7-20261212
+phase7_run="$phase7_raw/runs/a_dflash_i1k_o1024_repeat_unmarked"
+phase7_review=$(mktemp -d)
+python -B -m poc_flashvep.sd_pdv_phase7.communication_accounting \
+  --matching position \
+  --local "$phase7_run/pd" \
+  --remote "$phase7_run/pv_shared_ref" \
+  --out "$phase7_review/physical.json"
+```
+
+To regenerate the figures without reading token payloads, run this command
+from the worktree after checking out the release:
+
+```sh
+phase7_release=poc_flashvep/sd_pdv_phase7/artifacts
+phase7_figures=$(mktemp -d)
+python -B -m poc_flashvep.sd_pdv_phase7.plotting \
+  --track-a "$phase7_release/track_a_summary.json" \
+  --evaluation "$phase7_release/evaluation.json" \
+  --lock "$phase7_release/selection_lock.json" \
+  --validation "$phase7_release/validation.json" \
+  --physical "$phase7_release/physical_training_anchors.json" \
+  --sensitivity "$phase7_release/slo_sensitivity.csv" \
+  --out "$phase7_figures"
+```
+
 If a lease ends between layouts, keep the old receipt. Start a new output
 directory with `--continue-from OLD.deployment.json` under the same lock.
 The launcher validates the old receipts and runs only missing layouts.

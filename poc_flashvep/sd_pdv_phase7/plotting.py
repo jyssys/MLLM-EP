@@ -302,21 +302,30 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
     shown=set()
     lookup={r["case"]:r for r in locked["cases"]}
     panels=(
-        ("SLO-goodput (requests/s)",lambda r:r["goodput"]),
-        ("TTFT p95 (ms)",lambda r:r["latency"]["ttft_ms"]["p95"]),
-        ("TPOT p95 (ms/token)",lambda r:r["latency"]["tpot_ms"]["p95"]),
-        ("End-to-end p95 (ms)",lambda r:r["latency"]["e2e_ms"]["p95"]))
-    for ax,(title,value) in zip(axes.flat,panels,strict=True):
+        ("SLO-goodput (requests/s)",lambda r:r["goodput"],False),
+        ("TTFT p95 (ms; log scale)",lambda r:r["latency"]["ttft_ms"]["p95"],True),
+        ("TPOT p95 (ms/token)",lambda r:r["latency"]["tpot_ms"]["p95"],False),
+        ("End-to-end p95 (ms; log scale)",lambda r:r["latency"]["e2e_ms"]["p95"],True))
+    for ax,(title,value,log) in zip(axes.flat,panels,strict=True):
         for j,key in enumerate(policies):
             for i,c in enumerate(sustain):
                 r=by.get((c,key),{}).get("actual")
-                if r and value(r) is not None:
-                    shown.add(key)
-                    ax.bar(i+(j-3)*.115,value(r),width=.111,color=colors[j],
+                if not r or value(r) is None:
+                    continue
+                shown.add(key)
+                x=i+(j-3)*.115
+                if log:
+                    if value(r)>0:
+                        ax.scatter(x,value(r),color=colors[j],s=27,
+                                   marker="o" if r["eligible"] else "x")
+                else:
+                    ax.bar(x,value(r),width=.111,color=colors[j],
                            hatch=None if r["eligible"] else "//")
         if sustain:
             ax.set_xticks(range(len(sustain)),
                           [f"{lookup[c]['budget']} GPUs\nQPS {lookup[c]['qps']:g}" for c in sustain])
+            if log:
+                ax.set_yscale("log")
         else:
             message(ax,"No sustained held-out result")
         ax.set_ylabel(title)
@@ -326,7 +335,7 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
                                   if k in shown],frameon=False,ncols=4,fontsize=7)
     fig.suptitle("End-to-end serving under sustained arrivals")
     save(fig,out,"11_sustained_serving",
-         "Hatched bars fail the case eligibility threshold. Identical policies may use the same physical run. "
+         "Hatched bars and cross markers fail the case eligibility threshold. Identical policies may use the same physical run. "
          "Native tuned controls are B2 and B4. B8 is Graph PV/D. B9a and B9p are tuned AR Agg and PD.")
 
     fig,ax=plt.subplots(figsize=(7,4.7),layout="constrained")
@@ -370,43 +379,59 @@ def track_b(pred,locked,validate,physical,out,sensitivity):
     fig,ax=plt.subplots(figsize=(8.8,4.4),layout="constrained")
     kinds=["M2","M2_no_k","M2_no_acceptance","M2_no_round","M2_no_uncertainty",
            "M2_arch_only","M2_worker_only","M2_without_burst"]
-    values=[]
-    for method in kinds:
-        r=[by[c,method]["goodput_regret"] for c in cases if (c,method) in by
-           and by[c,method].get("goodput_regret") is not None and by[c,method]["actual"]["eligible"]]
-        if r:
-            values.append((method,100*np.median(r),len(r)))
+    values=[(m,pred["policy_metrics"][m]["all"]) for m in kinds if m in pred["policy_metrics"]]
     if values:
-        ax.barh([m.replace("M2_","").replace("_"," ")+f" (n={n})" for m,_,n in values],
-                [y for _,y,_ in values],color=[D]+[GRAY]*(len(values)-1))
-        ax.set_xlabel("Median measured oracle regret (%)")
+        rename={"M2_no_k":"No K","M2_arch_only":"Architecture only",
+                "M2_worker_only":"Worker only","M2_without_burst":"No burst gap"}
+        labels=[rename.get(m,m.removeprefix("M2_").replace("_"," ")) for m,_ in values]
+        near=np.asarray([v["near_optimal"] for _,v in values])
+        eligible=np.asarray([v["observed_eligible"] for _,v in values])
+        measured=np.asarray([v["measured"] for _,v in values])
+        registered=np.asarray([v["registered"] for _,v in values])
+        for left,right,color,lab in (
+            (0,near,D,"Eligible, within 5% of oracle"),
+            (near,eligible,P,"Other eligible"),
+            (eligible,measured,RED,"Measured, not eligible"),
+            (measured,registered,GRAY,"No complete selection trace")):
+            ax.barh(labels,right-left,left=left,color=color,label=lab)
+        ax.invert_yaxis()
+        ax.set_xticks(sorted(set(range(0,int(max(registered)),5))|{int(max(registered))}))
+        ax.set_xlabel("Registered held-out cases")
+        ax.legend(ncols=2,frameon=False,fontsize=7,loc="upper center",bbox_to_anchor=(.5,-.17))
     else:
         message(ax,"No matched ablation selections")
     ax.set_title("SD-specific modeling ablation")
     save(fig,out,"14_ablation",
-         "Each policy ranks the same measured candidate matrix before execution. "
-         "The regret median only includes eligible selections, so coverage can differ.")
+         "Every ablation is fixed before outcome collection. Architecture-only and worker-only restrict the candidate list. "
+         "All selected arms are scored under the original case SLO, including the policy that ignores burst gaps.")
 
-    fig,axes=plt.subplots(1,2,figsize=(10.5,4.1),layout="constrained")
     fixed=["g3_dflash_long_repeat","g4_dflash_long_fixed","g5_dflash_long_fixed"]
-    for ax,selected,title in zip(axes,(fixed,sustain),("Fixed QPS 6.4","Registered sustained loads"),strict=True):
+    setup=[(fixed,"Fixed QPS 6.4"),(sustain,"Registered sustained loads")]
+    extension=[c for c in cases if c in {"g6_dflash_long","g8_dflash_long"}]
+    if extension:
+        setup.append((extension,"N128 extension"))
+    fig,axes=plt.subplots(1,len(setup),figsize=(5.25*len(setup),4.1),layout="constrained")
+    for ax,(selected,title) in zip(axes,setup,strict=True):
         for j,method in enumerate(("B2","B4","M1","M2")):
-            r=[by[c,method]["actual"] for c in selected if by.get((c,method),{}).get("actual")]
+            r=[(i,by[c,method]["actual"]) for i,c in enumerate(selected) if by.get((c,method),{}).get("actual")]
             if r:
-                ax.scatter([a["budget"]+(j-1.5)*.075 for a in r],[a["goodput_per_gpu"] for a in r],
-                           c=(GRAY,P,V,D)[j],label=method,s=42)
+                color=(GRAY,P,V,D)[j]
+                ax.scatter([i+(j-1.5)*.11 for i,a in r],[a["goodput_per_gpu"] for _,a in r],
+                           facecolors=[color if a["eligible"] else "none" for _,a in r],
+                           edgecolors=color,label=method,s=42)
         if ax.collections:
             ax.legend(frameon=False,fontsize=8)
         else:
             message(ax,"No measured GPU-budget comparison")
-        ax.set_xticks([3,4,5])
-        ax.set_xlabel("Physical GPUs")
+        ax.set_xticks(range(len(selected)),[f"{lookup[c]['budget']} GPUs\nQPS {lookup[c]['qps']:g}" for c in selected])
+        if selected:
+            ax.set_xlim(-.38,len(selected)-.62)
         ax.set_ylabel("SLO-goodput per GPU (requests/s/GPU)")
         ax.set_title(title)
-    fig.suptitle("Deployment scaling under two load contracts")
+    fig.suptitle("Deployment scaling under registered load contracts")
     save(fig,out,"15_gpu_budget",
-         "Left: the same held-out prompt bank and N128 arrival trace. Right: cases with at least 180 seconds of arrivals. "
-         "The scaled-load points do not measure speedup at fixed load.")
+         "Fixed load uses the same held-out bank and N128 arrival trace. Sustained cases have at least 180 seconds of arrivals. "
+         "Open points fail the applicable SLO threshold. The optional N128 extension is short screening, not sustained capacity.")
 
 
 def main():
