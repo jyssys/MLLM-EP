@@ -449,6 +449,7 @@ def main():
     p.add_argument("--accounted",type=Path)
     p.add_argument("--correctness",type=Path)
     p.add_argument("--require-target-ar",action="store_true")
+    p.add_argument("--representative",default="",help="Name a preregistered qualified displayed run.")
     p.add_argument("--interaction",nargs=4,metavar=("SHORT_LOW","LONG_LOW","SHORT_HIGH","LONG_HIGH"))
     p.add_argument("--factorial",action="append",nargs=5,
                    metavar=("LABEL","CELL_A0_B0","CELL_A1_B0","CELL_A0_B1","CELL_A1_B1"),default=[])
@@ -482,6 +483,8 @@ def main():
         remote_extended_components_ms=r.get("remote_extended_observed_components_ms"))
         for r in req]
     lookup={r["run"]:r for r in estimates}
+    if a.representative and lookup.get(a.representative,{}).get("evidence") not in (MATCHED,UNMATCHED):
+        p.error("The displayed representative must have qualified evidence.")
     contrast=(factorial_result("output_by_load",a.interaction,lookup,by_run) if a.interaction
               else dict(evidence="UNMEASURED"))
     factor_extra=[factorial_result(label,cells,lookup,by_run) for label,*cells in a.factorial]
@@ -500,7 +503,14 @@ def main():
         csv_write(a.out/(filename+".csv"),table or [dict(
             evidence="UNMEASURED",reason="No completed observation for this table.")])
     write(a.out/"qualification_receipts.json",qual)
-    write(a.out/"representative_workload_selection.json",select_representative(estimates))
+    selection=select_representative(estimates)
+    selection["displayed_case"]=a.representative or None
+    case_fields=("run","evidence","requests","unique_documents","ratio_mean_boundary_to_kv",
+                 "ratio_mean_ci95","red_share_of_generation","target_AR_full_new_reference")
+    selection["confirmation_estimates"]=[{k:r.get(k) for k in case_fields} for r in estimates
+        if r["run"].startswith("confirm_bridge_") or r["run"].startswith("longbench_q64_heldout_")]
+    selection["holding_run_receipts"]="See the separate analysis receipt for jobs without a physical cohort."
+    write(a.out/"representative_workload_selection.json",selection)
     load_lock=a.raw/"load_grid_lock.json"
     write(a.out/"results.json",dict(estimates=estimates,serving=measurements,
           acceptance=acc,rounds=rounds,interaction=contrast,additional_factorials=factor_extra,

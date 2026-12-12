@@ -13,6 +13,25 @@ from ..sd_pdv_phase7.common import digest, fingerprint, read, write
 from ..sd_pdv_phase7.evaluation import csv_write
 
 
+def active_overlaps(leases):
+    by_gpu=defaultdict(list)
+    for r in leases:
+        lo,hi=r["start_epoch"],r["experiment_end_epoch"]
+        if lo is not None and hi is not None and lo<hi:
+            for gpu in map(int,r["gpus"].split(",")):
+                by_gpu[gpu].append((lo,hi,r["scope"]))
+    violations=[]
+    for gpu,rows in sorted(by_gpu.items()):
+        end=0.
+        previous=None
+        for lo,hi,scope in sorted(rows):
+            if lo<end:
+                violations.append(dict(gpu=gpu,earlier=previous,later=scope,overlap_s=min(hi,end)-lo))
+            if hi>end:
+                end,previous=hi,scope
+    return violations
+
+
 def inventory(raw,out):
     leases=list(reservations(raw))
     groups=defaultdict(float)
@@ -23,9 +42,13 @@ def inventory(raw,out):
         row["reservation_gpu_hours"]=((end-start)*row["n_gpus"]/3600 if start and end else 0.)
         groups[row["track"]]+=row["experiment_gpu_hours"]
     csv_write(out/"gpu_reservations.csv",leases)
+    started=[r for r in leases if r["start_epoch"] is not None and r["experiment_end_epoch"] is not None]
     write(out/"gpu_hours.json",dict(
         experiment=sum(r["experiment_gpu_hours"] for r in leases),
-        reservation=sum(r["reservation_gpu_hours"] for r in leases),by_track=groups))
+        reservation=sum(r["reservation_gpu_hours"] for r in leases),by_track=groups,
+        measurement_wall_span_hours=(max(r["experiment_end_epoch"] for r in started)
+                                     -min(r["start_epoch"] for r in started))/3600 if started else 0.,
+        completed_or_failed_reservations=len(started),active_reservation_overlaps=active_overlaps(leases)))
     entries=[]
     for file in sorted((raw/"plans").glob("*.results.jsonl")):
         scope=file.name.removesuffix(".results.jsonl")
@@ -64,7 +87,7 @@ def public_gate(file,output):
 
 
 def html_table(inp,out):
-    columns=("run","layout","qps","batch_invariant","observer","offered","slo_count",
+    columns=("run","layout","qps","batch_invariant","observer","correctness_only","serving_scope","offered","slo_count",
              "slo_goodput","ttft_ms_p95","tpot_ms_p95","e2e_ms_p95")
     with inp.open(encoding="utf-8") as source:
         rows=list(csv.DictReader(source))
@@ -75,7 +98,8 @@ def html_table(inp,out):
 table{border-collapse:collapse}td,th{padding:.4rem;text-align:left;border-bottom:1px solid #dde}
 tr:nth-child(even){background:#edf1f7}input{font:inherit;margin:.8rem;padding:.4rem}</style>
 <h1>SD-PDV Phase VIII measured serving</h1>
-<p>Clean, instrumented and batch-invariant cohorts stay separate. Time values are in milliseconds.</p>
+<p>Clean, instrumented and batch-invariant cohorts stay separate. Time values are in milliseconds.
+Do not rank deployments with a correctness-only run.</p>
 <label for="query">Filter by run, layout or mode</label><input id="query" type="search">
 <table><thead><tr>""")
         for key in columns:

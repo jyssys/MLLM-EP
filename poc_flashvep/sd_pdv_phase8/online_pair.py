@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from pathlib import Path
+import re
 
 from ..pd_prefill_acceleration_composability import benchmark as bench
 from ..sd_pdv_phase3.reporting import reasons
@@ -73,12 +74,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("native","remote","out"):
         p.add_argument("--"+key,type=Path,required=True)
+    p.add_argument("--label",default="")
     a=p.parse_args()
+    if a.label and not re.fullmatch(r"[a-z0-9_]+",a.label):
+        p.error("Use a lower-case file label.")
+    prefix=a.label+"_" if a.label else ""
     data=join(read(a.native),read(a.remote))
     a.out.mkdir(parents=True)
-    write(a.out/"paired_online_gap.json",dict(evidence="ORDINARY_ONLINE_SERVING_NO_CAUSAL_ATTRIBUTION",
+    write(a.out/(prefix+"paired_online_gap.json"),dict(evidence="ORDINARY_ONLINE_SERVING_NO_CAUSAL_ATTRIBUTION",
              local=str(a.native),remote=str(a.remote),summaries=summarize(data)))
-    csv_write(a.out/"paired_online_requests.csv",data)
+    csv_write(a.out/(prefix+"paired_online_requests.csv"),data)
     print("Matched ordinary serving requests",len(data),flush=True)
 
 

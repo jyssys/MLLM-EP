@@ -3,6 +3,7 @@
 import unittest
 
 from .accounting import host_regions, matched_shapes, same_logical_request, subtract_costs
+from .archive import active_overlaps
 from .attribution import per_output_gap
 from .correctness import comparison as reference_comparison
 from .intervals import duration, intersect, partition, subtract, union
@@ -69,6 +70,13 @@ class IntervalContract(unittest.TestCase):
                          [a,b,dict(b,output_tokens=128)])
         with self.assertRaises(ValueError):
             unique_natural([dict(a,natural=False),b],1)
+
+    def test_gpu_ledger_ignores_startless_attempts_and_finds_same_gpu_overlap(self):
+        a=dict(scope="a",start_epoch=1,experiment_end_epoch=5,gpus="0,1")
+        b=dict(scope="b",start_epoch=4,experiment_end_epoch=7,gpus="1,2")
+        c=dict(scope="blocked",start_epoch=None,experiment_end_epoch=None,gpus="0,1,2")
+        self.assertEqual(active_overlaps([a,b,c]),[dict(gpu=1,earlier="a",later="b",overlap_s=1)])
+        self.assertFalse(active_overlaps([a,dict(b,start_epoch=5),c]))
 
     def test_bootstrap_requires_distinct_documents(self):
         rows=[dict(document="same",cost=30.) for _ in range(20)]

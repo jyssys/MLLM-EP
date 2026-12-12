@@ -157,7 +157,7 @@ def plots_for_run(args):
     save(fig,args.out,"06_round_count","Points summarize observed round-count bins. "
          "Missing physical cycles are not extrapolated.")
     contrasts=[d["interaction"],*(r for r in d.get("additional_factorials",[])
-                                    if r["factorial"].startswith("output_by"))]
+                                    if r["factorial"].startswith(("output_by","input_by_output")))]
     shown=next((r for r in contrasts if r.get("contrast_ms")),contrasts[0])
     draw_interaction(args.out,shown,{r["run"]:r for r in e})
     plotted=[r for r in e if r["evidence"] in QUAL and r["split"]=="screen"]
@@ -198,7 +198,12 @@ def draw_interaction(out,contrast,rows):
     fig,aa=plt.subplots(1,2,figsize=(8.7,3.7),layout="constrained")
     order=contrast.get("runs",[])
     four=[rows.get(k) for k in order]
-    names=["Short / low","Long / low","Short / high","Long / high"]
+    input_case=contrast.get("factorial","").startswith("input_by_output")
+    if input_case:
+        names=[f"{r['input_tokens']//1024}K / {r['output_tokens']}" if r and r.get("input_tokens")
+               else "Unmeasured" for r in four]
+    else:
+        names=["Short / low","Long / low","Short / high","Long / high"]
     for i,r in enumerate(four):
         if r and r["evidence"] in QUAL:
             aa[0].bar(i,r.get(BOUND,0),color=RED)
@@ -220,8 +225,13 @@ def draw_interaction(out,contrast,rows):
     else:
         empty(aa[1],"No qualified four-cell common-document contrast")
     low,high=contrast.get("low_qps"),contrast.get("high_qps")
-    qps=f" · {low:g} vs {high:g} req/s" if low is not None and high is not None else ""
-    fig.suptitle("Output length by offered load"+qps)
+    if input_case:
+        title="Output length by input length"
+        qps=f" · {low:g} req/s" if low is not None else ""
+    else:
+        title="Output length by offered load"
+        qps=f" · {low:g} vs {high:g} req/s" if low is not None and high is not None else ""
+    fig.suptitle(title+qps)
     save(fig,out,"07_interaction","The interaction uses only documents observed in all four qualified cells. "
          "It is not a transport-only effect.")
 
