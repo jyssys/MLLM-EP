@@ -1,6 +1,8 @@
 """Record upstream execution separately from performance comparison."""
 
 import argparse
+from collections import defaultdict
+import csv
 from pathlib import Path
 import subprocess
 
@@ -57,7 +59,48 @@ def revisions(previous):
                    phase_x_status=prior,common_platform=False)
 
 
-def analyze(raw,previous,out):
+def matrix(raw, refs, serving, out):
+    observed=defaultdict(list)
+    for r in refs:
+        if not r.get("scope") or r.get("role")=="ar":
+            continue
+        plan=raw/"plans"/(r["scope"]+".json")
+        if plan.is_file():
+            budget=len(read(plan)["gpus"].split(","))
+            observed[r["system"],budget].append(dict(run=r["run"],evidence=r["evidence"]))
+    matched=defaultdict(list)
+    if serving:
+        with (serving/"heldout_online_serving.csv").open(encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("evidence") in {"SCREENING_HELDOUT","SUSTAINED_HELDOUT"}:
+                    matched[r["system"],int(r["budget"])].append(r["run"])
+    keys={"Agg + TP":{2:"TP_AGG2",4:"TP_AGG4",8:"TP_AGG8"},
+          "PV/D + TP":{3:"TP_PVD2",5:"TP_PVD4"},
+          "Homogeneous P/DV":{n:"HOM" for n in (2,3,4,5,8)},
+          "HSWA":{n:"H9" for n in (3,4,5,8)}}
+    results=[]
+    for system in (*SYSTEMS,*keys):
+        for n in (2,3,4,5,8):
+            if system in SYSTEMS:
+                runs=observed[system,n]
+                results.append(dict(system=system,gpus=n,evidence="REFERENCE_SCOPE_ONLY" if runs else "NOT_RUN",
+                                    same_contract=False,attempts=runs))
+                continue
+            supported=keys[system].get(n)
+            runs=sorted(set(matched[supported,n]))
+            if system=="Agg + TP" and n in {3,5}:
+                scope="UNSUPPORTED"
+            elif system=="HSWA" and n==2:
+                scope="UNSUPPORTED_HETEROGENEOUS_K"
+            elif not supported:
+                scope="NOT_REQUESTED"
+            else:
+                scope="COMMON_PLATFORM_QUALIFIED" if runs else "NOT_RUN_OR_HELD"
+            results.append(dict(system=system,gpus=n,evidence=scope,same_contract=bool(runs),attempts=runs))
+    csv_write(out/"baseline_comparison_matrix.csv",results)
+
+
+def analyze(raw,previous,out,serving=None):
     out.mkdir()
     receipts, refs=external(raw)
     for run in replay_records(raw):
@@ -101,6 +144,7 @@ def analyze(raw,previous,out):
     write(out/"external_baseline_registry.json",dict(systems=meta,minedraft_ar_repeat=control))
     csv_write(out/"external_baseline_reproduction.csv",receipts)
     csv_write(out/"external_baseline_online_results.csv",refs or [{"evidence":"UNMEASURED"}])
+    matrix(raw,receipts,serving,out)
     print("External reference attempts",len(by_run),flush=True)
 
 
@@ -108,8 +152,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("raw","previous","out"):
         p.add_argument("--"+key,type=Path,required=True)
+    p.add_argument("--serving",type=Path)
     a=p.parse_args()
-    analyze(a.raw,a.previous,a.out)
+    analyze(a.raw,a.previous,a.out,a.serving)
 
 
 if __name__=="__main__":

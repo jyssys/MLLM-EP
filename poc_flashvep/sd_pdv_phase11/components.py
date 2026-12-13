@@ -34,6 +34,8 @@ def estimate(rows):
 
 def host_kv(raw,refs):
     for root in sorted((raw/"runs").glob("physical_kv_*")):
+        if not root.is_dir():
+            continue
         folder=root/"2p_1dv"
         if not all((folder/f"00_w6_{part}.json").is_file() for part in (0,1,2)):
             yield dict(run=root.name,component="KV",evidence="HOLD_MEASUREMENT"),[]

@@ -18,6 +18,7 @@ PUBLIC=("qps_overhead_sweep.csv","capture_coverage.csv","qps_cycle_decomposition
         "legacy_homogeneous_controls.csv",
         "historical_capacity_model.csv","homogeneous_baseline_results.csv",
         "heterogeneous_aggregate_results.csv","external_baseline_registry.json",
+        "baseline_comparison_matrix.csv",
         "external_baseline_reproduction.csv","external_baseline_online_results.csv",
         "tp_baseline_results.csv","gpu_reservations.csv","gpu_hours.json",
         "campaign_receipt.json","preservation_receipt.json","burner_final.json",
