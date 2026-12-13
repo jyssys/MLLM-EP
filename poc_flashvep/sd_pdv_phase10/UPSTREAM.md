@@ -47,6 +47,13 @@ changes for independent reproduction.
   The first TP conversion stopped at an unused `StreamGenerator` import.
   The repository does not contain the imported module. The compatibility
   retry removes that import, not any conversion or inference operation.
+  That retry reached NCCL and found that two ranks selected the same
+  device during rendezvous. The isolated converter now sets its
+  existing local rank device before it initializes NCCL.
+  That change allowed both converted checkpoints to finish. The first
+  inference command used only one width per depth and omitted the root.
+  The final reference uses the upstream width rule and reuses the
+  checksummed TP2 Target and TP1 Draft rank files.
   It does not call an online judge or change the speculative model.
   It uses MT-Bench questions from EAGLE at
   `cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b`. This is a scoped

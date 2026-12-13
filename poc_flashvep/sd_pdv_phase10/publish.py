@@ -20,6 +20,8 @@ TABLES={
         "practical_quadrant agg_ttft_p95_ms pd_ttft_p95_ms agg_tpot_p95_ms pd_tpot_p95_ms "
         "agg_e2e_p95_ms pd_e2e_p95_ms agg_queue_screen pd_queue_screen common_queue_screen "
         "ttft_winner balanced_winner streaming_winner"),
+    "architecture/architecture_tradeoff_counts.csv":(
+        "allocation dimension category practical_quadrant scenarios total_in_category"),
     "headroom/oracle_headroom.csv":(
         "method cohort budget workload qps slo scope full_factorial measured_candidates eligible_candidates "
         "joint joint_goodput fixed_k_goodput fixed_allocation_goodput k_first allocation_first "
@@ -29,6 +31,17 @@ TABLES={
         "predicted_goodput attainment attaining offered goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 "
         "slo_ttft_ms slo_tpot_ms_per_token slo_positive_burst_p95_ms slo_minimum_attainment "
         "request_burst_p95_ms_p95 tok_s oracle_near oracle_regret actual_scope"),
+    "heldout/heldout_online_serving.csv":(
+        "case repeat k method layout budget evidence offered completed attaining goodput attainment "
+        "arrival_window_s queue_growth_req_s queue_screen_pass ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 "
+        "request_burst_p95_ms_p95 tok_s round_stat_coverage rounds drafted accepted acceptance "
+        "committed_per_round rounds_per_output rounds_per_post_first_output "
+        "slo_ttft_ms slo_tpot_ms_per_token slo_positive_burst_p95_ms slo_minimum_attainment"),
+    "heldout/prediction_accuracy.csv":(
+        "policy evaluated_predictions executed_case_choices actual_eligible predicted_feasible false_feasible "
+        "near_oracle near_oracle_denominator exact_allocation exact_k exact_joint oracle_denominator median_regret "
+        "candidate_feasibility_precision candidate_feasibility_recall goodput_mae attainment_mae ttft_ms_p95_mae "
+        "tpot_ms_p95_mae e2e_ms_p95_mae request_burst_p95_ms_p95_mae"),
     "heldout/incremental_method.csv":(
         "case c7 c8 identical_arm complete_repeats c7_feasible c8_feasible "
         "old_goodput ours_goodput goodput_change tpot_p95_change ttft_p95_change "

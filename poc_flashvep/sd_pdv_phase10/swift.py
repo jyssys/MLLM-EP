@@ -8,7 +8,7 @@ from shutil import copy2
 import subprocess
 from time import time
 
-from ..sd_pdv_phase7.common import digest, write
+from ..sd_pdv_phase7.common import digest, read, write
 from ..sd_pdv_phase7.history_dataset import percentile
 from .external import physical
 
@@ -22,6 +22,7 @@ def main():
     g.add_argument("--gpu")
     p.add_argument("--calibrate-only",action="store_true")
     p.add_argument("--calibrated",type=Path)
+    p.add_argument("--converted",type=Path,help="Reuse TP rank files from a matching scoped conversion.")
     p.add_argument("--port",type=int,default=29100)
     p.add_argument("--queries",type=int,default=16)
     a=p.parse_args()
@@ -30,6 +31,8 @@ def main():
     allowed=(1,) if a.calibrate_only else (3,5)
     if len(devices) not in allowed or len(set(devices))!=len(devices) or not set(devices)<=set(uuids):
         raise ValueError("Use one exclusive Draft GPU and a reserved TP2 or TP4 Target group.")
+    if a.converted and a.calibrate_only:
+        p.error("A previously converted model is for inference, not calibration.")
     a.out.mkdir()
     tp=max(1,len(devices)-1)
     tree=a.upstream.resolve()
@@ -55,9 +58,26 @@ def main():
     def distributed(g,port):
         return ["-m","torch.distributed.run","--nnodes=1",f"--nproc-per-node={len(g)}",
                 "--master-addr=127.0.0.1",f"--master-port={port}"]
+    ckpt=a.converted.resolve() if a.converted else a.out.resolve()
+    configs=dict(target_config_sha256=digest(a.target/"config.json"),
+                 draft_config_sha256=digest(a.draft/"config.json"))
+    source=None
+    if a.converted:
+        receipt=ckpt/"reference_invocation.json"
+        old=read(receipt)
+        if any(old.get(k)!=v for k,v in configs.items()):
+            raise ValueError("The converted checkpoint has a different model configuration.")
+        shards=[*(ckpt/f"target_model_tp{tp}_rank{i}.pt" for i in range(tp)),
+                ckpt/"draft_model_tp1_rank0.pt"]
+        recorded={r["stage"] for r in old["commands"]}
+        if not {"target_convert","draft_convert"}<=recorded or not all(
+                path.is_file() and path.stat().st_size>0 for path in shards):
+            raise ValueError("The required independently converted TP shards are absent.")
+        source=dict(receipt=str(receipt),receipt_sha256=digest(receipt),
+                    shards={p.name:digest(p) for p in shards})
     try:
-        for i,(tag,model,g) in enumerate((("target",a.target,devices[:tp]),
-                                          ("draft",a.draft,devices[-1:]))):
+        arms=() if a.converted else (("target",a.target,devices[:tp]),("draft",a.draft,devices[-1:]))
+        for i,(tag,model,g) in enumerate(arms):
             search=(a.calibrated or a.out)/(tag+"_awq.pt")
             if not a.calibrated:
                 call(tag+"_calibration",["-m","awq.entry","--model_path",model,
@@ -73,11 +93,14 @@ def main():
                   weights_sha256={tag:digest(a.out/(tag+"_awq.pt")) for tag in ("target","draft")}))
             return
         answers=a.out/"answers.jsonl"
+        # The upstream experiment puts one root width before its per-depth widths.
+        depth=5
+        widths=",".join(["8"]*(depth+1))
         call("official_single_query",distributed(devices,a.port+2)+["-m",__package__+".swift_worker",
-             str(a.out),str(tree/"tinychat"/"gen_bench.py"),"--ea-model-path",a.draft,
+             str(ckpt),str(tree/"tinychat"/"gen_bench.py"),"--ea-model-path",a.draft,
              "--base-model-path",a.target,"--load-ckpt-file-name","target",
              "--draft-load-ckpt-file-name","draft","--total-token","8","--top-k","8",
-             "--depth","5","--widths","8,8,8,8,8","--bench-name","mt_bench",
+             "--depth",str(depth),"--widths",widths,"--bench-name","mt_bench",
              "--spec-type","pipe","--dtype","bfloat16","--target-tp-size",str(tp),
              "--temperature","0","--max-new-token","256","--question-begin","0",
              "--question-end",str(a.queries),"--answer-file",answers,"--bench-info","phase10_reference"],
@@ -106,8 +129,7 @@ def main():
             commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=tree,text=True).strip(),
             source_sha256=digest(Path(__file__)),upstream_patch_sha256=sha256(changed).hexdigest(),
             launcher_sha256=digest(Path(__file__).with_name("swift_worker.py")),
-            dataset_sha256=digest(a.dataset),target_config_sha256=digest(a.target/"config.json"),
-            draft_config_sha256=digest(a.draft/"config.json"),commands=commands))
+            dataset_sha256=digest(a.dataset),converted_source=source,commands=commands)|configs)
 
 
 if __name__=="__main__":

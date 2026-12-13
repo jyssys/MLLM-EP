@@ -166,9 +166,20 @@ def main():
     csv_write(a.out/"architecture_slo_sensitivity.csv",grid)
     csv_write(a.out/"architecture_pareto.csv",list(frontier(summary)))
     counts={}
+    slices=defaultdict(Counter)
     for row in summary:
         key=row["width"]
         counts.setdefault(key,Counter())[row["practical_quadrant"]]+=1
+        dimensions=dict(ALL="all",METHOD=row["method"],GPU_BUDGET=row["budget"],
+                        WORKLOAD=row["workload"],QUEUE_SCREEN={
+                            True:"BOTH_PASS_SHORT_SCREEN",False:"AT_LEAST_ONE_FAIL",
+                            None:"UNKNOWN"}[row["common_queue_screen"]])
+        for dimension,value in dimensions.items():
+            slices[key,dimension,value][row["practical_quadrant"]]+=1
+    csv_write(a.out/"architecture_tradeoff_counts.csv",[
+        dict(allocation=key,dimension=dimension,category=value,practical_quadrant=label,
+             scenarios=n,total_in_category=sum(rows.values()))
+        for (key,dimension,value),rows in slices.items() for label,n in sorted(rows.items())])
     write(a.out/"architecture_receipt.json",
           dict(outcomes=summary,counts=counts,excluded=rejects))
     print("Matched architecture scenarios:",len(summary),counts,flush=True)
