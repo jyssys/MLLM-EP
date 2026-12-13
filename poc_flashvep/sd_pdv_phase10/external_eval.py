@@ -14,7 +14,7 @@ from ..sd_pdv_phase7.history_dataset import percentile, validate_profile
 from ..sd_pdv_phase8.accounting import same_logical_request
 from ..sd_pdv_phase8.serving import summarize
 from .records import PRIMARY
-from .tp_activity import compare as compare_physical
+from .tp_activity import compare as compare_physical, physical as tp_physical_capture
 
 
 PINS = {
@@ -391,6 +391,17 @@ def tp_observer(raw,qualified):
     if not file.is_file():
         return None,[]
     result=read(file)
+    if result.get("unmapped_kernel_records"):
+        probe=paths[1]
+        try:
+            recovered=tp_physical_capture(probe,"pv_tp2_d",probe/"tp_capture.nsys-rep",
+                                          recover_logged_ranks=True)
+            if recovered["unmapped_kernel_records"]<result["unmapped_kernel_records"]:
+                result=result|recovered|dict(
+                    original_unmapped_kernel_records=result["unmapped_kernel_records"],
+                    original_capture_receipt_sha256=digest(file))
+        except (OSError,KeyError,sqlite3.Error,ValueError):
+            pass
     try:
         paths=[next((path/"pv_tp2_d").glob("0*_0.json")) for path in paths]
         gate=compare_physical(*paths)
@@ -403,7 +414,8 @@ def tp_observer(raw,qualified):
         r|dict(process=f"TP2 {r['role']} {i}",source=str(file),evidence=status,
                window_s=result.get("window_s"),system="PV/D+TP",
                draft_idle_given_target_active=result.get("draft_idle_given_target_active"),
-               both_active=result.get("both_active")) for i,r in enumerate(result.get("device_rows",[]))]
+               both_active=result.get("both_active")) for i,r in enumerate(result.get("device_rows",[]))
+        if r.get("kernel_records")]
 
 
 def main():

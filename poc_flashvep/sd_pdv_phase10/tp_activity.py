@@ -113,12 +113,31 @@ def overlap(a,b):
     return duration
 
 
-def physical(out, layout, source):
+def rank_map(log_text, devices, observed):
+    """Use a complete TP startup audit only to recover a diagnostic trace."""
+    entries={(int(pid),int(rank),int(local),int(size)) for pid,size,rank,local in
+             re.findall(r"\(Worker(?:_TP\d+)? pid=(\d+)\).*?world_size=(\d+) "
+                        r"rank=(\d+) local_rank=(\d+)",log_text)}
+    n=len(devices)
+    if (len(entries)!=n or {t[1] for t in entries}!=set(range(n)) or
+            len({t[0] for t in entries})!=n):
+        return {}
+    if any(rank!=local or size!=n or
+           (str(pid) in observed and observed[str(pid)]!=devices)
+           for pid,rank,local,size in entries):
+        return {}
+    return {(pid,rank):devices[rank] for pid,rank,_,_ in entries}
+
+
+def physical(out, layout, source, *, recover_logged_ranks=False):
     db = out/"tp_capture.sqlite"
     w = read(out/"tp_window.json")
     plan=read(out/layout/"plan.json")
     worker=plan["servers"][0]
     ranks=[v.removeprefix("GPU-") for v in worker["env"]["CUDA_VISIBLE_DEVICES"].split(",")]
+    log=out/layout/"agg-0.log"
+    logged=(rank_map(log.read_text(errors="replace"),ranks,w["process_devices"])
+            if recover_logged_ranks and len(plan["servers"])==1 and log.is_file() else {})
     actor=out/f"{layout}.shared_actor.json"
     drafter=read(actor)["uuid"].removeprefix("GPU-") if actor.exists() else None
     expected=set(ranks)|({drafter} if drafter else set())
@@ -138,8 +157,11 @@ def physical(out, layout, source):
             raise ValueError("Registered devices do not match profiler inventory")
 
         def device(pid, local):
-            visibility=w["process_devices"].get(str((pid or 0)>>24 & 0xffffff),[])
-            return visibility[local] if local is not None and 0<=local<len(visibility) else None
+            pid=(pid or 0)>>24 & 0xffffff
+            visibility=w["process_devices"].get(str(pid),[])
+            if local is not None and 0<=local<len(visibility):
+                return visibility[local]
+            return logged.get((pid,local))
 
         for a,b,dev,pid,name in sql.execute(
             "SELECT start,end,deviceId,globalPid,demangledName FROM CUPTI_ACTIVITY_KIND_KERNEL "
@@ -163,19 +185,23 @@ def physical(out, layout, source):
                     copy_intervals[gpu].append((max(lo,a),min(hi,b)))
     span=hi-lo
     by_device=[dict(role="target" if x in ranks else "draft",uuid="GPU-"+x,
-                    kernel_records=len(intervals[x]),kernel_active=span_union(intervals[x])/span,
+                    kernel_records=len(intervals[x]),
+                    kernel_active=span_union(intervals[x])/span if intervals[x] else None,
                     identified_collective_ms=span_union(collectives[x])/1e6,
                     observed_copy_activity_ms=span_union(copy_intervals[x])/1e6 if tablet else None)
                for x in [*ranks,*([drafter] if drafter else [])]]
     target=union_intervals(edge for x in ranks for edge in intervals[x])
     draft=union_intervals(intervals[drafter]) if drafter else None
     both=overlap(target,draft) if draft is not None else None
-    qualified=(not diagnostics and total>0 and unknown==0 and all(r["kernel_records"] for r in by_device)
+    qualified=(not recover_logged_ranks and not diagnostics and total>0 and unknown==0
+               and all(r["kernel_records"] for r in by_device)
                and .98*WINDOW_S<=(hi-lo)/1e9<=1.02*WINDOW_S
                and abs(w["start"]-w["planned_start"])<=.25
                and abs((w["end"]-w["start"])/(span/1e9)-1)<=.005)
     return dict(source=str(source),db_sha256=digest(db),physical_coverage=qualified,device_rows=by_device,
                 window_s=span/1e9,kernel_records=total,unmapped_kernel_records=unknown,
+                rank_log_source_sha256=digest(log) if logged else None,
+                logged_rank_recovery=[dict(pid=p,device_id=r,uuid=u) for (p,r),u in sorted(logged.items())],
                 diagnostics=diagnostics,both_active=both/span if both is not None else None,
                 draft_idle_given_target_active=(1-both/span_union(target))
                 if both is not None and target else None,

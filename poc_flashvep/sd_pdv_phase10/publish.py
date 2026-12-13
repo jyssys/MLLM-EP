@@ -37,6 +37,11 @@ TABLES={
         "frozen_case repeat layout k evidence scope offered attaining attainment "
         "goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 tok_s "
         "slo_ttft_ms slo_tpot_ms_per_token slo_positive_burst_p95_ms slo_minimum_attainment"),
+    "heldout/joint_k_replication_paired.csv":(
+        "case repeat scope observed_requests unique_documents base new attainment_difference "
+        "attainment_difference_ci95 baseline_goodput new_goodput ttft_ms_p95_difference "
+        "tpot_ms_p95_difference e2e_ms_p95_difference tpot_paired_delta_mean_ms "
+        "tpot_paired_delta_ci95_ms e2e_paired_delta_mean_ms e2e_paired_delta_ci95_ms"),
     "external/external_baseline_reproduction.csv":(
         "system run evidence correctness_status exit_status actual_gpus offered completed "
         "ar_exact ar_checked matched_requests exact normal_output_pairs first_token_divergences "
@@ -46,10 +51,13 @@ TABLES={
         "system layout baseline policies method k budget scope slo workload n qps evidence "
         "tp_n native_n tp_attainment native_attainment tp_goodput native_goodput "
         "tp_ttft_p95_ms native_ttft_p95_ms tp_tpot_p95_ms native_tpot_p95_ms tp_e2e_p95_ms native_e2e_p95_ms"),
+    "external/external_physical_activity.csv":(
+        "process system evidence window_s kernel_records kernel_active identified_collective_ms "
+        "observed_copy_activity_ms profile_change clean_drift draft_idle_given_target_active both_active"),
 }
 
 
-FIGURES=(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22)
+FIGURES=range(1,24)
 
 
 def compile_summary(release,out):

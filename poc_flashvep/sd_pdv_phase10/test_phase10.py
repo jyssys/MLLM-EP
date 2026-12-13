@@ -11,7 +11,7 @@ from .headroom import verify_match
 from .mixed import mix
 from .optimizer import candidate_space, project_donor, round_donor, select
 from .serve import check, option
-from .tp_activity import overlap, union_intervals
+from .tp_activity import overlap, rank_map, union_intervals
 
 
 class AllocationTests(unittest.TestCase):
@@ -87,6 +87,14 @@ class AllocationTests(unittest.TestCase):
         self.assertEqual(full_pair(left,left,lambda x:x["index"])["exact"],1)
         right=[{"index":0,"output_ids":[10]}]
         self.assertEqual(full_pair(left,right,lambda x:x["index"])["status"],"HOLD_CORRECTNESS")
+
+    def test_diagnostic_tp_log_requires_one_consistent_pid_per_rank(self):
+        a="(Worker pid=123) INFO world_size=2 rank=0 local_rank=0"
+        b="(Worker_TP1 pid=456) INFO world_size=2 rank=1 local_rank=1"
+        self.assertEqual(rank_map(a+"\n"+b,["x","y"],{}),{(123,0):"x",(456,1):"y"})
+        self.assertEqual(rank_map(a,["x","y"],{}),{})
+        self.assertEqual(rank_map(a+"\n"+b,["x","y"],{"123":["y","x"]}),{})
+        self.assertEqual(rank_map(a+"\n"+b.replace("456","123"),["x","y"],{}),{})
 
     def test_pairwise_pareto_keeps_a_ttft_tpot_tradeoff(self):
         row=dict(method="dflash",k=15,budget=3,gpus=[0,1,2],scenario="a",

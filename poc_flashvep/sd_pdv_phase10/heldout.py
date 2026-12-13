@@ -159,26 +159,33 @@ def paired_starts(rows,cases):
             a,b=(by_arm.get((label,i,*x)) for x in (base,new))
             if not a or not b:
                 continue
-            u,v=[cohort(Path(x["path"]),split="test")["rows"] for x in (a,b)]
-            documents=[origin(r) for r in read(Path(a["path"]))["rows"]]
-            def mask(x):
-                return contract.pass_vector(cases_output(x), np.asarray([r[1] for r in x]),
-                                            np.asarray([r[6] for r in x],dtype=bool))
-            x,y=mask(u),mask(v)
-            vec=[dict(document=d,delta=int(z)-int(w)) for d,w,z in zip(documents,x,y,strict=True)]
-            fields={f"{m}_p95_difference":b[f"{m}_p95"]-a[f"{m}_p95"]
-                    for m in ("ttft_ms","tpot_ms","e2e_ms","request_burst_p95_ms")
-                    if a.get(f"{m}_p95") is not None and b.get(f"{m}_p95") is not None}
-            for j,m in enumerate(("ttft","tpot","e2e","positive_gap")):
-                pvec=[dict(document=d,delta=r[7][j]-l[7][j]) for d,l,r in zip(documents,u,v,strict=True)
-                      if l[6] and r[6] and l[7][j] is not None and r[7][j] is not None]
-                fields[f"{m}_paired_delta_mean_ms"]=mean(r["delta"] for r in pvec) if pvec else None
-                fields[f"{m}_paired_delta_ci95_ms"]=document_ci(pvec,lambda r:r["delta"])
-                fields[f"{m}_pairs"]=len(pvec)
-            yield dict(case=label,repeat=i,observed_requests=len(vec),unique_documents=len(set(documents)),
-                identical_arm=base==new,base=base,new=new,attainment_difference=mean(r["delta"] for r in vec),
+            yield dict(case=label,repeat=i)|paired_delta(a,b,contract)
+
+
+def paired_delta(a,b,contract):
+    ra,rb=[cohort(Path(x["path"]),split="test") for x in (a,b)]
+    verify_match([ra,rb])
+    u,v=ra["rows"],rb["rows"]
+    documents=[origin(r) for r in read(Path(a["path"]))["rows"]]
+    def mask(x):
+        return contract.pass_vector(cases_output(x), np.asarray([r[1] for r in x]),
+                                    np.asarray([r[6] for r in x],dtype=bool))
+    x,y=mask(u),mask(v)
+    vec=[dict(document=d,delta=int(z)-int(w)) for d,w,z in zip(documents,x,y,strict=True)]
+    fields={f"{m}_p95_difference":b[f"{m}_p95"]-a[f"{m}_p95"]
+            for m in ("ttft_ms","tpot_ms","e2e_ms","request_burst_p95_ms")
+            if a.get(f"{m}_p95") is not None and b.get(f"{m}_p95") is not None}
+    for j,m in enumerate(("ttft","tpot","e2e","positive_gap")):
+        pvec=[dict(document=d,delta=r[7][j]-l[7][j]) for d,l,r in zip(documents,u,v,strict=True)
+              if l[6] and r[6] and l[7][j] is not None and r[7][j] is not None]
+        fields[f"{m}_paired_delta_mean_ms"]=mean(r["delta"] for r in pvec) if pvec else None
+        fields[f"{m}_paired_delta_ci95_ms"]=document_ci(pvec,lambda r:r["delta"])
+        fields[f"{m}_pairs"]=len(pvec)
+    return dict(observed_requests=len(vec),unique_documents=len(set(documents)),
+                identical_arm=a["path"]==b["path"],base=(a["k"],a["layout"]),
+                new=(b["k"],b["layout"]),attainment_difference=mean(r["delta"] for r in vec),
                 attainment_difference_ci95=document_ci(vec,lambda r:r["delta"]),
-                baseline_goodput=a["goodput"],new_goodput=b["goodput"],**fields)
+                baseline_goodput=a["goodput"],new_goodput=b["goodput"])|fields
 
 
 def accuracy(predictions, choices):
@@ -237,8 +244,24 @@ def sensitivity(arms):
 
 def replication(raw):
     """Report post-discovery, fixed-choice checks outside the selector score."""
-    return [row for name in ("g4_generation_replication.json","eagle_sustained_replication.json")
+    return [row for name in ("g4_generation_replication.json","eagle_sustained_replication.json",
+                            "g5_generation_replication.json")
             if (manifest:=raw/name).is_file() for row in replication_manifest(raw,manifest)]
+
+
+def replication_deltas(rows):
+    groups=defaultdict(list)
+    for r in rows:
+        if r["evidence"] in ("MEASURED_FIXED_CHOICES","ORIGINAL_FROZEN_SINGLE_START"):
+            groups[r["frozen_case"],r["repeat"]].append(r)
+    for (label,repeat), pair in groups.items():
+        if len(pair)!=2 or pair[0]["layout"]!=pair[1]["layout"]:
+            continue
+        # All three registered contrasts use the algorithm's larger K as reference.
+        a,b=sorted(pair,key=lambda r:-r["k"])
+        c=SLO(ttft_ms=a["slo_ttft_ms"],tpot_ms=a["slo_tpot_ms_per_token"],
+              burst_ms=a["slo_positive_burst_p95_ms"],minimum=a["slo_minimum_attainment"])
+        yield dict(case=label,repeat=repeat,scope=a["scope"])|paired_delta(a,b,c)
 
 
 def replication_manifest(raw,manifest):
@@ -319,12 +342,14 @@ def main():
     prediction,choices,oracle,deltas=analyze(arms,cases)
     accuracy_rows=list(accuracy(prediction,choices))
     pairs=list(paired_starts(arms,cases))
+    repeats=replication(a.raw)
     a.out.mkdir()
     for name,data in (("heldout_online_serving",arms),("prediction_results",prediction),
                       ("method_ablation",choices),("oracle_results",oracle),("incremental_method",deltas),
                       ("paired_policy_starts",pairs),("prediction_accuracy",accuracy_rows),
                       ("heldout_slo_sensitivity",list(sensitivity(arms))),
-                      ("joint_k_replication",replication(a.raw)),
+                      ("joint_k_replication",repeats),
+                      ("joint_k_replication_paired",list(replication_deltas(repeats))),
                       ("history_comparison",[r for r in accuracy_rows if r["policy"].startswith("history_")]),
                       ("selection_cost",[dict(case=k,candidates=v["candidate_count"],
                             prediction_seconds=v["predict_seconds"],

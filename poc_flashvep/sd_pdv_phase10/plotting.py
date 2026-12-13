@@ -390,7 +390,7 @@ def external_figures(out, external):
             ("19_star_draft_activity","StarSD physical reference window",
              [r for r in physical if r.get("process") and r.get("system")!="PV/D+TP"]),
             ("21_tp2_activity","PV/D+TP2 physical reference window",
-             [r for r in physical if r.get("system")=="PV/D+TP"])):
+             [r for r in physical if r.get("system")=="PV/D+TP" and number(r,"kernel_records",0)>0])):
         if not phys:
             continue
         fig,ax=plt.subplots(figsize=(6.2,3.5),layout="constrained")
@@ -444,6 +444,44 @@ def external_figures(out, external):
              "Native P/DV uses a fixed matched-K arm; it is not necessarily the selected C8 deployment.")
 
 
+def fixed_k_confirmations(out, heldout):
+    labels={"g3_eagle3_long_sustained":"3 GPUs · EAGLE3 · LongBench",
+            "g4_dflash_generation":"4 GPUs · DFlash · 1K/512",
+            "g5_dflash_generation":"5 GPUs · DFlash · 1K/512"}
+    groups=defaultdict(list)
+    for r in table(heldout/"joint_k_replication.csv"):
+        if r.get("frozen_case") in labels and r.get("evidence") in (
+                "MEASURED_FIXED_CHOICES","ORIGINAL_FROZEN_SINGLE_START"):
+            groups[r["frozen_case"]].append(r)
+    keys=[k for k in labels if k in groups]
+    if not keys:
+        return
+    fig,axes=plt.subplots(2,len(keys),figsize=(3.8*len(keys),6.0),
+                         squeeze=False,layout="constrained")
+    for i,k in enumerate(keys):
+        rows=groups[k]
+        a,b=axes[:,i]
+        ticks=sorted({int(r["repeat"]) for r in rows})
+        ks=sorted({int(r["k"]) for r in rows})
+        for j,v in enumerate(ks):
+            arms=sorted([r for r in rows if int(r["k"])==v],key=lambda r:int(r["repeat"]))
+            x=[int(r["repeat"])+(.1 if j else -.1) for r in arms]
+            for ax,metric,factor in ((a,"attainment",100),(b,"tpot_ms_p95",1)):
+                ax.scatter(x,[factor*number(r,metric) for r in arms],color=(BLUE,RED)[j],
+                           marker=("o","s")[j],label=f"K{v}",zorder=3)
+                ax.set_xticks(ticks,["Initial" if t==1 else f"Repeat {t-1}" for t in ticks])
+        a.axhline(90,color=GRAY,ls=":",lw=1)
+        floor=min(75,min(100*number(r,"attainment") for r in rows)-2)
+        a.set(title=labels[k],ylabel="Joint attainment (%)",ylim=(max(0,floor),101))
+        a.legend(frameon=False,fontsize=8,loc="lower right")
+        b.set(ylabel="TPOT p95 (ms/token)")
+    fig.suptitle("Fixed-K contrasts at the same P/DV allocation")
+    save(fig,out,"23_fixed_k_replication",
+         "Each marker is a separate server start. Within a start pair, requests and scheduled arrivals match. "
+         "Repeats use the initial held-out document bank with new arrival seeds. "
+         "Post-discovery runs test fixed candidates; they do not change the scored selector decisions.")
+
+
 def index(out):
     html=["<!doctype html><meta charset='utf-8'><title>SD-PDV Phase X figures</title>",
           "<style>body{font:16px system-ui;max-width:70rem;margin:2rem auto}img{max-width:100%}"
@@ -469,6 +507,7 @@ def main():
     architecture(a.out,read(a.architecture/"architecture_receipt.json")["outcomes"],
                  table(a.architecture/"architecture_slo_sensitivity.csv"))
     method(a.out,read(a.headroom/"headroom.json"),a.heldout)
+    fixed_k_confirmations(a.out,a.heldout)
     if a.external:
         external_figures(a.out,a.external)
     index(a.out)
