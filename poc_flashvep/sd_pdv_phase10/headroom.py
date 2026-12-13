@@ -1,10 +1,16 @@
 """Measure offline headroom only within matched online candidate sets."""
 
+import argparse
 from collections import defaultdict
+from pathlib import Path
 from statistics import median
 
 from ..sd_pdv_phase7.candidate_registry import native_layout
-from .records import FIXED_K, KS, aggregate_result, pair_key
+from ..sd_pdv_phase7.common import read, write
+from ..sd_pdv_phase7.evaluation import csv_write
+from ..sd_pdv_phase7.latency_predictor import SLO
+from .correctness import gates
+from .records import ALTERNATE, FIXED_K, KS, PRIMARY, aggregate_result, iter_current, pair_key
 
 
 def best(rows):
@@ -87,3 +93,39 @@ def compare(rows, slo, gates=None):
             scope="OFFLINE_MATCHED_CANDIDATE_ORACLE",
             qualification="FULL_TOKEN_GATE" if gates is not None else "DEVELOPMENT_SCREEN_ONLY"))
     return summaries,candidates
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--raw",type=Path,required=True)
+    p.add_argument("--prior",type=Path,required=True)
+    p.add_argument("--correctness",type=Path,action="append",default=[])
+    p.add_argument("--out",type=Path,required=True)
+    a = p.parse_args()
+    receipts = [x for path in a.correctness for x in read(path)
+                if all(k in x for k in ("method","k","budget","layout"))]
+    registry = gates(read(a.prior),receipts)
+    rejects = {}
+    raw = list(iter_current(a.raw,"dev_",rejects))
+    outputs = []
+    entries = []
+    for name, slo in (("STREAMING_10MS",PRIMARY),("STREAMING_20MS",ALTERNATE),("REFERENCE",SLO())):
+        oracle, candidates = compare(raw,slo,registry)
+        outputs.extend([r|{"slo":name} for r in oracle])
+        entries.extend([r|{"slo":name} for r in candidates])
+    a.out.mkdir()
+    csv_write(a.out/"oracle_headroom.csv",outputs or [{"evidence":"NOT_RUN"}])
+    csv_write(a.out/"joint_k_allocation_results.csv",entries or [{"evidence":"NOT_RUN"}])
+    csv_write(a.out/"worker_allocation_candidates.csv",[
+        dict(method=m,k=k,budget=n,layout=f"{x}p_{n-x}dv",prefill=x,generation=n-x,
+             target_tp=1,global_budget=8192,
+             status="QUALIFIED_GREEDY" if registry.get((m,k,n,f"{x}p_{n-x}dv")) else
+                    "HOLD_CORRECTNESS" if (m,k,n,f"{x}p_{n-x}dv") in registry else "NOT_GATED")
+        for m, values in KS.items() for k in values for n in (3,4,5,6,8) for x in range(1,n)])
+    write(a.out/"headroom.json",dict(oracle=outputs,candidates=entries,exclusions=rejects,
+        scope="Offline development oracle among actual, correctness-qualified arms."))
+    print("Oracle scenarios:",len(outputs),"candidate observations:",len(entries),flush=True)
+
+
+if __name__=="__main__":
+    main()

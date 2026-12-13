@@ -4,7 +4,10 @@ import unittest
 
 import numpy as np
 
+from .correctness import gates
+from .external_eval import full_pair, span_union
 from .headroom import verify_match
+from .mixed import mix
 from .optimizer import candidate_space, project_donor, round_donor, select
 from .serve import check, option
 
@@ -58,6 +61,30 @@ class AllocationTests(unittest.TestCase):
         self.assertIsNone(check(["--out","/tmp/dev","--batch","8192"],no_lock,{}))
         with self.assertRaises(ValueError):
             option(["--batch","8192","--batch","8192"],"--batch")
+
+    def test_new_short_pass_does_not_clear_an_inherited_hold(self):
+        prior=[dict(method="dflash",k=15,budget=4,name="agg_tp4",scope="HOLD_RUNTIME_CORRECTNESS")]
+        current=[dict(method="dflash",k=15,budget=4,layout="agg_tp4",qualified=True)]
+        self.assertFalse(gates(prior,current)["dflash",15,4,"agg_tp4"])
+
+    def test_mixed_bank_keeps_warm_sources_outside_measurement(self):
+        a=[dict(id=f"a{i}",source=f"a{i}",prompt_sha256=f"h{i}",output_tokens=128)
+           for i in range(20)]
+        b=[dict(id=f"b{i}",source=f"b{i}",prompt_sha256=f"q{i}",output_tokens=1024)
+           for i in range(20)]
+        rows,n=mix(a,b,48,12,501)
+        self.assertEqual(len(rows),60)
+        self.assertEqual(n,28)
+        self.assertFalse({r["source"] for r in rows[:12]} & {r["source"] for r in rows[12:]})
+        self.assertEqual(sum(r["output_tokens"]==128 for r in rows[12:]),24)
+
+    def test_external_physical_span_is_a_union_not_a_sum(self):
+        self.assertEqual(span_union([(0,4),(3,8),(5,6),(9,12)]),11)
+        self.assertEqual(span_union([]),0)
+        left=[{"index":0,"output_ids":[10,11]}]
+        self.assertEqual(full_pair(left,left,lambda x:x["index"])["exact"],1)
+        right=[{"index":0,"output_ids":[10]}]
+        self.assertEqual(full_pair(left,right,lambda x:x["index"])["status"],"HOLD_CORRECTNESS")
 
 
 if __name__=="__main__":

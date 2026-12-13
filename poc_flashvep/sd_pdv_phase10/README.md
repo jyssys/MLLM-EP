@@ -19,5 +19,25 @@ It does not change vLLM scheduling or retune the token budget.
    Keep physical evidence, reference reproductions, and offline results
    separate. Full prompt and output token arrays stay in the raw archive.
 
+## Analysis entry points
+
+Run each entry point with `python -m poc_flashvep.sd_pdv_phase10.NAME`.
+Use a new output directory when repeating an analysis.
+
+| Entry point | Input and output |
+|---|---|
+| `records`, `inputs`, `mixed` | Validated historical cohorts, disjoint document banks, and a two-length-class bank. |
+| `correctness`, `headroom`, `study` | Full-sequence Target AR gates, matched development headroom, and immutable held-out decisions. |
+| `heldout` | Locked serving receipts, paired start comparisons, model errors, and a measured-candidate oracle. |
+| `architecture` | Fixed or development-tuned P/DV comparisons with Agg, and offline joint SLO sensitivity. |
+| `motivation` | Qualified QPS cohorts from the Phase VIII physical accounting tools. |
+| `external_eval` | Separate official-runtime, same-TP correctness, and common-platform evidence. |
+| `plotting` | Qualified figures in PNG and vector PDF, with captions and an HTML index. |
+| `release` | GPU reservations, reproduction arguments, source checksums, and checkout preservation. |
+
+The external harnesses use `external`, `spectre`, and `swift`. Do not start
+them outside a registered GPU lease. Their model, precision, transport, and
+serving contracts can differ from the common platform.
+
 See [Method](METHOD.md), [Evaluation](EVALUATION.md), the
 [cost definitions](cost_definition.md), and the [upstream audit](UPSTREAM.md).

@@ -39,6 +39,13 @@ against a 5% regression guard before promoting a gain. Replay the locked
 trace. Use independent process starts for repeats. Keep at least about 180
 seconds of arrivals in the representative sustained case.
 
+Run the same physical arm once per registered start if several policies
+choose it. This is evidence of an identical choice, not an independent
+comparison between equivalent policies. Measure paired differences on
+the same request trace. Bootstrap source documents within each start.
+Report start-to-start variation separately. The candidate oracle can only
+rank configurations with a measured and eligible result.
+
 Use a separate Batch-invariant Greedy check before including a candidate.
 Compare the entire token sequence with Target AR at the same TP degree.
 Keep earlier correctness holds unless a strong independent recheck resolves
