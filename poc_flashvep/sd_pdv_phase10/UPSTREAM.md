@@ -21,7 +21,9 @@ changes for independent reproduction.
   start enabled both TETRIS and parallel Draft/Verify in the log. It failed
   during Target KV allocation before serving. The next start sets a smaller
   explicit KV block count. A start flag is not evidence that TETRIS ran
-  on a completed request.
+  on a completed request. Keep the Eager reference separate from the
+  reduced-sequence diagnostic, where the selector logger records actual
+  invocations. Only the diagnostic uses the one-line instrumentation patch.
 - **StarSD.** Use the released Vicuna/EAGLE path. The raw compatibility
   patch only locates cached model and tokenizer files. A Target instance
   serves one sequence at a time. The inference loop dequeues a client
@@ -47,3 +49,19 @@ changes for independent reproduction.
   independent arrival streams to the main Target and the secondary
   service. Its two-GPU AR arm also runs both services. Do not ignore
   the secondary service in throughput or GPU accounting.
+
+## Common-platform Tensor Parallel references
+
+The two families are pure Agg+TP and PV/D with one TP Target group and
+one dedicated Draft GPU. TP2 arms use the frozen Native model and scheduler
+parameters. Verify both Draft methods against independent same-TP
+Target-only AR starts. Match K, GPU IDs, prompt bank, and arrival trace when
+scoring an online comparison. Keep TP4's previously observed AR instability
+separate from correctness of the remote Draft path.
+
+The request-associated CUPTI capture only supports TP1. The bounded TP2
+Nsight capture instead records physical kernels, identifiable collective
+names and their intervals. It uses the GPU visibility order of the actual
+worker process to map local device ordinals. A short physical capture
+is not a causal per-request D/V accounting measurement. Require matching
+clean/profile/clean output and latency checks before labeling it qualified.

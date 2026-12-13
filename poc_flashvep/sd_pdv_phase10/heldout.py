@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from itertools import product
 from pathlib import Path
 from statistics import mean, median
 
@@ -168,6 +169,9 @@ def accuracy(predictions, choices):
         regret=[r["oracle_regret"] for r in d if r["oracle_regret"] is not None]
         valid_truth=[r for r in d if r["oracle_k"] is not None]
         feasible=[r for r in d if r["status"]=="PREDICTED_FEASIBLE"]
+        tp=sum(r["predicted_attainment"]>=.90 and r["actual_eligible"] for r in rs)
+        pp=sum(r["predicted_attainment"]>=.90 for r in rs)
+        ap=sum(r["actual_eligible"] for r in rs)
         metrics=dict(policy=policy,evaluated_predictions=len(rs),executed_case_choices=len(d),
             actual_eligible=sum(r["eligible"] for r in d),predicted_feasible=len(feasible),
             false_feasible=sum(not r["eligible"] for r in feasible),
@@ -175,7 +179,9 @@ def accuracy(predictions, choices):
             exact_allocation=sum(r["layout"]==r["oracle_layout"] for r in valid_truth),
             exact_k=sum(r["k"]==r["oracle_k"] for r in valid_truth),
             exact_joint=sum((r["k"],r["layout"])==(r["oracle_k"],r["oracle_layout"]) for r in valid_truth),
-            oracle_denominator=len(valid_truth),median_regret=median(regret) if regret else None)
+            oracle_denominator=len(valid_truth),median_regret=median(regret) if regret else None,
+            candidate_feasibility_precision=tp/pp if pp else None,candidate_feasibility_recall=tp/ap if ap else None,
+            candidate_predicted_feasible=pp,candidate_actual_feasible=ap,candidate_true_feasible=tp)
         for predict, actual in (("predicted_goodput","goodput"),("predicted_attainment","attainment"),
                 ("ttft_p95_ms","ttft_ms_p95"),("tpot_p95_ms","tpot_ms_p95"),("e2e_p95_ms","e2e_ms_p95"),
                 ("burst_p95_ms","request_burst_p95_ms_p95")):
@@ -183,6 +189,27 @@ def accuracy(predictions, choices):
             error=[abs(x-y) for x,y in pairs if x is not None and y is not None]
             metrics[actual+"_mae"]=mean(error) if error else None
         yield metrics
+
+
+def sensitivity(arms):
+    for arm in arms:
+        if arm["evidence"]!="LOCKED_HELDOUT_ONLINE":
+            continue
+        r=cohort(Path(arm["path"]),split="test")
+        rows=r["rows"]
+        values=cases_output(rows)
+        caps=np.asarray([u[1] for u in rows])
+        complete=np.asarray([u[6] for u in rows],dtype=bool)
+        seconds=r["summary"]["first_arrival_to_drain_s"]
+        for head,tail,gap in product((1000,2000,5000),(10,20,33),(100,150)):
+            slo=SLO(ttft_ms=head,tpot_ms=tail,burst_ms=gap)
+            n=int(slo.pass_vector(values,caps,complete).sum())
+            x=n/len(rows)
+            yield dict(case=arm["case"],name=arm["name"],k=arm["k"],layout=arm["layout"],
+                repeat=arm["repeat"],ttft_slo_ms=head,tpot_slo_ms=tail,burst_slo_ms=gap,
+                offered=len(rows),attaining=n,attainment=x,slo_goodput=n/seconds,
+                eligible_85=x>=.85,eligible_90=x>=.90,eligible_95=x>=.95,
+                scope="OFFLINE_SLO_SENSITIVITY_NO_RESELECTION")
 
 
 def main():
@@ -211,6 +238,7 @@ def main():
     for name,data in (("heldout_online_serving",arms),("prediction_results",prediction),
                       ("method_ablation",choices),("oracle_results",oracle),("incremental_method",deltas),
                       ("paired_policy_starts",pairs),("prediction_accuracy",accuracy_rows),
+                      ("heldout_slo_sensitivity",list(sensitivity(arms))),
                       ("history_comparison",[r for r in accuracy_rows if r["policy"].startswith("history_")])):
         csv_write(a.out/f"{name}.csv",data or [{"evidence":"NOT_RUN"}])
     write(a.out/"heldout_accounting.json",dict(registered=len(arms),

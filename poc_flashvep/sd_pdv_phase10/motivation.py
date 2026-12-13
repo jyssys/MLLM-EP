@@ -5,6 +5,9 @@ from collections import defaultdict
 import csv
 from pathlib import Path
 
+import numpy as np
+
+from ..pd_prefill_acceleration_composability.benchmark import request_metrics
 from ..sd_pdv_phase7.common import digest,read,write
 from ..sd_pdv_phase7.evaluation import csv_write
 from ..sd_pdv_phase8.correctness import references,scan
@@ -61,6 +64,39 @@ def provenance(row,root):
         runtime_batch_tokens=8192,requested_arrival=value("--arrival"))
 
 
+def covered_request_check(path):
+    """Check observer impact on covered ordinals without changing the primary gate."""
+    data=read(path)
+    covered=sorted({int(x["ordinal"]) for x in data["pairs"]})
+    if len(covered)<12:
+        return []
+    stats=[]
+    for arm in ("local","remote"):
+        middle=Path(data[arm]["source"])
+        start=middle.name.removesuffix("_1.json")
+        files=[middle.with_name(f"{start}_{i}.json") for i in range(3)]
+        rows=[read(f)["rows"] for f in files]
+        if any(covered[-1]>=len(r) for r in rows):
+            continue
+        for key in ("ttft_ms","tpot_ms","e2e_ms"):
+            values=[[] for _ in files]
+            for i,x in enumerate(rows):
+                for j in covered:
+                    val=request_metrics(x[j]).get(key) if x[j]["status"]=="OK" else None
+                    if val is not None:
+                        values[i].append(val)
+            if len({len(x) for x in values})!=1 or not values[0]:
+                continue
+            b,h,a=[float(np.quantile(v,.95)) for v in values]
+            if b<=0 or a<=0:
+                continue
+            stats.append(dict(run=path.stem,arm=arm,metric=key,covered_requests=len(values[0]),
+                 before_p95=b,profile_p95=h,after_p95=a,clean_drift=abs(a/b-1),
+                 profile_relative_change=h/((b+a)/2)-1,
+                 scope="DIAGNOSTIC_SELECTED_BY_PHYSICAL_COVERAGE_NOT_A_SECOND_PASS_GATE"))
+    return stats
+
+
 def paired_axis(new, prior):
     points=[]
     for stage, collection in (("VIII",prior),("X",new)):
@@ -109,6 +145,8 @@ def main():
               [r|dict(source_phase="VIII") for r in old_req if r["run"] in old_runs]
               +[r|dict(source_phase="X") for r in requests])
     csv_write(a.out/"physical_edge_pairs.csv",edges or [{"evidence":"UNMEASURED"}])
+    window=[r for obs in sorted(a.accounted.glob("physical_*.json")) for r in covered_request_check(obs)]
+    csv_write(a.out/"observer_covered_requests.csv",window or [{"evidence":"UNMEASURED"}])
     write(a.out/"qps_qualification_receipts.json",dict(new=qual,new_accuracy=exact,
            old_release_sha256={str(f):digest(f) for f in files},
            accounting_receipt=digest(a.accounted/"analysis_receipt.json")

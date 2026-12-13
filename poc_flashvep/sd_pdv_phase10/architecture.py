@@ -48,6 +48,24 @@ def winner(agg, pd):
     return "Agg" if agg["goodput"]>pd["goodput"] else "P/DV"
 
 
+def frontier(rows):
+    """Evaluate dominance within a measured pair, never across offered loads."""
+    for r in rows:
+        labels={a:(r[f"{a}_ttft_p95_ms"],r[f"{a}_tpot_p95_ms"],r[f"{a}_e2e_p95_ms"])
+                for a in ("agg","pd")}
+        for a,b in (("agg","pd"),("pd","agg")):
+            x,y=labels[a],labels[b]
+            def nondominated(i):
+                return not (y[0]<=x[0] and y[i]<=x[i] and (y[0]<x[0] or y[i]<x[i]))
+            yield {k:r[k] for k in ("method","k","budget","gpus","scenario","width",
+                                      "workload","qps","evidence")} | dict(
+                layout="agg" if a=="agg" else r["pd_layout"],
+                batch_tokens=8192, ttft_p95_ms=x[0], tpot_p95_ms=x[1], e2e_p95_ms=x[2],
+                ttft_tpot_nondominated=nondominated(1),
+                ttft_e2e_nondominated=nondominated(2),
+                scope="MEASURED_MATCHED_PAIR_ONLY")
+
+
 def tuned(available, history, match):
     f = match["features"]
     runs=defaultdict(list)
@@ -138,6 +156,7 @@ def main():
     a.out.mkdir()
     csv_write(a.out/"architecture_tradeoff.csv",summary)
     csv_write(a.out/"architecture_slo_sensitivity.csv",grid)
+    csv_write(a.out/"architecture_pareto.csv",list(frontier(summary)))
     counts={}
     for row in summary:
         key=row["width"]

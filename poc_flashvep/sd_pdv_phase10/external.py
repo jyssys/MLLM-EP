@@ -171,6 +171,7 @@ def main():
     p.add_argument("--correct",type=int,default=16)
     p.add_argument("--lane",type=int,default=0)
     p.add_argument("--memory-blocks",type=int)
+    p.add_argument("--max-seqs",type=int,default=32)
     p.add_argument("--tetris",action="store_true")
     p.add_argument("--eager",action="store_true")
     p.add_argument("--in-process",action="store_true")
@@ -219,7 +220,7 @@ def main():
                 tp=len(devices)-int(a.role=="mine")
                 args=["-m",__package__+".mine_reference","--out",str(a.out/"engine"),
                       "--pool",str(a.pool),"--role",a.role,"--tp",str(tp),"--n",str(a.n),
-                      "--qps",str(a.qps),"--cap",str(a.cap)]
+                      "--qps",str(a.qps),"--cap",str(a.cap),"--max-seqs",str(a.max_seqs)]
                 if a.memory_blocks:
                     args+=["--blocks",str(a.memory_blocks)]
                 args+=["--tetris"] if a.tetris else []

@@ -26,6 +26,7 @@ def main():
     p.add_argument("--eager",action="store_true")
     p.add_argument("--in-process",action="store_true")
     p.add_argument("--blocks",type=int)
+    p.add_argument("--max-seqs",type=int,default=32)
     p.add_argument("--n",type=int,default=128)
     p.add_argument("--warm",type=int,default=8)
     p.add_argument("--qps",type=float,default=1.35)
@@ -46,7 +47,7 @@ def main():
         disable_logprobs=True)
     args=AsyncEngineArgs(model=str(snapshot(TARGET_REPO)),dtype="bfloat16",
         enforce_eager=a.eager,tensor_parallel_size=a.tp,disable_async_output_proc=True,
-        max_model_len=a.context,max_num_batched_tokens=a.context,max_num_seqs=32,
+        max_model_len=a.context,max_num_batched_tokens=a.context,max_num_seqs=a.max_seqs,
         gpu_memory_utilization=.65,num_gpu_blocks_override=a.blocks,enable_chunked_prefill=False,
         speculative_config=spec,disable_log_requests=True)
     a.out.mkdir()

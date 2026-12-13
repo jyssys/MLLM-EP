@@ -22,7 +22,7 @@ from .external import cleanup,physical,quantile,stop
 
 def healthy(port):
     try:
-        with urlopen(f"http://127.0.0.1:{port}/health", timeout=.6) as r:
+        with urlopen(f"http://127.0.0.1:{port}/health", timeout=2.5) as r:
             return r.status==200
     except OSError:
         return False
@@ -48,6 +48,7 @@ async def serve(a,bank):
             finish=None
             failure=None
             spec_ct=0
+            accepted=0
             cap=min(a.cap,row["output_tokens"])
             params={"temperature":0,"max_new_tokens":cap,"ignore_eos":not row.get("natural",False)}
             try:
@@ -70,13 +71,16 @@ async def serve(a,bank):
                             ids=new
                         finish=meta.get("finish_reason") or finish
                         spec_ct=max(spec_ct,meta.get("spec_verify_ct",0) or 0)
-                if not ids or not finish or (params["ignore_eos"] and len(ids)!=cap):
+                        accepted=max(accepted,meta.get("spec_accept_token_num",0) or 0)
+                reason=finish.get("type") if isinstance(finish,dict) else finish
+                if not ids or reason not in ("stop","length") or (params["ignore_eos"] and len(ids)!=cap):
                     raise ValueError("Missing normal completion or the requested output cap.")
             except (ValueError,httpx.HTTPError) as exc:
                 failure=f"{type(exc).__name__}: {exc}"
             return dict(id=f"{tag}-{i}",source=row["id"],service=tag,scheduled=at,sent=sent,
                         done=monotonic(),output_ids=ids,token_times=times,finish_reason=finish,
                         speculative_verify_steps=spec_ct,expected_output_tokens=cap,
+                        speculative_accepted_tokens=accepted,
                         status="OK" if failure is None else "FAILED",error=failure)
 
         main=queue(a.n,a.qps,a.seed)
@@ -112,7 +116,8 @@ def summary(rows,zero):
                 tpot_p95_ms=quantile([x for x in tp if x is not None],.95) if any(x is not None for x in tp) else None,
                 e2e_p95_ms=quantile(n,.95) if n else None,
                 slo_count=len(passes),slo_goodput=len(passes)/duration,
-                verify_steps=sum(r["speculative_verify_steps"] for r in complete))
+                verify_steps=sum(r["speculative_verify_steps"] for r in complete),
+                accepted_speculative_tokens=sum(r["speculative_accepted_tokens"] for r in complete))
 
 
 def main():
@@ -141,6 +146,7 @@ def main():
     env=os.environ|{"HF_HUB_OFFLINE":"1","OMP_NUM_THREADS":"2","PYTHONUNBUFFERED":"1",
                     "PATH":str(a.python.parent)+":"+os.environ["PATH"],
                     "CUDA_HOME":"/usr/local/cuda-12.8",
+                    "SGLANG_ENABLE_HEALTH_ENDPOINT_GENERATION":"0",
                     "LD_LIBRARY_PATH":str(a.libdir)+":"+os.environ.get("LD_LIBRARY_PATH","")}
     with ExitStack() as st:
         def launch(role,g,model,tp,port):
@@ -156,7 +162,7 @@ def main():
                 if role=="draft":
                     cmd+=["--spectre-draft-priority","--spectre-max-draft-priority-steps","6"]
                 else:
-                    cmd+=["--speculative-algorithm","SPECTRE","--speculative-num-steps","5",
+                    cmd+=["--disable-overlap-schedule","--speculative-algorithm","SPECTRE","--speculative-num-steps","5",
                           "--speculative-eagle-topk","1","--speculative-num-draft-tokens","6"]
             fp=st.enter_context((a.out/f"{role}.log").open("xb"))
             child=subprocess.Popen(cmd,env=env|{"CUDA_VISIBLE_DEVICES":",".join(uuids[x] for x in g)},
@@ -175,6 +181,7 @@ def main():
                 settings={"target":TARGET_REPO,"draft":DRAFTS["draft_model"],
                           "seed":a.seed,"cap":a.cap,"main_qps":a.qps,"secondary_qps":a.secondary_qps,
                           "main_requests":a.n,"graph_enabled":not a.eager,
+                          "target_overlap_scheduler":a.role!="spectre",
                           "scope":"REFERENCE_ONLY, separate runtime and SD algorithm"}))
             print(reports,flush=True)
         finally:

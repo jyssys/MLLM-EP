@@ -4,12 +4,14 @@ import unittest
 
 import numpy as np
 
+from .architecture import frontier
 from .correctness import gates
-from .external_eval import full_pair, span_union
+from .external_eval import full_pair, matched_trace, span_union
 from .headroom import verify_match
 from .mixed import mix
 from .optimizer import candidate_space, project_donor, round_donor, select
 from .serve import check, option
+from .tp_activity import overlap, union_intervals
 
 
 class AllocationTests(unittest.TestCase):
@@ -85,6 +87,35 @@ class AllocationTests(unittest.TestCase):
         self.assertEqual(full_pair(left,left,lambda x:x["index"])["exact"],1)
         right=[{"index":0,"output_ids":[10]}]
         self.assertEqual(full_pair(left,right,lambda x:x["index"])["status"],"HOLD_CORRECTNESS")
+
+    def test_pairwise_pareto_keeps_a_ttft_tpot_tradeoff(self):
+        row=dict(method="dflash",k=15,budget=3,gpus=[0,1,2],scenario="a",
+                 width="FIXED_BALANCED",workload="w6",qps=6.4,evidence="NEW_ONLINE",
+                 pd_layout="1p_2dv",agg_ttft_p95_ms=100.,pd_ttft_p95_ms=150.,
+                 agg_tpot_p95_ms=12.,pd_tpot_p95_ms=8.,
+                 agg_e2e_p95_ms=2600.,pd_e2e_p95_ms=2800.)
+        a,b=frontier([row])
+        self.assertTrue(a["ttft_tpot_nondominated"] and b["ttft_tpot_nondominated"])
+        self.assertTrue(a["ttft_e2e_nondominated"])
+        self.assertFalse(b["ttft_e2e_nondominated"])
+
+    def test_tp_trace_match_omits_completion_but_not_arrivals_or_cap(self):
+        ref=dict(manifest_sha256="x",workload="w6",method="dflash",k=15,qps=6.4,
+                 arrival_seed=1,arrival="poisson",rows=[
+                 dict(id=str(i),prompt_sha256=f"p{i}",requested_id=f"run-{i}-{i}",
+                      expected_output_tokens=512,natural=True,scheduled=s,output_ids=[1,2])
+                 for i,s in enumerate((1.,1.2))])
+        paired=ref|dict(rows=[r|dict(scheduled=r["scheduled"]+389., output_ids=[1])
+                              for r in ref["rows"]])
+        self.assertTrue(matched_trace(ref,paired))
+        paired["rows"][1]["expected_output_tokens"]=256
+        self.assertFalse(matched_trace(ref,paired))
+
+    def test_rank_activity_union_and_joint_interval(self):
+        target=union_intervals([(0,5),(2,6),(9,12)])
+        draft=union_intervals([(5,7),(6,8),(9,10)])
+        self.assertEqual(target,[[0,6],[9,12]])
+        self.assertEqual(overlap(target,draft),2)
 
 
 if __name__=="__main__":

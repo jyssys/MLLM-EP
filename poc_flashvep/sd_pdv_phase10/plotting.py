@@ -18,6 +18,7 @@ import numpy as np
 from ..sd_pdv_phase7.common import read
 from ..sd_pdv_phase7.plotting import flow, save
 from ..sd_pdv_phase8 import plotting as prior
+from .architecture import frontier
 from .motivation import AXES, valid
 
 
@@ -213,18 +214,25 @@ def architecture(out, rows, grid):
          "and neither architecture feasible (N). Color shows the most frequent outcome.")
 
     fig,axes=plt.subplots(1,2,figsize=(8.9,4.),layout="constrained")
-    for name,label,color in (("agg","Agg",RED),("pd","P/DV",BLUE)):
-        for ax,other in zip(axes,("tpot","e2e"),strict=True):
-            for r in fixed:
-                if r["workload"]=="w6":
-                    ax.scatter(r[f"{name}_ttft_p95_ms"],r[f"{name}_{other}_p95_ms"],
-                               color=color,s=17,alpha=.7,label=label if label not in
-                               ax.get_legend_handles_labels()[1] else None)
-            ax.set(xlabel="TTFT p95 (ms)",ylabel=f"{other.upper()} p95 (ms"+("/token)" if other=="tpot" else ")"))
+    cells=list(frontier([r for r in fixed if r["workload"]=="w6"]))
+    for ax,other in zip(axes,("tpot","e2e"),strict=True):
+        for i,r in enumerate(cells):
+            is_agg=r["layout"]=="agg"
+            color=RED if is_agg else BLUE
+            label="Agg" if is_agg else "P/DV"
+            ax.scatter(r["ttft_p95_ms"],r[f"{other}_p95_ms"],
+                       edgecolor=color,facecolor=color if r[f"ttft_{other}_nondominated"] else "none",
+                       s=23,alpha=.8,label=label if label not in ax.get_legend_handles_labels()[1] else None)
+            if i%2:
+                a=cells[i-1]
+                ax.plot([a["ttft_p95_ms"],r["ttft_p95_ms"]],
+                        [a[f"{other}_p95_ms"],r[f"{other}_p95_ms"]],color=GRAY,lw=.5,alpha=.45,zorder=0)
+        ax.set(xlabel="TTFT p95 (ms)",ylabel=f"{other.upper()} p95 (ms"+("/token)" if other=="tpot" else ")"))
     axes[0].legend(frameon=False)
-    fig.suptitle("Measured LongBench latency trade-offs")
-    save(fig,out,"09_latency_tradeoff","All measured LongBench scenarios with matched opposite arms. "
-         "The scatter does not compare different offered rates as one deployment frontier.")
+    fig.suptitle("Measured LongBench latency trade-offs and pairwise frontier")
+    save(fig,out,"09_latency_tradeoff","A segment connects the two arms of one matched LongBench scenario. "
+         "Filled markers are nondominated among these two arms. Open markers are dominated. "
+         "Do not compare different offered rates as a single deployment frontier.")
 
 
 def method(out, headroom, heldout):
@@ -297,8 +305,8 @@ def method(out, headroom, heldout):
     save(fig,out,"13_heldout_serving","An identical frozen choice reuses the same physical arms. "
          "Incomplete repeats and SLO-ineligible best-effort runs remain labeled in the CSV.")
 
-    policy=("C0","C1","C2","C3","C4","C5","C6","C7","C8","without_joint_k","without_progress",
-            "without_acceptance","without_streaming_tail")
+    policy=("C0","C1","C2","C3","C4","C5","C6","C7","C8","without_joint_k","without_round_progress",
+            "without_acceptance_distribution","without_streaming_tail")
     grouped=defaultdict(list)
     for r in evidence:
         if r.get("complete_repeats")=="True":
@@ -362,7 +370,7 @@ def external_figures(out, external):
         fig,ax=plt.subplots(figsize=(6.8,3.7),layout="constrained")
         stacks=[("OFFICIAL_CORRECTNESS_QUALIFIED",GREEN),("REFERENCE_ONLY",BLUE),
                 ("OFFICIAL_CALIBRATION_ONLY",ORANGE),("HOLD_CORRECTNESS",RED),
-                ("HOLD_ENVIRONMENT",GRAY),("NOT_RUN","#e1e1e1")]
+                ("HOLD_ENVIRONMENT",GRAY),("DIAGNOSTIC","#ad91bc"),("NOT_RUN","#e1e1e1")]
         start=np.zeros(len(order))
         for state,color in stacks:
             values=[summaries[k][state] for k in order]
@@ -375,18 +383,23 @@ def external_figures(out, external):
              "Count attempts, not GPU ranks or performance wins. A correctness-qualified reference "
              "can differ from the common platform in its model, algorithm, and serving contract.")
     physical=table(external/"external_physical_activity.csv")
-    if any(r.get("process") for r in physical):
-        phys=[r for r in physical if r.get("process")]
+    for suffix,title,phys in (
+            ("19_star_draft_activity","StarSD physical reference window",
+             [r for r in physical if r.get("process") and r.get("system")!="PV/D+TP"]),
+            ("21_tp2_activity","PV/D+TP2 physical reference window",
+             [r for r in physical if r.get("system")=="PV/D+TP"])):
+        if not phys:
+            continue
         fig,ax=plt.subplots(figsize=(6.2,3.5),layout="constrained")
         bars=ax.bar([r["process"] for r in phys],[100*number(r,"kernel_active") for r in phys],
                    color=[GREEN if r["evidence"]=="QUALIFIED_PHYSICAL_REFERENCE" else GRAY for r in phys])
-        ax.set(ylabel="Kernel-active share (%)",ylim=(0,100),title="StarSD physical reference window")
+        ax.set(ylabel="Kernel-active share (%)",ylim=(0,108),title=title)
         for bar,row in zip(bars,phys,strict=True):
             ax.text(bar.get_x()+bar.get_width()/2,bar.get_height()+2,
                     "Qualified" if row["evidence"].startswith("QUALIFIED") else "Diagnostic",
                     ha="center",fontsize=8)
-        save(fig,out,"19_star_draft_activity",
-             "The window uses a host NVTX interval on each process and a union of physical kernels. "
+        save(fig,out,suffix,
+             "The window uses host NVTX boundaries and a union of physical kernels for each GPU. "
              "It does not mean the GPU transfer engines or the runtime were idle.")
 
     online=table(external/"external_baseline_online_results.csv")
@@ -398,10 +411,35 @@ def external_figures(out, external):
             ax.bar(["Two-service AR","SPECTRE"],[number(index[r,s],"slo_goodput") for r in ("ar","spectre")],
                    color=[GRAY,BLUE])
             ax.set(ylabel="SLO-goodput (req/s)",title=f"{s.capitalize()} service")
-        fig.suptitle("SPECTRE isolated two-service reference")
+        qualified=index["spectre","main"].get("evidence")=="OFFICIAL_CORRECTNESS_QUALIFIED"
+        fig.suptitle("SPECTRE isolated two-service reference"+("" if qualified else " (diagnostic)"))
         save(fig,out,"20_spectre_two_service",
              "Two devices in both reference arms. Plot the main and secondary services separately. "
+             "The remote verifier does not use the ordinary overlap scheduler. "
              "This is not a matched Qwen3-8B DFlash or EAGLE3 comparison.")
+
+    matched=[r for r in table(external/"tp_matched_online_results.csv")
+             if r.get("slo")=="PRIMARY_STREAMING" and r.get("baseline") in ("pd","2p_1dv")]
+    if matched:
+        fig,aa=plt.subplots(1,2,figsize=(9.3,max(3.8,.5*len(matched))),layout="constrained")
+        ix=np.arange(len(matched))
+        for ax,key,title in zip(aa,("goodput","tpot_p95_ms"),
+                                ("Streaming SLO-goodput (req/s)","TPOT p95 (ms/token)"),strict=True):
+            for shift,arm,label,color in ((-.20,"tp","TP reference",ORANGE),(.20,"native","Native P/DV",BLUE)):
+                ax.barh(ix+shift,[number(r,f"{arm}_{key}") for r in matched],
+                        height=.36,color=color,label=label)
+            ax.set_xlabel(title)
+            ax.set_yticks(ix,[f"{r['system']} {r['budget']}G · {r['method']} K{r['k']}"
+                              f" · {r['workload']} @ {r['qps']} · n={r['n']}"
+                              for r in matched],fontsize=7)
+            ax.invert_yaxis()
+        aa[0].legend(frameon=False)
+        fig.suptitle("Same-platform TP and Native P/DV serving")
+        save(fig,out,"22_tp_platform_comparison",
+             "Each pair matches the physical devices, model, K, inputs, output policy and scheduled arrivals. "
+             "The streaming goodput includes SLO-ineligible configurations, which are not ranked. "
+             "Native P/DV uses a fixed matched-K arm; it is not necessarily the selected C8 deployment.")
+
 
 def index(out):
     html=["<!doctype html><meta charset='utf-8'><title>SD-PDV Phase X figures</title>",
