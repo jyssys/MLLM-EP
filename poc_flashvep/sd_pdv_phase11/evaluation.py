@@ -272,7 +272,10 @@ def comparisons(rows, *, development=False):
                    for u,v in zip(a["rows"],r["rows"],strict=True)):
                 continue
             x=quantify(a["rows"],primary(other["workload"]))
-            paired=[dict(document=u["document"],delta=int(v["passed"])-int(u["passed"]))
+            n=len(x)
+            paired=[dict(document=u["document"],delta=int(v["passed"])-int(u["passed"]),
+                         goodput_difference=n*(int(v["passed"])/ours["e2e_window_s"]-
+                                               int(u["passed"])/other["e2e_window_s"]))
                     for u,v in zip(x,y,strict=True)]
             agree=[(u,v) for u,v,xx,yy in zip(x,y,a["rows"],r["rows"],strict=True)
                    if u["normal"] and v["normal"] and xx["output_ids"]==yy["output_ids"]]
@@ -303,6 +306,9 @@ def comparisons(rows, *, development=False):
                        ttft_change=checks[0],e2e_change=checks[1],throughput_change=checks[2],
                        paired_attainment_difference=sum(t["delta"] for t in paired)/len(paired),
                        paired_attainment_ci95=document_ci(paired,lambda t:t["delta"]),
+                       paired_goodput_difference_req_s=ours["goodput"]-other["goodput"],
+                       paired_goodput_difference_ci95_req_s=document_ci(
+                           paired,lambda t:t["goodput_difference"]),
                        exact_matched_completion_outputs=len(agree),
                        paired_routing_observations=len(routed),
                        paired_different_k_assignments=sum(i!=j for i,j in routed),
