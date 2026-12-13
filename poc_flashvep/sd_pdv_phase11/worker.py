@@ -16,6 +16,10 @@ class NativePhysicalEvents(Buffered,previous.NativePhysicalEvents):
     pass
 
 
+class NativeEvents(Buffered,previous.NativeEvents):
+    pass
+
+
 class SharedPhysicalEvents(Buffered,previous.SharedPhysicalEvents):
     pass
 

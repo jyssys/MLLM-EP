@@ -97,6 +97,14 @@ def reference_repeat(a, b):
     matches=[all(x.get(k)==y.get(k) for k in fixed) and x["status"]==y["status"]=="OK"
              and bool(x["output_ids"]) and x["output_ids"]==y["output_ids"]
              for x,y in zip(rows,other)]
+    differences=[]
+    for i,(u,v) in enumerate(zip(rows,other)):
+        if matches[i]:
+            continue
+        x,y=u["output_ids"],v["output_ids"]
+        differences.append(dict(ordinal=i,input_tokens=u.get("input_tokens"),
+            output_tokens_a=len(x),output_tokens_b=len(y),status_a=u["status"],status_b=v["status"],
+            common_prefix=next((j for j,(a,b) in enumerate(zip(x,y)) if a!=b),min(len(x),len(y)))))
     plan_a,plan_b=[read(x.parent/"plan.json") for x in (a,b)]
     def tp(plan):
         return {int(x.get("target_tp",1)) for x in plan["servers"] if x["role"] in {"agg","d"}}
@@ -107,6 +115,7 @@ def reference_repeat(a, b):
            and len(rows)==len(other)>0 and all(matches))
     return dict(qualified=bool(exact),workload=p.get("workload"),offered=len(rows),
                 exact=sum(matches),different_ordinals=[i for i,m in enumerate(matches) if not m],
+                divergence_receipts=differences,
                 target_tp=sorted(tp(plan_a)),
                 references=[str(a),str(b)],references_sha256=[digest(a),digest(b)])
 

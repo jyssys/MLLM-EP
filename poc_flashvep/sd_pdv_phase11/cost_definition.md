@@ -15,3 +15,11 @@ Clock and coverage failure leave an unqualified point. A blank point has
 no qualified physical result. Do not substitute a host-only boundary
 for the GPU-defined boundary. Sampled NVML utilization is not a
 kernel-active fraction.
+
+The independent component table uses two gates. A host-only P/DV
+probe measures `kv_scheduler_ready - kv_need` on the host monotonic
+clock, the same definition as the paired KV metric. It does not
+measure Target or Draft GPU work. A separate PV/D component still
+needs the full physical observer gate and same-TP Target AR parity.
+Do not classify a component as qualified from the serving observer
+test alone. Keep component-only points out of the paired curve.

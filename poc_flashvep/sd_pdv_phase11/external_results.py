@@ -6,7 +6,7 @@ import subprocess
 
 from ..sd_pdv_phase7.common import digest, read, write
 from ..sd_pdv_phase7.evaluation import csv_write
-from ..sd_pdv_phase10.external_eval import external, full_pair
+from ..sd_pdv_phase10.external_eval import discover_failure, external, full_pair, replay_records
 
 
 SYSTEMS={
@@ -19,6 +19,28 @@ SYSTEMS={
     "SPECTRE":("https://arxiv.org/abs/2605.08151",
         "https://github.com/sgl-project/sglang/pull/22272","HOLD_CORRECTNESS"),
 }
+
+
+def star_reference(raw, record):
+    """Score the Phase XI StarSD arm without rewriting its registered name."""
+    name=record["name"]
+    root=raw/"runs"/name
+    out=dict(run=name,system="StarSD",scope=record["scope"],raw=str(root),
+             seq_mode="OFFICIAL_RUNTIME_REFERENCE",same_platform=False,
+             exit_status=record.get("exit_status"))
+    file=root/"reference_result.json"
+    if not file.is_file():
+        status="NOT_RUN" if "exit_status" not in record else "HOLD_ENVIRONMENT"
+        return out|dict(evidence=status,failure=discover_failure(root)),None
+    y=read(file)
+    keys=("ar_exact","ar_checked","ar_contract","profile_window","offered",
+          "completed","actual_gpus")
+    exact=y.get("ar_exact")==y.get("ar_checked",0)>0 and y.get("ar_contract")=="same-target"
+    status="OFFICIAL_CORRECTNESS_QUALIFIED" if exact else "REFERENCE_ONLY"
+    out|={k:y.get(k) for k in keys}|dict(
+        artifact_sha256=digest(file),evidence=status,
+        correctness_status="OFFICIAL_CORRECTNESS_QUALIFIED" if exact else "HOLD_CORRECTNESS")
+    return out,out|y|dict(evidence=status)
 
 
 def revisions(previous):
@@ -38,6 +60,12 @@ def revisions(previous):
 def analyze(raw,previous,out):
     out.mkdir()
     receipts, refs=external(raw)
+    for run in replay_records(raw):
+        if run["name"]=="official_xi_starsd":
+            result, online=star_reference(raw,run)
+            receipts.append(result)
+            if online:
+                refs.append(online)
     meta=list(revisions(previous))
     tests=raw/"runs"
     ar=[tests/name/"engine"/"result.json" for name in

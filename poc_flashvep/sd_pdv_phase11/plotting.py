@@ -121,7 +121,30 @@ def physical(rows, out):
           "or its paired request subset, not all scheduled requests.")
 
 
-def serving(rows,out):
+def component_figure(rows,out):
+    rows=[r for r in rows if r.get("evidence") in
+          {"QUALIFIED_HOST_COMPONENT","QUALIFIED_REMOTE_COMPONENT"} and np.isfinite(f(r,"mean_ms"))]
+    if not rows:
+        return
+    fig,ax=plt.subplots(figsize=(6.6,3.5),layout="constrained")
+    sides=(("KV",BLUE,"P/DV KV component (host)"),("DV",RED,"PV/D boundary component (physical)"))
+    for side,color,label in sides:
+        for i,r in enumerate(x for x in rows if x["component"]==side):
+            y=f(r,"mean_ms")
+            window=ci(r,"ci95_ms")
+            bounds=[[max(0,y-window[0])],[max(0,window[1]-y)]] if window else None
+            ax.errorbar(f(r,"qps"),y,yerr=bounds,linestyle="none",marker="o",capsize=3,
+                        color=color,label=label if not i else None)
+    ax.set(title="Independently qualified overhead components",
+           xlabel="Offered QPS (requests/s)",ylabel="Mean component cost per request (ms)",ylim=(0,None))
+    format_ax(ax)
+    fig.legend(loc="outside lower center",ncol=2,fontsize=8,frameon=False)
+    write(fig,out,"high_load_independent_components",
+          "Each point passes its component gate. The host and physical cohorts are separate. "
+          "Do not interpret the values as a paired decomposition or a causal comparison.")
+
+
+def serving(rows,out,*,extra=False):
     cohorts=defaultdict(list)
     for r in rows:
         if r.get("protocol")=="A" and r.get("system") in STYLE:
@@ -134,13 +157,19 @@ def serving(rows,out):
         fig, axs=plt.subplots(2,2,figsize=(8.8,6),sharex=True,layout="constrained")
         groups={s:[r for r in good if r["system"]==s] for s in STYLE}
         qps=sorted({f(r,"qps") for r in registered})
-        for ax,(metric,label,scale) in zip(axs.flat,(
+        panels=(("attainment","Joint SLO attainment (%)",100.),
+                ("burst_ms_p95","Request burst-gap tail (ms)",1.),
+                ("throughput_tok_s","Committed output (tokens/s)",1.),
+                ("goodput_per_gpu","SLO-goodput per GPU (requests/s)",1.)) if extra else (
                 ("goodput","SLO-goodput (requests/s)",1.),
                 ("ttft_ms_p95","TTFT p95 (ms)",1.),
                 ("tpot_ms_p95","TPOT p95 (ms/token)",1.),
-                ("e2e_ms_p95","E2E p95 (seconds)",.001)),strict=True):
+                ("e2e_ms_p95","E2E p95 (seconds)",.001))
+        for ax,(metric,label,scale) in zip(axs.flat,panels,strict=True):
             if metric=="goodput":
                 ax.plot([0,max(qps)],[0,max(qps)],color="#777",ls=":",lw=1)
+            elif metric=="attainment":
+                ax.axhline(90.,color="#777",ls=":",lw=1)
             for system,arms in groups.items():
                 if not arms:
                     continue
@@ -160,12 +189,14 @@ def serving(rows,out):
                         if len(sustained)>1:
                             vals=[f(r,metric)*scale for r in sustained]
                             ax.vlines(q,min(vals),max(vals),color=col,linewidth=1.8)
-                        elif sustained and metric=="goodput" and (bounds:=ci(sustained[0],"goodput_ci95")):
-                            ax.vlines(q,*bounds,color=col,linewidth=1.1)
+                        elif (bounds:=ci((sustained or sel)[0],metric+"_ci95")):
+                            ax.vlines(q,*(z*scale for z in bounds),color=col,linewidth=1.1)
                         if sustained and any(r["primary_feasible"]!="True" for r in sustained):
                             ax.scatter(q,y,marker="x",color="#333",s=23,zorder=5)
                 ax.plot(qps,ys,c=col,alpha=.8,lw=1.45)
             ax.set(ylabel=label,ylim=(0,None))
+            if metric=="attainment":
+                ax.set_ylim(0,103.)
             format_ax(ax)
         for ax in axs[1]:
             ax.set_xlabel("Offered QPS (requests/s)")
@@ -176,10 +207,13 @@ def serving(rows,out):
         fig.legend(handles=handles,loc="outside lower center",ncol=min(4,len(handles)),
                    fontsize=8,frameon=False)
         fig.suptitle(f"Fixed deployment across load • {WORK.get(w,w)} • {m.upper()}, {b} GPU")
-        write(fig,out,f"serving_qps_{m}_{b}g_{w}",
+        suffix="_quality_and_efficiency" if extra else ""
+        write(fig,out,f"serving_qps_{m}_{b}g_{w}"+suffix,
               "Fixed deployment across offered load. Filled markers have at least a 180-second arrival window. "
-              "Hollow markers are shorter held-out runs. Bars show across-start range, or the document-bootstrap "
-              "interval for goodput from one sustained start. Crosses mark sustained ineligible points.")
+              "Hollow markers are shorter held-out runs. Bars show the across-start range for repeated "
+              "sustained points, otherwise the document-bootstrap 95% interval when available. "
+              "Crosses mark sustained ineligible points. A burst-gap tail is the p95 across the request-level "
+              "p95 values of positive token-delivery gaps.")
 
 
 def headroom(rows,out):
@@ -204,12 +238,46 @@ def headroom(rows,out):
               "Oracle-like comparison over development arms only. Not a sustained capacity or held-out result.")
 
 
+def allocation_screen(rows,out):
+    subset=[r for r in rows if r.get("workload")=="w6" and r.get("budget")=="5"
+            and r.get("method")=="dflash" and r.get("producer_k")=="15"
+            and f(r,"qps")==12 and r.get("heterogeneous")=="False"
+            and r.get("layout") in {"1p_4dv","2p_3dv","3p_2dv"}
+            and r.get("evidence")=="DEVELOPMENT_SCREEN"]
+    if not subset:
+        return
+    fig,axs=plt.subplots(1,3,figsize=(8,3.05),layout="constrained")
+    for ax,key,label,scale in zip(axs,("ttft_ms_p95","tpot_ms_p95","attainment"),
+            ("TTFT p95 (ms)","TPOT p95 (ms/token)","Joint SLO attainment (%)"),
+            (1.,1.,100.),strict=True):
+        for k,col,marker in ((7,BLUE,"s"),(15,RED,"o")):
+            line=sorted((int(r["layout"][0]),f(r,key)*scale) for r in subset
+                        if set(ast.literal_eval(r["workers_k"]))=={k})
+            if line:
+                a,b=zip(*line)
+                ax.plot(a,b,color=col,marker=marker,label=f"DV K{k}")
+        if key=="ttft_ms_p95":
+            ax.axhline(2000.,c="#777",ls="--",lw=1)
+        if key=="tpot_ms_p95":
+            ax.axhline(10.,c="#777",ls="--",lw=1)
+        if key=="attainment":
+            ax.axhline(90.,c="#777",ls="--",lw=1)
+        ax.set(xlabel="Number of Prefill workers",ylabel=label,xticks=(1,2,3))
+        format_ax(ax)
+    handles,labels=axs[0].get_legend_handles_labels()
+    fig.legend(handles,labels,loc="outside lower center",ncol=2,frameon=False,fontsize=8)
+    fig.suptitle("Worker allocation trade-off • 5 GPU, LongBench, QPS 12")
+    write(fig,out,"fixed_k_allocation_development",
+          "Matched 64-request development screens. P stays at K15. The number of DV workers is five minus "
+          "the number of Prefill workers. Dashed lines indicate the primary SLO thresholds.")
+
+
 def capacity(rows,out):
     groups=defaultdict(list)
     for r in rows:
         if r.get("evidence")=="MEASURED_SUSTAINED" and r.get("system") in STYLE:
-            groups[r["method"],r["budget"],r["workload"]].append(r)
-    for (m,b,w),series in sorted(groups.items()):
+            groups[r["method"],r["budget"],r["workload"],r.get("protocol","A")].append(r)
+    for (m,b,w,protocol),series in sorted(groups.items()):
         fig,ax=plt.subplots(figsize=(6.6,2.7),layout="constrained")
         for i,r in enumerate(series):
             x=f(r,"maximum_measured_sustainable_qps")
@@ -222,22 +290,24 @@ def capacity(rows,out):
             else:
                 ax.text(x,i,"   lower bound",fontsize=8,va="center")
         ax.set_yticks(range(len(series)),[STYLE[r["system"]][2] for r in series])
-        ax.set(title=f"Measured sustainable SLO load • {WORK.get(w,w)}, {m.upper()}, {b} GPU",
+        ax.set(title=f"Sustainable SLO load • {WORK.get(w,w)}, {m.upper()}, {b} GPU, Protocol {protocol}",
                xlabel="Offered QPS (requests/s)",xlim=(0,None))
         format_ax(ax)
-        write(fig,out,f"sustainable_capacity_{m}_{b}g_{w}",
+        suffix="" if protocol=="A" else f"_protocol_{protocol.lower()}"
+        write(fig,out,f"sustainable_capacity_{m}_{b}g_{w}"+suffix,
               "Filled markers give the highest measured eligible QPS. Crosses give the next measured "
               "ineligible bound. An absent upper marker means that the experiment did not measure an upper bound.")
 
 
 def routes(evidence,workers,out):
     candidates=[r for r in evidence if r.get("system")=="H9" and r.get("workload")=="mix"
+                and r.get("protocol")=="A"
                 and r.get("evidence")=="SUSTAINED_HELDOUT"]
     if not candidates:
         return
     ref=max(candidates,key=lambda r:(r.get("primary_feasible")=="True",f(r,"qps"),f(r,"goodput")))
     paired=[r for r in evidence if r.get("system") in {"H8","H9"} and
-            all(r.get(k)==ref.get(k) for k in ("workload","method","budget","qps","repeat"))]
+            all(r.get(k)==ref.get(k) for k in ("workload","method","budget","qps","repeat","protocol"))]
     assigned=defaultdict(int)
     for r in workers:
         if r.get("role")!="d" or r.get("workload")!="mix" or f(r,"qps")!=f(ref,"qps"):
@@ -267,6 +337,33 @@ def routes(evidence,workers,out):
     write(fig,out,"observed_mixed_class_to_k",
           "Labels give assigned requests. Color shows within-class share. This is realized routing, not a "
           "counterfactual estimate of the best K for each class.")
+
+
+def feedback_timeline(rows,out):
+    traces=defaultdict(list)
+    for r in rows:
+        if r.get("run") and np.isfinite(f(r,"epoch")):
+            traces[r["run"],r["workload"],r["qps"]].append(r)
+    if not traces:
+        return
+    (name,w,qps),data=max(traces.items(),key=lambda x:(x[0][1]=="shift",len(x[1])))
+    zero=min(f(x,"epoch") for x in data)
+    fig,ax=plt.subplots(figsize=(7,3.4),layout="constrained")
+    groups=defaultdict(list)
+    for r in sorted(data,key=lambda x:f(x,"epoch")):
+        groups[r["gpu"],r["k"],r["cls"]].append(r)
+    for (g,k,c),rs in sorted(groups.items()):
+        x=[0.]+[f(x,"epoch")-zero for x in rs]
+        y=[f(rs[0],"before")]+[f(x,"after") for x in rs]
+        ax.step(x,y,where="post",label=f"GPU {g}, K{k}, {c}")
+        ax.scatter(x[1:],y[1:],s=18)
+    ax.set(title=f"Actual feedback updates • {WORK.get(w,w)}, QPS {qps}",
+           xlabel="Seconds since the first feedback update",ylabel="Streaming-risk correction")
+    format_ax(ax)
+    fig.legend(loc="outside lower center",ncol=3,fontsize=7,frameon=False)
+    write(fig,out,"feedback_timeline",
+          f"Recorded updates in {name}. Updates use completed requests only. "
+          "No worker changes K and no active request migrates.")
 
 
 def method_overview(out):
@@ -301,15 +398,21 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for n in ("motivation","serving","out"):
         p.add_argument("--"+n,type=Path,required=True)
+    p.add_argument("--components",type=Path)
     a=p.parse_args()
     a.out.mkdir()
     method_overview(a.out)
     physical(load_csv(a.motivation/"qps_overhead_sweep.csv"),a.out)
+    if a.components:
+        component_figure(load_csv(a.components/"independent_components.csv"),a.out)
     actual=load_csv(a.serving/"main_qps_sweep.csv")
     serving(actual,a.out)
+    serving(actual,a.out,extra=True)
     headroom(load_csv(a.serving/"heterogeneous_headroom.csv"),a.out)
+    allocation_screen(load_csv(a.serving/"development_online.csv"),a.out)
     capacity(load_csv(a.serving/"sustainable_capacity.csv"),a.out)
     routes(actual,load_csv(a.serving/"worker_utilization.csv"),a.out)
+    feedback_timeline(load_csv(a.serving/"routing_feedback.csv"),a.out)
 
 
 if __name__=="__main__":

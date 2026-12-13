@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 import json
+from math import log
 from pathlib import Path
 from random import Random
 from statistics import median
@@ -36,12 +37,38 @@ def qualified(registry, spec, selection):
              or x.get("cancellation_qualified"))]
 
 
+def trace_cell(row):
+    return tuple(row.get(k) for k in ("qps","offered","prompt_order_sha256","arrival","arrival_seed"))
+
+
+def safeguards(row, baseline):
+    if baseline is None:
+        return None
+    necessary=("ttft_ms_p95","e2e_ms_p95","throughput_tok_s")
+    if any(row.get(k) is None or not baseline.get(k) for k in necessary):
+        return None
+    return all(row[k]<=1.05*baseline[k] for k in necessary[:2]) and (
+               row["throughput_tok_s"]>=.95*baseline["throughput_tok_s"])
+
+
 def choose(development, spec, system, policies, registry):
     m=spec["method"]
     workload=spec["workload"]
     gpus=sorted(spec["gpus"])
     using=[r for r in development if r["method"]==m and r["workload"]==workload
            and r["gpus"]==gpus and r["evidence"]=="DEVELOPMENT_SCREEN"]
+    references={}
+    for r in using:
+        if (r["heterogeneous"] or r["layout"].startswith(("agg","pv_"))
+                or r.get("tpot_ms_p95") is None):
+            continue
+        baseline=dict(ks=r["workers_k"],producer_k=r["producer_k"],layout=r["layout"])
+        if not qualified(registry,spec,baseline):
+            continue
+        key=trace_cell(r)
+        rank=(r["primary_feasible"],r["goodput"],-r["tpot_ms_p95"])
+        if key not in references or rank>references[key][0]:
+            references[key]=(rank,r)
     grouped=defaultdict(list)
     for r in using:
         if system=="HOM":
@@ -60,15 +87,29 @@ def choose(development, spec, system, policies, registry):
         candidate=dict(layout=name,ks=list(ks),producer_k=p_k)
         if not qualified(registry,spec,candidate):
             continue
+        target=spec.get("target_qps")
+        if target:
+            # Match relative load using the historical calibration grid.
+            # When distances tie, favor the higher registered load.
+            close=min({r["qps"] for r in arms},key=lambda q:(abs(log(q/target)),-q))
+            arms=[r for r in arms if r["qps"]==close]
         passing=[r for r in arms if r["primary_feasible"]]
+        guarded=[r for r in passing if safeguards(r,references.get(trace_cell(r),(None,None))[1])]
+        adaptive=system not in {"HOM","TP_AGG2","TP_AGG4","TP_PVD2","TP_PVD4"}
         if passing:
-            cand=max(passing,key=lambda r:(r["goodput"],-r["tpot_ms_p95"],
+            cand=max(guarded if adaptive and guarded else passing,
+                     key=lambda r:(r["goodput"],-r["tpot_ms_p95"],
                      -r["e2e_ms_p95"],-r["ttft_ms_p95"]))
         else:
             cand=max(arms,key=lambda r:(r["attainment"],r["goodput"],-r["tpot_ms_p95"]))
+        comparator=references.get(trace_cell(cand),(None,None))[1]
         options.append(dict(**candidate,
              feasible_screen=bool(passing),best_selection_run=cand["run"],qps=cand["qps"],
-             ranks=[bool(passing),cand["goodput"] if passing else cand["attainment"],
+             development_safeguard_met=safeguards(cand,comparator),
+             development_safeguard_reference=comparator["run"] if comparator else None,
+             target_qps=target,
+             ranks=[bool(passing),not adaptive or bool(guarded),
+                    cand["goodput"] if passing else cand["attainment"],
                     -cand["tpot_ms_p95"],-cand["e2e_ms_p95"],-cand["ttft_ms_p95"]],
              screened_points=len(arms),median_screening_attainment=median(r["attainment"] for r in arms)))
     ranked=sorted(options,key=lambda r:r["ranks"],reverse=True)

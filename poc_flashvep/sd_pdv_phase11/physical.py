@@ -11,11 +11,14 @@ from ..sd_pdv_phase10.serve import option
 
 def main():
     args=sys.argv[1:]
-    if option(args,"--observer")!="cupti":
-        raise ValueError("Use the separate physical observer contract.")
+    mode=option(args,"--observer")
+    if (mode not in {"cupti","host"} or
+            (mode=="host" and option(args,"--layouts")!="2p_1dv")):
+        raise ValueError("The host-only contract measures the Native P/DV KV component.")
     out=Path(option(args,"--out"))
     folder=Path(__file__).parent
-    write(out.with_suffix(".phase11_physical.json"),dict(args=args,host_sink="serialize_after_drain",
+    write(out.with_suffix(".phase11_physical.json"),dict(args=args,observer=mode,
+        host_sink="serialize_after_drain",
         source_sha256={k:digest(folder/k) for k in ("physical.py","worker.py","actor.py","events.py")}))
     with patch.object(previous,"__package__",__package__):
         previous.main()

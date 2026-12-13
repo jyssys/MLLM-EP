@@ -21,9 +21,15 @@ entry point makes the input-time selection lock after its
 correctness prerequisites finish. It does not use held-out results.
 The `confirm` entry point repeats the pre-declared measured capacity
 bracket with the same deployment and a different arrival seed.
+The `loadaware` entry point uses the nearest development load to select
+a configuration. It reports these selections separately from the fixed
+deployment. It registers a serving contrast only when the selected
+configuration changes.
 
 Use `evaluation --raw <archive> --out <new-dir> --lock <selection-lock>`
 for the serving tables. Repeat `--lock` for independent starts.
-Use `motivation` for physical evidence and `plotting` for PNG/PDF.
+Use `motivation` for paired physical evidence. Use `components` for
+separately qualified KV and D/V observations. Use `profiles` for class and
+K summaries after serving analysis. Use `plotting` for PNG/PDF.
 `release` writes the GPU ledger and raw SHA-256 inventory. It verifies
 checkout preservation and eight-GPU fresh generation before publication.

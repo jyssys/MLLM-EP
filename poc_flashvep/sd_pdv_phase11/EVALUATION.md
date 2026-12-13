@@ -28,7 +28,16 @@ separately. Exercise every Prefill–DV pair. Check Natural EOS, full fixed
 length, and cancellation followed by replay. This does not prove
 stochastic exactness or identify every device state transition.
 
-Bootstrap source documents within each run. Keep independent start
+Bootstrap source documents within each run. Retain all requests from a
+sampled document. Use 1,000 draws for latency-tail intervals. Use 2,000
+draws for paired mean differences and the attainment interval. The
+goodput interval uses the observed run duration. Keep independent start
 variation separate. Compare latency and goodput at the same offered QPS.
 Apply the 5% TTFT, E2E, and token-throughput safeguards before claiming
 a performance gain. Hold environment and correctness failures out of ranks.
+
+Select adaptive candidates from development only. Prefer an SLO-feasible
+candidate that meets the safeguards against the best eligible homogeneous
+arm on the same development trace. Record a best-effort choice if no
+adaptive candidate meets both conditions. Apply the same rule to H8 and
+H9. The held-out result must still pass the safeguards.

@@ -14,7 +14,7 @@ from ..sd_pdv_phase7.common import digest, fingerprint, origin, read, write
 from ..sd_pdv_phase7.evaluation import csv_write
 from ..sd_pdv_phase7.latency_predictor import SLO
 from ..sd_pdv_phase7.test_contracts import scheduled
-from ..sd_pdv_phase8.serving import load_stats, utilization
+from ..sd_pdv_phase8.serving import load_stats, utilization, worker_queues
 from ..sd_pdv_phase8.summary import document_ci
 
 
@@ -69,7 +69,24 @@ def speculate(rows):
                 rounds_per_post_first_output=rounds/output if output else None)
 
 
-def scores(file, arm=None, lock_hash=None):
+def tail_ci(sample, idx, draws=1000):
+    """Resample source documents, keeping all requests of each draw together."""
+    groups=defaultdict(list)
+    for point in sample:
+        value=point["values"][idx]
+        if value is not None:
+            groups[point["document"]].append(value)
+    if len(groups)<4:
+        return None
+    values=list(groups.values())
+    rng=np.random.default_rng(80518)
+    draws_of_documents=rng.integers(0,len(values),size=(draws,len(values)))
+    tails=[np.quantile(np.concatenate([values[i] for i in block]),.95)
+           for block in draws_of_documents]
+    return np.quantile(tails,[.025,.975]).tolist()
+
+
+def scores(file, arm=None, lock_hash=None, *, latency_ci=False):
     r=read(file)
     path=file.parents[1]
     receipt=read(path.with_suffix(".phase11.json"))
@@ -134,8 +151,11 @@ def scores(file, arm=None, lock_hash=None):
         output_p95=percentile([x["output"] for x in sample if x["normal"]],.95))
     for key,idx in zip(("ttft","tpot","e2e","burst"),range(4),strict=True):
         vals=[x["values"][idx] for x in sample if x["values"][idx] is not None]
+        tp[f"{key}_ms_mean"]=float(np.mean(vals)) if vals else None
         for lbl,cut in (("p50",.5),("p95",.95),("p99",.99)):
             tp[f"{key}_ms_{lbl}"]=percentile(vals,cut)
+        if latency_ci:
+            tp[f"{key}_ms_p95_ci95"]=tail_ci(sample,idx)
     tp.update(speculate(r["rows"]))
     detail=[]
     pools=defaultdict(list)
@@ -153,8 +173,22 @@ def scores(file, arm=None, lock_hash=None):
     tp.update(routing_p95_us=percentile([x["route"]["decision_ns"]/1000 for x in detail],.95),
               routing_aggregate_disagreements=sum(x["route"]["spillover_from_aggregate"] for x in detail),
               feedback_updates=len(r.get("routing_feedback",[])))
+    stage_queue,skipped=worker_queues(r)
+    tp.update(prefill_queue_snapshots=stage_queue.get("p",{}).get("samples",0),
+              prefill_queue_peak=stage_queue.get("p",{}).get("peak"),
+              prefill_queue_slope_req_s=stage_queue.get("p",{}).get("slope_req_s"),
+              dv_queue_snapshots=stage_queue.get("d",{}).get("samples",0),
+              dv_queue_peak=stage_queue.get("d",{}).get("peak"),
+              dv_queue_slope_req_s=stage_queue.get("d",{}).get("slope_req_s"),
+              incomplete_queue_samples=skipped)
     mem=file.with_name("device_memory.json")
-    use=utilization(read(mem),r["rows"]) if mem.is_file() else {}
+    use=(utilization(read(mem),r["rows"]) or {}) if mem.is_file() else {}
+    roles_by_gpu={}
+    for s in roles:
+        for g in s.get("target_physical_gpus",[s["gpu"]]):
+            roles_by_gpu[int(g)]=s["role"]
+        if "draft_physical_gpu" in s:
+            roles_by_gpu[int(s["draft_physical_gpu"])]="draft"
     worker=[]
     for (gpu,k,cls), xs in sorted(pools.items()):
         xx,yy=zip(*xs)
@@ -168,7 +202,8 @@ def scores(file, arm=None, lock_hash=None):
              memory=use.get(str(gpu)) or use.get(gpu))|speculate(xx))
     for gpu,usage in sorted(use.items()):
         if int(gpu) not in {k[0] for k in pools}:
-            worker.append(dict(run=path.name,workload=workload,qps=qps,gpu=gpu,role="unattributed_or_prefill",
+            role=roles_by_gpu.get(int(gpu),"unattributed")
+            worker.append(dict(run=path.name,workload=workload,qps=qps,gpu=gpu,role=role,
                                resource_scope="Sampled NVML. Not kernel-active time.",memory=usage))
     feed=[dict(run=path.name,workload=workload,qps=qps)|x for x in r.get("routing_feedback",[])]
     return tp, detail, worker, feed
@@ -249,6 +284,15 @@ def comparisons(rows, *, development=False):
             g=lambda field: (ours[field]/other[field]-1) if ours.get(field) is not None and other.get(field) else None
             checks=[g(field) for field in ("ttft_ms_p95","e2e_ms_p95","throughput_tok_s")]
             yt=g("tpot_ms_p95")
+            latency={}
+            for metric,idx in zip(("ttft","tpot","e2e","burst"),range(4),strict=True):
+                seen=[dict(document=u["document"],delta_ms=v["values"][idx]-u["values"][idx])
+                      for u,v in zip(x,y,strict=True)
+                      if u["values"][idx] is not None and v["values"][idx] is not None]
+                latency[f"paired_{metric}_count"]=len(seen)
+                latency[f"paired_{metric}_mean_delta_ms"]=(
+                    float(np.mean([d["delta_ms"] for d in seen])) if seen else None)
+                latency[f"paired_{metric}_mean_delta_ci95_ms"]=document_ci(seen,lambda d:d["delta_ms"])
             yield dict(method=key[0],budget=key[1],workload=key[2],qps=key[3],repeat=key[4],protocol=key[5],
                        ours=ours["run"],other=other["system"],other_run=other["run"],
                        scope=ours["evidence"] if ours["evidence"]==other["evidence"] else "MIXED_DURATION",
@@ -263,10 +307,11 @@ def comparisons(rows, *, development=False):
                        paired_routing_observations=len(routed),
                        paired_different_k_assignments=sum(i!=j for i,j in routed),
                        same_worker_k_vector=ours["workers_k"]==other["workers_k"],
+                       same_producer_k=ours["producer_k"]==other["producer_k"],
                        matched_output_tpot_mean_delta_ms=float(np.mean([d["delta_ms"] for d in matched_delta]))
                                                        if matched_delta else None,
                        matched_output_tpot_delta_ci95_ms=document_ci(matched_delta,lambda d:d["delta_ms"]),
-                       unique_documents=len({u["document"] for u in paired}),valid_pairs=len(paired))
+                       unique_documents=len({u["document"] for u in paired}),valid_pairs=len(paired))|latency
 
 
 def headroom(dev):
@@ -354,7 +399,7 @@ def analyze(raw,out,locks=()):
                         layout=arm["layout"],system=arm["system"],method=arm["method"],budget=len(arm["gpus"]),
                         protocol=arm["protocol"],repeat=arm["repeat"],evidence="NOT_RUN_OR_NO_SERVING_RECEIPT"))
                     continue
-                x,a,b,c=scores(path,arm,digest(lock))
+                x,a,b,c=scores(path,arm,digest(lock),latency_ci=True)
                 main.append(x)
                 details.extend(a)
                 usage.extend(b)
