@@ -43,6 +43,15 @@ def run(raw, contract, base, python, ready=False):
             if not set(grid["sustained"])<=set(grid["qps"]):
                 raise ValueError("Each sustained load must belong to the registered grid.")
             case.update(qps=grid["qps"],sustained=grid["sustained"])
+        subsets={}
+        for system,subwork in design.get("system_qps_subset",{}).items():
+            sub=subwork.get(case["workload"])
+            if sub is not None:
+                if system not in case["systems"] or not sub or not set(sub)<=set(case["qps"]):
+                    raise ValueError("A support arm uses a subset of the matched QPS grid.")
+                subsets[system]=dict(qps=sub,sustained=[v for v in sub if v in case["sustained"]])
+        if subsets:
+            case["system_grids"]=subsets
     write(study,cases)
     out=raw/("sealed_"+name)
     freeze(raw,study,raw/"inputs",out)

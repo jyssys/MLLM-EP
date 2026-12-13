@@ -226,7 +226,8 @@ def freeze(raw, spec_path, inputs, out):
             decisions.append(dict(case=series["id"],system=system,selection=selection,candidates=ranked))
             if not selection:
                 continue
-            name,arm=build_arm(raw,series,system,selection,banks,len(arms),
+            execution=series|series.get("system_grids",{}).get(system,{})
+            name,arm=build_arm(raw,execution,system,selection,banks,len(arms),
                                series.get("overrides",{}).get(system))
             if name in arms:
                 raise ValueError("The input series registers a duplicate held-out run.")
