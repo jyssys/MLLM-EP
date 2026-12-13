@@ -35,9 +35,6 @@ TABLES={
     "heldout/joint_k_replication.csv":(
         "frozen_case repeat layout k evidence scope offered attaining attainment "
         "goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 tok_s"),
-    "heldout/sustained_fixed_k_control.csv":(
-        "run workload evidence scope supplemental layout k offered attaining attainment "
-        "goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 tok_s"),
     "external/external_baseline_reproduction.csv":(
         "system run evidence correctness_status exit_status actual_gpus offered completed "
         "ar_exact ar_checked matched_requests exact normal_output_pairs first_token_divergences "
