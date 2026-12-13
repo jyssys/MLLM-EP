@@ -9,6 +9,7 @@ import subprocess
 from time import time
 
 from ..sd_pdv_phase7.common import digest, write
+from ..sd_pdv_phase7.history_dataset import percentile
 from .external import physical
 
 
@@ -82,10 +83,22 @@ def main():
              "--question-end",str(a.queries),"--answer-file",answers,"--bench-info","phase10_reference"],
              devices,1800)
         rows=[json.loads(x) for x in answers.read_text().splitlines() if x.strip()]
+        turns=[(tokens,wall,prefill) for r in rows for choice in r["choices"]
+               for tokens,wall,prefill in zip(choice["new_tokens"],choice["wall_time"],
+                                               choice["prefill_time"],strict=True)
+               if wall>0]
+        generated=sum(r[0] for r in turns)
+        seconds=sum(r[1] for r in turns)
+        query_stats=dict(turns_timed=len(turns),generated_tokens=generated,
+                         synchronized_generation_wall_s=seconds,
+                         single_query_tok_s=generated/seconds if seconds else None,
+                         turn_wall_p50_ms=percentile([r[1]*1000 for r in turns],.50),
+                         turn_wall_p95_ms=percentile([r[1]*1000 for r in turns],.95),
+                         upstream_prefill_p50_ms=percentile([r[2]*1000 for r in turns],.50))
         write(a.out/"reference_result.json",dict(status="REFERENCE_ONLY",mode="Pipe: sequential MT-Bench queries",
             n=len(rows),total_gpus=len(devices),target_tp=tp,draft_tp=1,weights="W4A16",activation="BF16",
             choices=sum(len(r.get("choices",[])) for r in rows),answers_sha256=digest(answers),
-            scope="No multi-user arrival queue or matched Qwen3-8B SLO comparison."))
+            scope="No multi-user arrival queue or matched Qwen3-8B SLO comparison.")|query_stats)
     finally:
         changed=subprocess.check_output(["git","diff","--binary","HEAD"],cwd=tree)
         from hashlib import sha256

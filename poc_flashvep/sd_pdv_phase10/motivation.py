@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 import csv
+import json
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +116,37 @@ def paired_axis(new, prior):
     return points
 
 
+def trial_receipts(raw,new):
+    """Retain aborted profiler attempts even if no paired physical JSON can be made."""
+    stopped=raw/"a_high_capture_stop.json"
+    known_stop=read(stopped) if stopped.is_file() else None
+    measured_runs={r["run"]:r["evidence"] for r in new}
+    attempts=[]
+    for plan in sorted((raw/"plans").glob("a_*.json")):
+        ledger=plan.with_suffix(".results.jsonl")
+        done={r["name"]:r for ln in ledger.read_text().splitlines() if ln.strip()
+              for r in [json.loads(ln)]} if ledger.is_file() else {}
+        a=read(plan)
+        for trial in a["runs"]:
+            name=trial["name"]
+            args=trial["args"]
+            value=lambda flag:args[args.index(flag)+1] if flag in args else None
+            workload,rate=value("--workloads").split(":")
+            n=len(a["gpus"].split(","))
+            r=dict(run=name,method=value("--method"),k=int(value("--k")),budget=n,
+                   workload=workload,qps=float(rate),scope=plan.stem,plan_sha256=digest(plan),
+                   observer=value("--observer"),source=str(raw/"runs"/name),
+                   result=done.get(name,{}).get("exit_status"))
+            r["evidence"]=measured_runs.get(name) or (
+                "HOLD_MEASUREMENT" if name in done and done[name].get("exit_status") is not None
+                else "UNMEASURED")
+            if known_stop and name==known_stop["run"]:
+                r.update(stop_receipt=str(stopped),failure=known_stop["reason"],
+                         clean_completed=known_stop["clean_completed"])
+            attempts.append(r)
+    return attempts
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("raw","previous","accounted","out"):
@@ -138,16 +170,20 @@ def main():
             a.raw,measurements,a.accounted,exact,require_target_ar=True)
     else:
         new,qual,requests,edges=[],[],[],[]
-    points=paired_axis([provenance(r,a.raw) for r in new if default_budget(r,a.raw)],
+    trials=trial_receipts(a.raw,new)
+    missing=[r for r in trials if r["evidence"]=="HOLD_MEASUREMENT"
+             and all(r["run"]!=x["run"] for x in new)]
+    points=paired_axis([provenance(r,a.raw) for r in new if default_budget(r,a.raw)]+missing,
                        [provenance(r,a.previous) for r in old_points])
     csv_write(a.out/"qps_overhead_sweep.csv",points)
+    csv_write(a.out/"physical_trial_status.csv",trials)
     csv_write(a.out/"communication_requests.csv",
               [r|dict(source_phase="VIII") for r in old_req if r["run"] in old_runs]
               +[r|dict(source_phase="X") for r in requests])
     csv_write(a.out/"physical_edge_pairs.csv",edges or [{"evidence":"UNMEASURED"}])
     window=[r for obs in sorted(a.accounted.glob("physical_*.json")) for r in covered_request_check(obs)]
     csv_write(a.out/"observer_covered_requests.csv",window or [{"evidence":"UNMEASURED"}])
-    write(a.out/"qps_qualification_receipts.json",dict(new=qual,new_accuracy=exact,
+    write(a.out/"qps_qualification_receipts.json",dict(new=qual,new_accuracy=exact,trials=trials,
            old_release_sha256={str(f):digest(f) for f in files},
            accounting_receipt=digest(a.accounted/"analysis_receipt.json")
                               if (a.accounted/"analysis_receipt.json").exists() else None))

@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 from itertools import product
 from pathlib import Path
+import re
 from statistics import mean, median
 
 import numpy as np
@@ -26,6 +27,10 @@ def verify(raw, lock_path, lock, arm, case):
     if (checked["lock_sha256"]!=digest(lock_path) or checked["args"]!=arm["argv"] or
             checked["source_sha256"]!=lock["source_sha256"] or checked["epoch"]<=lock["sealed_epoch"]):
         raise ValueError(f"Execution receipt differs from its lock: {arm['name']}")
+    raw_data=read(source)
+    if not raw_data.get("summary") or not raw_data.get("rows"):
+        return arm|dict(evidence="HOLD_SERVING",blocked_status=raw_data.get("status"),
+                        source=str(source),source_sha256=digest(source))
     r=cohort(source,split="test")
     c=case["case"]
     rows=r["rows"]
@@ -41,6 +46,12 @@ def verify(raw, lock_path, lock, arm, case):
         "arrival_window_s","queue_growth_req_s","queue_screen_pass","mean_outstanding",
         "p95_outstanding","output_p50","output_p95","input_p50","input_p95",
         "ttft_ms_p50","ttft_ms_p99","tpot_ms_p50","tpot_ms_p99","e2e_ms_p50","e2e_ms_p99")})
+    trace=out.with_suffix(".dispatch.log")
+    if trace.is_file():
+        ready=re.search(rf"^{r['method']} {r['k']} {re.escape(r['layout'])} READY ([0-9.]+)$",
+                        trace.read_text(errors="replace"),re.M)
+        if ready:
+            scores["server_ready_seconds"]=float(ready[1])
     return scores | dict(name=arm["name"],case=arm["case"],repeat=arm["repeat"],
                          decisions=arm["decisions"],matched_schedule_max_s=drift,
                          evidence="LOCKED_HELDOUT_ONLINE")
@@ -83,8 +94,10 @@ def analyze(rows, cases):
         for v in grouped.values():
             oracles.append(v|dict(case=label,scope="OFFLINE_MEASURED_CANDIDATE_ORACLE",
                 measured_candidates=len(grouped),qualified_candidates=pred["candidate_count"],
+                candidates_with_complete_repeats=sum(x["complete_repeats"] for x in grouped.values()),
                 oracle_goodput=best["goodput"] if best else None,
-                regret=(1-v["goodput"]/best["goodput"] if best and v["eligible"] else None)))
+                regret=(1-v["goodput"]/best["goodput"]
+                        if best and v["eligible"] and v["complete_repeats"] else None)))
         for name, policy in pred["decisions"].items():
             picked=policy["best_effort"]
             k=decision_key(policy)
@@ -102,8 +115,9 @@ def analyze(rows, cases):
                     "oracle_goodput":best["goodput"] if best else None,
                     "oracle_k":best["k"] if best else None,"oracle_layout":best["layout"] if best else None,
                     "oracle_near":(actual["eligible"] and actual["goodput"]>=.95*best["goodput"])
-                        if best and actual else None,
-                    "oracle_regret":1-actual["goodput"]/best["goodput"] if best and actual.get("eligible") else None})
+                        if best and actual.get("complete_repeats") else None,
+                    "oracle_regret":1-actual["goodput"]/best["goodput"]
+                    if best and actual.get("eligible") and actual.get("complete_repeats") else None})
         comparator=decision_key(pred["decisions"].get("C7",{}))
         method=decision_key(pred["decisions"].get("C8",{}))
         if comparator not in grouped or method not in grouped:
@@ -239,7 +253,14 @@ def main():
                       ("method_ablation",choices),("oracle_results",oracle),("incremental_method",deltas),
                       ("paired_policy_starts",pairs),("prediction_accuracy",accuracy_rows),
                       ("heldout_slo_sensitivity",list(sensitivity(arms))),
-                      ("history_comparison",[r for r in accuracy_rows if r["policy"].startswith("history_")])):
+                      ("history_comparison",[r for r in accuracy_rows if r["policy"].startswith("history_")]),
+                      ("selection_cost",[dict(case=k,candidates=v["candidate_count"],
+                            prediction_seconds=v["predict_seconds"],
+                            observed_ready_seconds=[r["server_ready_seconds"] for r in arms
+                                if r["case"]==k and "server_ready_seconds" in r],
+                            scope="Selection time includes the reported internal policy variants. "
+                                  "Ready times are independent Native starts.")
+                            for k,v in cases.items()])):
         csv_write(a.out/f"{name}.csv",data or [{"evidence":"NOT_RUN"}])
     write(a.out/"heldout_accounting.json",dict(registered=len(arms),
           measured=sum(r["evidence"]=="LOCKED_HELDOUT_ONLINE" for r in arms),

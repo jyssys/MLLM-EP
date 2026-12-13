@@ -47,10 +47,15 @@ def full_pair(a,b,index,output="output_ids"):
     right={index(x):x for x in b}
     if len(left)!=len(a) or len(right)!=len(b) or left.keys()!=right.keys():
         return dict(matched_requests=len(left.keys()&right.keys()),exact=0,status="HOLD_TRACE_MATCH")
-    n=sum(bool(left[k].get(output)) and left[k].get(output)==right[k].get(output)
-          and left[k].get("status","OK")=="OK" and right[k].get("status","OK")=="OK"
-          for k in left)
-    return dict(matched_requests=len(left),exact=n,
+    comparisons=[(left[k].get(output),right[k].get(output)) for k in left
+                 if left[k].get("status","OK")=="OK" and right[k].get("status","OK")=="OK"
+                 and left[k].get(output) and right[k].get(output)]
+    n=sum(x==y for x,y in comparisons)
+    prefixes=[next((i for i,(u,v) in enumerate(zip(x,y)) if u!=v),min(len(x),len(y)))
+              for x,y in comparisons if x!=y]
+    return dict(matched_requests=len(left),exact=n,normal_output_pairs=len(comparisons),
+                first_token_divergences=prefixes.count(0),
+                median_common_prefix_tokens_for_mismatches=percentile(prefixes,.5),
                 status="OFFICIAL_CORRECTNESS_QUALIFIED" if len(left) and n==len(left) else "HOLD_CORRECTNESS")
 
 
@@ -220,6 +225,10 @@ def external(raw):
                     common.update(reference=str(reference),same_graph_mode=equivalent,
                                   comparison_only=None if equivalent else "Different CUDA Graph mode")
                     common.update(response)
+                    common["independent_ar_checks"]=[
+                        dict(reference=str(path),same_graph_mode=mode) |
+                        full_pair(data2["rows"],y["rows"],lambda r:(r["id"],r["prompt_sha256"]))
+                        for mode,path,data2 in matches]
             if name.endswith("_diagnostic"):
                 stage=(d/"engine.log").read_text(errors="replace")
                 common["tetris_selector_invocations"]=stage.count(
@@ -229,6 +238,19 @@ def external(raw):
         summaries.append(common|dict(evidence=status,exit_status=record.get("exit_status"),
                                      failure=discover_failure(d) if status=="HOLD_ENVIRONMENT" else []))
     return summaries,online
+
+
+def mine_ar_controls(raw):
+    root=raw/"runs"
+    ar=[root/name/"engine"/"result.json" for name in (
+        "official_mine_tp2_ar_eager_reference","official_mine_tp2_ar_reference",
+        "official_mine_tp2_ar_eager_repeat")]
+    for j in (1,2):
+        if ar[0].is_file() and ar[j].is_file():
+            a,b=[read(p)["rows"] for p in (ar[0],ar[j])]
+            yield dict(reference=str(ar[0]),candidate=str(ar[j]),same_graph_mode=j==2,
+                       scope="OFFICIAL_TARGET_AR_REFERENCE_REPEATABILITY") | full_pair(
+                           a,b,lambda r:(r["id"],r["prompt_sha256"]))
 
 
 def common_tp(raw,gates):
@@ -411,7 +433,8 @@ def main():
     tp_online=list(common_tp(a.raw,qualified))
     columns={"external_baseline_reproduction":rows,"external_baseline_online_results":online+
          tp_online,"external_physical_activity":physical+tp_physical,
-         "tp_matched_online_results":list(matched_tp(a.raw,tp_online))}
+         "tp_matched_online_results":list(matched_tp(a.raw,tp_online)),
+         "external_ar_repeatability":list(mine_ar_controls(a.raw))}
     for name,values in columns.items():
         csv_write(a.out/(name+".csv"),values or [{"evidence":"NOT_RUN"}])
     write(a.out/"external_baseline_registry.json",dict(pinned=PINS,attempts=rows,

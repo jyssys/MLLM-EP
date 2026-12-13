@@ -65,7 +65,8 @@ def qps_axis(ax, data, axis):
             ax.errorbar(x,y,yerr=err,fmt="s" if r["source_phase"]=="X" else "o",color=color,
                         mfc=color if r.get("sustainable_scope")=="COMMON_SUSTAINABLE_SCREEN" else "white",
                         capsize=3,ms=5.)
-    diag={float(r["qps"]) for r in data if r["axis"]==axis and r["evidence"]=="DIAGNOSTIC"}
+    diag={float(r["qps"]) for r in data if r["axis"]==axis and
+          r["evidence"] in ("DIAGNOSTIC","HOLD_MEASUREMENT")}
     for x in xx:
         if x not in points:
             ax.text(x,.03,"Hold" if x in diag else "–",transform=ax.get_xaxis_transform(),
