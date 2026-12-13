@@ -2,7 +2,7 @@
 
 import unittest
 
-from .evaluation import table_capacity, tail_ci
+from .evaluation import prefill_intervals, table_capacity, tail_ci
 from .events import BufferedSink
 from .routing import Router
 from .selection import POLICIES, choose, points_at, qualified
@@ -93,6 +93,14 @@ class PolicyTests(unittest.TestCase):
         self.assertIsNone(tail_ci(rows,0,draws=30))
         rows.extend(dict(document=str(i),values=[12.]) for i in range(4))
         self.assertEqual(tail_ci(rows,0,draws=30),[12.,12.])
+
+    def test_prefill_interval_needs_an_ordered_split_request(self):
+        row=dict(status="OK",scheduled=1.,p_send=1.1,p_ready=1.4,token_times=[1.6])
+        p, resume = prefill_intervals(row)
+        self.assertAlmostEqual(p,300.)
+        self.assertAlmostEqual(resume,200.)
+        self.assertEqual(prefill_intervals(row|dict(p_ready=None)),(None,None))
+        self.assertEqual(prefill_intervals(row|dict(p_ready=1.7)),(None,None))
 
     def test_gate_must_use_the_exact_physical_allocation_and_ordered_k_vector(self):
         study=dict(gpus=[3,4,5,6,7],method="dflash",workload="w6",require_cancellation=True)

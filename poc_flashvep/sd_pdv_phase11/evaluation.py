@@ -23,6 +23,16 @@ def primary(workload):
                tpot_ms=10.,burst_ms=100.)
 
 
+def prefill_intervals(row):
+    """Return exposed client intervals, not physical Prefill or KV costs."""
+    times=(row.get("p_send"),row.get("p_ready"))
+    received=row.get("token_times") or []
+    if (row["status"]!="OK" or not received or any(v is None for v in times)
+            or not row["scheduled"]<=times[0]<=times[1]<=received[0]):
+        return (None,None)
+    return ((times[1]-times[0])*1000,(received[0]-times[1])*1000)
+
+
 def quantify(rows, contract):
     sample=[]
     for r in rows:
@@ -36,7 +46,8 @@ def quantify(rows, contract):
             and vals[2]<=contract.e2e_slack_ms+cap*contract.e2e_per_cap_ms
             and vals[3]<=contract.burst_ms)
         sample.append(dict(document=r.get("document_group") or origin(r),passed=bool(ok),
-            cap=cap,normal=done,values=vals,output=len(r["output_ids"])))
+            cap=cap,normal=done,values=vals,output=len(r["output_ids"]),
+            prefill_intervals_ms=prefill_intervals(r)))
     return sample
 
 
@@ -149,6 +160,17 @@ def scores(file, arm=None, lock_hash=None, *, latency_ci=False):
         unique_documents=len({x["document"] for x in sample}),e2e_window_s=seconds,
         output_p50=percentile([x["output"] for x in sample if x["normal"]],.5),
         output_p95=percentile([x["output"] for x in sample if x["normal"]],.95))
+    violations=Counter()
+    for x in sample:
+        if not x["normal"]:
+            violations["completion"]+=1
+            continue
+        for key,value,limit in zip(("ttft","tpot","e2e","burst"),x["values"],
+                (s.ttft_ms,s.tpot_ms,s.e2e_slack_ms+s.e2e_per_cap_ms*x["cap"],s.burst_ms),
+                strict=True):
+            if value is None or value>limit:
+                violations[key]+=1
+    tp["nonexclusive_primary_slo_failures"]=dict(violations)
     for key,idx in zip(("ttft","tpot","e2e","burst"),range(4),strict=True):
         vals=[x["values"][idx] for x in sample if x["values"][idx] is not None]
         tp[f"{key}_ms_mean"]=float(np.mean(vals)) if vals else None
@@ -156,6 +178,12 @@ def scores(file, arm=None, lock_hash=None, *, latency_ci=False):
             tp[f"{key}_ms_{lbl}"]=percentile(vals,cut)
         if latency_ci:
             tp[f"{key}_ms_p95_ci95"]=tail_ci(sample,idx)
+    for key,i in (("prefill_http",0),("prefill_ready_to_first",1)):
+        vals=[x["prefill_intervals_ms"][i] for x in sample
+              if x["prefill_intervals_ms"][i] is not None]
+        tp[f"{key}_n"]=len(vals)
+        tp[f"{key}_ms_mean"]=float(np.mean(vals)) if vals else None
+        tp[f"{key}_ms_p95"]=percentile(vals,.95)
     tp.update(speculate(r["rows"]))
     detail=[]
     pools=defaultdict(list)
@@ -288,10 +316,13 @@ def comparisons(rows, *, development=False):
             checks=[g(field) for field in ("ttft_ms_p95","e2e_ms_p95","throughput_tok_s")]
             yt=g("tpot_ms_p95")
             latency={}
-            for metric,idx in zip(("ttft","tpot","e2e","burst"),range(4),strict=True):
-                seen=[dict(document=u["document"],delta_ms=v["values"][idx]-u["values"][idx])
+            fields=[(m,"values",i) for i,m in enumerate(("ttft","tpot","e2e","burst"))]
+            fields.extend((m,"prefill_intervals_ms",i) for i,m in
+                          enumerate(("prefill_http","prefill_ready_to_first")))
+            for metric,key_ms,idx in fields:
+                seen=[dict(document=u["document"],delta_ms=v[key_ms][idx]-u[key_ms][idx])
                       for u,v in zip(x,y,strict=True)
-                      if u["values"][idx] is not None and v["values"][idx] is not None]
+                      if u[key_ms][idx] is not None and v[key_ms][idx] is not None]
                 latency[f"paired_{metric}_count"]=len(seen)
                 latency[f"paired_{metric}_mean_delta_ms"]=(
                     float(np.mean([d["delta_ms"] for d in seen])) if seen else None)
