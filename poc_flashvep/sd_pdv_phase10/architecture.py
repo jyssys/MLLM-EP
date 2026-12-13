@@ -31,6 +31,11 @@ def p95(rows, metric):
     return median([r["summary"][metric]["p95"] for r in rows])
 
 
+def queue_checked(rows):
+    measured=[(r.get("elapsed_queue") or {}).get("queue_screen_pass") for r in rows]
+    return all(measured) if all(x is not None for x in measured) else None
+
+
 def score(rows, gate):
     values=[measured(r,gate) for r in rows]
     return dict(attainment=median([v["attainment"] for v in values]),
@@ -113,10 +118,13 @@ def comparisons(rows, historical, fresh):
             verify_match(a+d)
             ttft=p95(d,"ttft_ms")/p95(a,"ttft_ms")
             tpot=p95(d,"tpot_ms")/p95(a,"tpot_ms")
+            aq,dq=queue_checked(a),queue_checked(d)
             base=dict(method=method,k=sample["k"],budget=b,gpus=list(gpus),scenario=scenario,
                 width=typ,pd_layout=name,workload=sample["workload"],qps=sample["features"]["qps"],
                 natural=sample["features"]["natural"],input_mean=sample["features"]["input_mean"],
                 output_cap_mean=sample["features"]["cap_mean"],
+                agg_queue_screen=aq,pd_queue_screen=dq,common_queue_screen=(aq and dq)
+                if aq is not None and dq is not None else None,
                 evidence="NEW_ONLINE" if all(r["path"].startswith(str(fresh)+"/") for r in a+d) else "REUSED_ONLINE",
                 agg_paths=[r["path"] for r in a],pd_paths=[r["path"] for r in d])
             outcome=base | dict(ttft_ratio=ttft,tpot_ratio=tpot,quadrant=pass_label(ttft,tpot,0.),

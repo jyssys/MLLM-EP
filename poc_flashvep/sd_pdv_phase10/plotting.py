@@ -91,13 +91,15 @@ def motivation(out, data, previous):
              "A missing point breaks the line. A hold has no qualified physical measure. "
              "The non-compute boundary does not identify causal communication overhead.")
 
-    fig,axes=plt.subplots(2,3,figsize=(13.4,7.8),layout="constrained")
+    fig,axes=plt.subplots(2,4,figsize=(16.1,7.5),layout="constrained")
     keys=(("dv_boundary_ms_per_observed_cycle","D/V boundary (ms/observed cycle)"),
           ("remote_rounds_mean","Speculative rounds per request"),
           ("ratio_mean_boundary_to_kv","D/V-to-KV mean-cost ratio"),
           ("remote_admitted_outstanding_at_arrival_mean","Outstanding requests at arrival"),
+          ("remote_target_kernel_active_percent","Target kernel-active (%)"),
           ("remote_draft_kernel_active_percent","Dedicated Draft kernel-active (%)"),
-          ("remote_tpot_ms_mean","Mean remote TPOT (ms/token)"))
+          ("remote_tpot_ms_mean","Mean remote TPOT (ms/token)"),
+          ("remote_e2e_ms_mean","Mean remote E2E (ms)"))
     for ax,(key,label) in zip(axes.flat,keys,strict=True):
         for axis,color in (("CONTROLLED_2GPU",RED),("NATURAL_3GPU",BLUE)):
             points=main_points(data,axis)

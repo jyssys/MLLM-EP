@@ -18,7 +18,8 @@ TABLES={
     "architecture/architecture_tradeoff.csv":(
         "method k budget workload qps width pd_layout evidence ttft_ratio tpot_ratio "
         "practical_quadrant agg_ttft_p95_ms pd_ttft_p95_ms agg_tpot_p95_ms pd_tpot_p95_ms "
-        "agg_e2e_p95_ms pd_e2e_p95_ms ttft_winner balanced_winner streaming_winner"),
+        "agg_e2e_p95_ms pd_e2e_p95_ms agg_queue_screen pd_queue_screen common_queue_screen "
+        "ttft_winner balanced_winner streaming_winner"),
     "headroom/oracle_headroom.csv":(
         "method cohort budget workload qps slo scope full_factorial measured_candidates eligible_candidates "
         "joint joint_goodput fixed_k_goodput fixed_allocation_goodput k_first allocation_first "
