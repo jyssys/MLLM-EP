@@ -15,6 +15,7 @@ PUBLIC=("qps_overhead_sweep.csv","capture_coverage.csv","qps_cycle_decomposition
         "oracle_results.csv","slo_sensitivity.csv",
         "heterogeneous_headroom.csv","method_ablation.csv","history_comparison.csv",
         "class_worker_results.csv","class_k_comparison.csv","startup_cost.csv",
+        "legacy_homogeneous_controls.csv",
         "historical_capacity_model.csv","homogeneous_baseline_results.csv",
         "heterogeneous_aggregate_results.csv","external_baseline_registry.json",
         "external_baseline_reproduction.csv","external_baseline_online_results.csv",

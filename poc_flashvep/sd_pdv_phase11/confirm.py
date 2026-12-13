@@ -88,8 +88,14 @@ def main():
     # The conditional inclusion is fixed before any held-out experiment.
     recurring=[x for x in plan if x["workload"] in {"w6","mix"}]
     for x in recurring:
-        retain={"HOM","H8","H9","TP_PVD2"}
+        retain={"HOM","H8","H9","TP_PVD2","TP_PVD4"}
         x["systems"]=[s for s in reversed(x["systems"]) if s in retain]
+        if "TP_PVD4" in x["systems"]:
+            # Repeat one common anchor before spending the full 5-GPU
+            # boundary budget. Keep the original TP deployment fixed.
+            anchor=min(x["qps"])
+            x["system_grids"]=(x.get("system_grids",{})|
+                               {"TP_PVD4":dict(qps=[anchor],sustained=[anchor])})
     if not recurring:
         return
     study=parent/"study.json"

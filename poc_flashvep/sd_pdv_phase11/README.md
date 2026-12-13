@@ -30,6 +30,8 @@ Use `evaluation --raw <archive> --out <new-dir> --lock <selection-lock>`
 for the serving tables. Repeat `--lock` for independent starts.
 Use `motivation` for paired physical evidence. Use `components` for
 separately qualified KV and D/V observations. Use `profiles` for class and
-K summaries after serving analysis. Use `plotting` for PNG/PDF.
+K summaries after serving analysis. Use `legacy_controls` for the Phase X
+policy replay on the homogeneous development candidates. Use `startup` for
+worker-reported graph and KV initialization times. Use `plotting` for PNG/PDF.
 `release` writes the GPU ledger and raw SHA-256 inventory. It verifies
 checkout preservation and eight-GPU fresh generation before publication.
