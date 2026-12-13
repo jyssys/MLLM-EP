@@ -34,10 +34,19 @@ Use a new output directory when repeating an analysis.
 | `external_eval` | Separate official-runtime, same-TP correctness, and common-platform evidence. |
 | `plotting` | Qualified figures in PNG and vector PDF, with captions and an HTML index. |
 | `release` | GPU reservations, reproduction arguments, source checksums, and checkout preservation. |
+| `bundle` | Rebuild the Phase X tables and figures without launching a GPU run. |
 
 The external harnesses use `external`, `spectre`, and `swift`. Do not start
 them outside a registered GPU lease. Their model, precision, transport, and
 serving contracts can differ from the common platform.
+
+The raw archive contains the registered lease plans and the exact command
+receipts. To rebuild the analysis, give `bundle` the Phase X directory as
+`--raw`, the historical Phase VII, VIII, and IX archive directories as
+`--phase7`, `--phase8`, and `--phase9`, and `RAW/history_audit_initial`
+as `--historical`. Use a new directory for `--out`. On the original host,
+add `--with-preservation` to verify worktrees, the resume file, and the
+recorded burner receipt. It does not change GPU or process state.
 
 See [Method](METHOD.md), [Evaluation](EVALUATION.md), the
 [cost definitions](cost_definition.md), and the [upstream audit](UPSTREAM.md).

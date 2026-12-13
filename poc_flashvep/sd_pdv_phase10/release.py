@@ -9,6 +9,7 @@ import subprocess
 from time import time
 
 from ..sd_pdv_phase7.common import digest, read, write
+from ..sd_pdv_phase7.evaluation import csv_write
 from ..sd_pdv_phase8.archive import inventory
 
 
@@ -56,6 +57,29 @@ def visits(raw,out):
     return scopes
 
 
+def calibration_cost(raw,out):
+    """Report the new GPU work that supplied development or tuning cohorts."""
+    rows=[]
+    for file in sorted((raw/"plans").glob("*.results.jsonl")):
+        scope=file.name.removesuffix(".results.jsonl")
+        plan=read(file.parent/(scope+".json"))
+        gpus=len(plan["gpus"].split(","))
+        for line in file.read_text().splitlines():
+            r=json.loads(line)
+            if not r["name"].startswith("dev_") or "end" not in r or "start" not in r:
+                continue
+            rows.append(dict(run=r["name"],scope=scope,track=plan["track"],gpu_count=gpus,
+                             used_gpu_hours=gpus*(r["end"]-r["start"])/3600,
+                             serving_wall_seconds=r["end"]-r["start"],exit_status=r.get("exit_status")))
+    csv_write(out/"calibration_cost.csv",rows or [{"status":"NO_NEW_CALIBRATION"}])
+    summary=dict(gpu_hours=sum(r["used_gpu_hours"] for r in rows),runs=len(rows),
+                 failed_runs=sum(r["exit_status"]!=0 for r in rows),
+                 scope="New development-arm elapsed time times reserved GPU count. Includes boot. "
+                       "Earlier History B/C GPU cost is not charged to Phase X.")
+    write(out/"calibration_cost.json",summary)
+    return summary
+
+
 def collect(raw,out):
     out.mkdir()
     start=read(raw/"campaign_start.json")
@@ -63,6 +87,7 @@ def collect(raw,out):
     write(out/"preservation_receipt.json",protected)
     scopes=visits(raw,out)
     items=inventory(raw,out)
+    calibration=calibration_cost(raw,out)
     objects=[]
     preserved=("campaign_start.json","burner_final.json","correctness_*.json","pairs_*.json",
               "cases_*.json","*build*.log","*.patch","new_inputs/bank_manifest.json",
@@ -82,6 +107,7 @@ def collect(raw,out):
         duration_hours=(time()-start["start_epoch"])/3600,
         budget_gpu_hours=start["total_GPU_bound_hours"],leases_completed=sum(r["terminal"] for r in scopes),
         leases_total=len(scopes),raw_inventory_count=items,preservation_passed=protected["passed"],
+        new_development_gpu_hours=calibration["gpu_hours"],
         burner_receipt_sha256=digest(boot) if boot.is_file() else None,
         plan_drift=[r["scope"] for r in scopes if not r["unchanged"]])
     write(out/"campaign_receipt.json",result)
