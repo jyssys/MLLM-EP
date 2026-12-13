@@ -46,6 +46,7 @@ def verify(raw, lock_path, lock, arm, case):
     scores.update({key:q.get(key) for key in (
         "arrival_window_s","queue_growth_req_s","queue_screen_pass","mean_outstanding",
         "p95_outstanding","output_p50","output_p95","input_p50","input_p95",
+        "achieved_steady_req_s","stage_waiting","incomplete_queue_scrapes","sampled_gpu_state",
         "ttft_ms_p50","ttft_ms_p99","tpot_ms_p50","tpot_ms_p99","e2e_ms_p50","e2e_ms_p99")})
     trace=out.with_suffix(".dispatch.log")
     if trace.is_file():
@@ -258,7 +259,7 @@ def replication(raw):
         native=out/fixed["layout"]/f"00_{fixed['workload']}_0.json"
         if fixed["name"] not in original:
             src=Path(fixed["argv"][3])/fixed["layout"]/native.name
-            if src.is_file():
+            if src.is_file() and read(src).get("summary"):
                 original[fixed["name"]]=cohort(src,split="test")
         key=dict(name=run["name"],repeat=run["repeat"],k=fixed["k"],layout=fixed["layout"],
                  frozen_case=fixed["case"],replication_sha256=digest(manifest),
@@ -270,6 +271,9 @@ def replication(raw):
         if (receipt["args"]!=args or receipt["source_sha256"]!=lock["source_sha256"]
                 or receipt["epoch"]<=plan["created_epoch"]):
             raise ValueError("The actual replication command differs.")
+        if not read(native).get("summary"):
+            output.append(key|dict(evidence="HOLD_SERVING",source=str(native)))
+            continue
         r=cohort(native,split="test")
         if r["same_gpu_set"]!=plan["gpus"] or r["k"]!=fixed["k"]:
             raise ValueError("The runtime did not use its fixed physical configuration.")
@@ -282,6 +286,55 @@ def replication(raw):
     for rs in later.values():
         verify_match(rs)
     return output
+
+
+def sustained_control(raw):
+    """Keep an added fixed-K control outside the original selector ranking."""
+    path=raw/"eagle_sustained_control.json"
+    if not path.is_file():
+        return []
+    check=read(path)
+    lock_file=Path(check["seal"])
+    if digest(lock_file)!=check["seal_sha256"]:
+        raise ValueError("The supplemental control seal changed.")
+    lock=read(lock_file)
+    x=lock["arms"][check["source_arm"]]
+    out=raw/"runs"/check["run"]["name"]
+    cmd=x["argv"].copy()
+    cmd[3]=str(out)
+    cmd[cmd.index("--layouts")+1]="2p_1dv"
+    pos=check["run"]["args"].index("--port")
+    cmd[cmd.index("--port")+1]=check["run"]["args"][pos+1]
+    if (cmd[4:]!=check["run"]["args"] or x["gpus"]!=check["gpus"] or
+            digest(Path(x["bank"]))!=x["bank_sha256"]):
+        raise ValueError("The supplemental control differs beyond its registered layout or port.")
+    candidate=out/"2p_1dv"/f"00_{x['workload']}_0.json"
+    if not candidate.is_file():
+        return [dict(name=out.name,evidence="NOT_RUN",scope=check["scope"])]
+    r=read(out.with_suffix(".phase10.json"))
+    if r["args"]!=cmd or r["source_sha256"]!=lock["source_sha256"] or r["epoch"]<=check["epoch"]:
+        raise ValueError("The supplemental control command or source differs.")
+    if not read(candidate).get("summary"):
+        return [dict(name=out.name,evidence="HOLD_SERVING",scope=check["scope"],source=str(candidate))]
+    kept=[]
+    for y in lock["arms"].values():
+        if y["case"]!=check["case"]:
+            continue
+        ar=Path(y["argv"][3])/y["layout"]/candidate.name
+        if ar.is_file() and read(ar).get("summary"):
+            kept.append(cohort(ar,split="test"))
+    core=cohort(candidate,split="test")
+    verify_match([*kept,core])
+    if core["same_gpu_set"]!=check["gpus"] or core["k"]!=5:
+        raise ValueError("The control did not use its registered physical configuration.")
+    frozen=lock_file.with_name("predictions.json")
+    if digest(frozen)!=lock["predictions_sha256"]:
+        raise ValueError("The original SLO contract changed.")
+    contract=SLO(**read(frozen)[check["case"]]["case"]["slo"])
+    return [aggregate_result(row,contract)|dict(scope=check["scope"],
+            evidence="MEASURED_SUPPLEMENTAL_CONTROL" if row is core else "ORIGINAL_FROZEN_MEASUREMENT",
+            supplemental=row is core,control_manifest_sha256=digest(path))
+            for row in [*kept,core]]
 
 
 def main():
@@ -312,6 +365,7 @@ def main():
                       ("paired_policy_starts",pairs),("prediction_accuracy",accuracy_rows),
                       ("heldout_slo_sensitivity",list(sensitivity(arms))),
                       ("joint_k_replication",replication(a.raw)),
+                      ("sustained_fixed_k_control",sustained_control(a.raw)),
                       ("history_comparison",[r for r in accuracy_rows if r["policy"].startswith("history_")]),
                       ("selection_cost",[dict(case=k,candidates=v["candidate_count"],
                             prediction_seconds=v["predict_seconds"],
