@@ -11,6 +11,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 import numpy as np
 
 from ..sd_pdv_phase10.motivation import load_csv, valid
@@ -198,12 +199,24 @@ def serving(rows,out,*,extra=False):
                         if sustained and any(r["primary_feasible"]!="True" for r in sustained):
                             ax.scatter(q,y,marker="x",color="#333",s=23,zorder=5)
                 ax.plot(qps,ys,c=col,alpha=.8,lw=1.45)
-            ax.set(ylabel=label,ylim=(0,None))
+            positive=[f(r,metric)*scale for r in good
+                      if np.isfinite(f(r,metric)) and f(r,metric)>0]
+            log_scale=(metric in {"ttft_ms_p95","tpot_ms_p95","e2e_ms_p95","burst_ms_p95"}
+                       and positive and max(positive)>25*min(positive))
+            if log_scale:
+                ax.set_yscale("log")
+                ax.yaxis.set_major_locator(LogLocator(base=10,subs=(1,2,5)))
+                ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+                ax.yaxis.set_minor_formatter(NullFormatter())
+                ax.set(ylabel=label+" (log scale)")
+            else:
+                ax.set(ylabel=label,ylim=(0,None))
             if metric=="attainment":
                 ax.set_ylim(0,103.)
             format_ax(ax)
         for ax in axs[1]:
             ax.set_xlabel("Offered QPS (requests/s)")
+            ax.set_xticks(qps,[f"{x:g}" for x in qps])
         handles=[Line2D([],[],c=STYLE[s][0],marker=STYLE[s][1],label=STYLE[s][2])
                  for s,v in groups.items() if v]
         handles += [Line2D([],[],c="#555",marker="o",mfc="white",ls="none",label="Short held-out"),
