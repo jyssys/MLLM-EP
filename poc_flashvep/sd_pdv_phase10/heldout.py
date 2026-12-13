@@ -13,6 +13,7 @@ from ..sd_pdv_phase7.common import digest,origin,read,write
 from ..sd_pdv_phase7.evaluation import csv_write
 from ..sd_pdv_phase7.latency_predictor import SLO,cases_output
 from ..sd_pdv_phase8.summary import document_ci
+from .headroom import verify_match
 from .optimizer import decision_key
 from .records import aggregate_result,cohort
 
@@ -226,6 +227,63 @@ def sensitivity(arms):
                 scope="OFFLINE_SLO_SENSITIVITY_NO_RESELECTION")
 
 
+def replication(raw):
+    """Report post-discovery, fixed-choice checks outside the selector score."""
+    manifest=raw/"g4_generation_replication.json"
+    if not manifest.is_file():
+        return []
+    plan=read(manifest)
+    seal=Path(plan["seal"])
+    if digest(seal)!=plan["seal_sha256"]:
+        raise ValueError("The replication references a changed discovery lock.")
+    lock=read(seal)
+    source=seal.with_name("predictions.json")
+    if digest(source)!=lock["predictions_sha256"]:
+        raise ValueError("The replication case does not match its original prediction.")
+    contract=SLO(**read(source)[plan["case"]]["case"]["slo"])
+    later=defaultdict(list)
+    original={}
+    output=[]
+    for run in plan["runs"]:
+        fixed=lock["arms"][run["original_name"]]
+        out=raw/"runs"/run["name"]
+        if fixed["case"]!=plan["case"] or fixed["gpus"]!=plan["gpus"]:
+            raise ValueError("The control is outside the frozen replication scope.")
+        args=fixed["argv"].copy()
+        args[3]=str(out)
+        for option in ("--seed","--port"):
+            args[args.index(option)+1]=run["args"][run["args"].index(option)+1]
+        if args[4:]!=run["args"] or digest(Path(fixed["bank"]))!=fixed["bank_sha256"]:
+            raise ValueError("A replication input changed beyond seed, port or output address.")
+        native=out/fixed["layout"]/f"00_{fixed['workload']}_0.json"
+        if fixed["name"] not in original:
+            src=Path(fixed["argv"][3])/fixed["layout"]/native.name
+            if src.is_file():
+                original[fixed["name"]]=cohort(src,split="test")
+        key=dict(name=run["name"],repeat=run["repeat"],k=fixed["k"],layout=fixed["layout"],
+                 frozen_case=fixed["case"],replication_sha256=digest(manifest),
+                 scope="POST_DISCOVERY_FIXED_CHOICES_NO_RESELECTION")
+        if not native.is_file():
+            output.append(key|dict(evidence="NOT_RUN"))
+            continue
+        receipt=read(out.with_suffix(".phase10.json"))
+        if (receipt["args"]!=args or receipt["source_sha256"]!=lock["source_sha256"]
+                or receipt["epoch"]<=plan["created_epoch"]):
+            raise ValueError("The actual replication command differs.")
+        r=cohort(native,split="test")
+        if r["same_gpu_set"]!=plan["gpus"] or r["k"]!=fixed["k"]:
+            raise ValueError("The runtime did not use its fixed physical configuration.")
+        later[run["repeat"]].append(r)
+        output.append(aggregate_result(r,contract)|key|dict(evidence="MEASURED_FIXED_CHOICES"))
+    for r in original.values():
+        output.append(aggregate_result(r,contract)|dict(name=r["name"],repeat=1,
+            frozen_case=plan["case"],evidence="ORIGINAL_FROZEN_SINGLE_START",
+            scope="INITIAL_HELDOUT_DISCOVERY"))
+    for rs in later.values():
+        verify_match(rs)
+    return output
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--raw",required=True,type=Path)
@@ -253,6 +311,7 @@ def main():
                       ("method_ablation",choices),("oracle_results",oracle),("incremental_method",deltas),
                       ("paired_policy_starts",pairs),("prediction_accuracy",accuracy_rows),
                       ("heldout_slo_sensitivity",list(sensitivity(arms))),
+                      ("joint_k_replication",replication(a.raw)),
                       ("history_comparison",[r for r in accuracy_rows if r["policy"].startswith("history_")]),
                       ("selection_cost",[dict(case=k,candidates=v["candidate_count"],
                             prediction_seconds=v["predict_seconds"],
