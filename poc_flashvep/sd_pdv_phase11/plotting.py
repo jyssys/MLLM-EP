@@ -19,6 +19,7 @@ from .motivation import QPS
 
 BLUE,RED="#2866a1","#bc4143"
 STYLE={"HOM":("#305f8e","o","Tuned homogeneous"),
+       "HOM_LAYOUT":("#6889a6","h","Homogeneous, matched allocation"),
        "H6":("#947846","d","Heterogeneous round-robin"),
        "H7":("#7d5b98","D","Heterogeneous queue-aware"),
        "H8":("#c47328","s","Heterogeneous aggregate (H8)"),

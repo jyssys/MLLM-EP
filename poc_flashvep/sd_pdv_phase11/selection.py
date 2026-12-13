@@ -71,7 +71,7 @@ def choose(development, spec, system, policies, registry):
             references[key]=(rank,r)
     grouped=defaultdict(list)
     for r in using:
-        if system=="HOM":
+        if system in {"HOM","HOM_LAYOUT"}:
             if r["heterogeneous"] or r["layout"].startswith(("agg","pv_")):
                 continue
         elif system.startswith("TP"):
@@ -95,7 +95,7 @@ def choose(development, spec, system, policies, registry):
             arms=[r for r in arms if r["qps"]==close]
         passing=[r for r in arms if r["primary_feasible"]]
         guarded=[r for r in passing if safeguards(r,references.get(trace_cell(r),(None,None))[1])]
-        adaptive=system not in {"HOM","TP_AGG2","TP_AGG4","TP_PVD2","TP_PVD4"}
+        adaptive=system not in {"HOM","HOM_LAYOUT","TP_AGG2","TP_AGG4","TP_PVD2","TP_PVD4"}
         if passing:
             cand=max(guarded if adaptive and guarded else passing,
                      key=lambda r:(r["goodput"],-r["tpot_ms_p95"],
@@ -130,7 +130,8 @@ def development_rows(raw, banks):
         yield r
 
 
-POLICIES={"HOM":{"policy":"rr"},"H6":{"policy":"rr"},"H7":{"policy":"queue"},
+POLICIES={"HOM":{"policy":"rr"},"HOM_LAYOUT":{"policy":"rr"},
+          "H6":{"policy":"rr"},"H7":{"policy":"queue"},
           "H8":{"policy":"aggregate"},"H9":{"policy":"hswa"},"FEEDBACK":{"policy":"feedback"},
           "TP_AGG2":{"layout":"agg_tp2"},"TP_AGG4":{"layout":"agg_tp4"},
           "TP_PVD2":{"layout":"pv_tp2_d"},"TP_PVD4":{"layout":"pv_tp4_d"}}
@@ -167,7 +168,7 @@ def build_arm(raw,series,system,config,manifest,i,override=None):
     fit=series.get("fit")
     ks=config["ks"] if (system not in {"TP_AGG2","TP_AGG4","TP_PVD2","TP_PVD4"}
                          and len(gpus)>=3) else []
-    if system=="HOM" and pol=="rr" and ks and set(ks)=={config["producer_k"]}:
+    if system in {"HOM","HOM_LAYOUT"} and pol=="rr" and ks and set(ks)=={config["producer_k"]}:
         # The unchanged Native round robin already selects these same workers.
         # Do not burden the uniform-K baseline with an unused policy wrapper.
         ks=[]
