@@ -67,10 +67,17 @@ def remote_component(name,source,refs):
         rows=[dict(ordinal=i,document=origin(cohort["rows"][i]),ms=row["dv_noncompute_boundary_ms"])
               for i,(row,_) in sorted(items.items()) if row["dv_noncompute_boundary_ms"] is not None]
         ok=qualification["phase8_gate"] and check["exact"]==check["offered"]>0
+        devices=qualification.get("devices",{})
+        activity={}
+        for role in ("draft","target"):
+            group=[devices[g]["active_fraction"] for g in qualification.get(role+"_device_ids",{})
+                   if g in devices]
+            activity[role+"_kernel_active_percent"]=100*mean(group) if group else None
         return dict(run=name,component="DV",qps=cohort["qps"],source=str(source),
             source_sha256=digest(source),evidence="QUALIFIED_REMOTE_COMPONENT" if ok else "DIAGNOSTIC",
             metric="Non-compute D/V transition boundary",observer="physical",
-            observer_gate=qualification,target_ar=check)|estimate(rows),rows
+            observer_gate=qualification,target_ar=check,
+            physical_window_s=qualification.get("window_ns",0)/1e9)|estimate(rows)|activity,rows
     except (FileNotFoundError, ValueError, KeyError, TypeError) as exc:
         return dict(run=name,component="DV",evidence="HOLD_MEASUREMENT",error=str(exc)),[]
 

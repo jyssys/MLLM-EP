@@ -383,6 +383,33 @@ def feedback_timeline(rows,out):
           "No worker changes K and no active request migrates.")
 
 
+def prefill_response(rows,out):
+    subset={(f(r,"qps"),r["system"]):r for r in rows
+            if r.get("protocol")=="A" and r.get("repeat")=="1"
+            and r.get("budget")=="5" and r.get("method")=="dflash" and r.get("workload")=="w6"
+            and r.get("evidence")=="SUSTAINED_HELDOUT" and r.get("system") in {"HOM","H8","H9"}
+            and f(r,"prefill_http_n")==f(r,"completed")>0}
+    systems=("HOM","H8","H9")
+    qps=(10.,14.)
+    if not all((q,s) in subset for q in qps for s in systems):
+        return
+    fig,axs=plt.subplots(1,2,figsize=(7.9,3.7),layout="constrained")
+    for q,ax in zip(qps,axs,strict=True):
+        start=[f(subset[q,s],"prefill_http_ms_mean")/1000. for s in systems]
+        rest=[f(subset[q,s],"prefill_ready_to_first_ms_mean")/1000. for s in systems]
+        ax.bar(systems,start,color=BLUE,label="Prefill HTTP response")
+        ax.bar(systems,rest,bottom=start,color="#d99955",label="Prefill response to first token")
+        ax.set(title=f"QPS {q:g}",ylabel="Mean exposed interval (seconds)")
+        format_ax(ax)
+    handles,labels=axs[0].get_legend_handles_labels()
+    fig.legend(handles,labels,loc="outside lower center",ncol=2,fontsize=8,frameon=False)
+    fig.suptitle("Where first-token delay accumulates • LongBench, DFlash, 5 GPU")
+    write(fig,out,"first_token_prefill_intervals_5g",
+          "The panels use different vertical ranges. The bars include two ordered client intervals from "
+          "completed split requests in the first sustained start. Prefill HTTP includes queueing, execution "
+          "and response handling. It is not Prefill GPU time. Client dispatch time is outside the bars.")
+
+
 def method_overview(out):
     fig,ax=plt.subplots(figsize=(8.3,3.2),layout="constrained")
     ax.set(xlim=(0,1),ylim=(0,1))
@@ -428,6 +455,7 @@ def main():
     headroom(load_csv(a.serving/"heterogeneous_headroom.csv"),a.out)
     allocation_screen(load_csv(a.serving/"development_online.csv"),a.out)
     capacity(load_csv(a.serving/"sustainable_capacity.csv"),a.out)
+    prefill_response(actual,a.out)
     routes(actual,load_csv(a.serving/"worker_utilization.csv"),a.out)
     feedback_timeline(load_csv(a.serving/"routing_feedback.csv"),a.out)
 

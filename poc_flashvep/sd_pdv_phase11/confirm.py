@@ -13,7 +13,7 @@ from .selection import freeze
 from .study import confirmation
 
 
-def boundaries(raw, lock):
+def boundaries(raw, lock, *, refine=False):
     result={}
     h=digest(lock)
     parent=read(lock)
@@ -51,6 +51,18 @@ def boundaries(raw, lock):
             boundaries=[max([q for q in common if t[q]],default=common[0]) for t in tests]
             if min(boundaries) not in priorities:
                 priorities.append(min(boundaries))
+            # A large bracket may have a registered short point in the
+            # middle. Promote at most one such load to a sustained test.
+            # Use only the planned grid, not the short-run outcomes.
+            if refine and qualifying and higher and min(higher)-lower>=4.:
+                matched=[{x["qps"] for x in a["points"]}
+                         for a in parent["arms"].values()
+                         if a["case_id"]==case and a["system"] in {"HOM","H8","H9"}]
+                grid=set.intersection(*matched)
+                candidates=[q for q in grid if lower<q<min(higher)]
+                if candidates:
+                    middle=(lower+min(higher))/2
+                    priorities.append(min(candidates,key=lambda q:(abs(q-middle),q)))
         keep[case]=sorted(priorities)
     return keep
 
@@ -75,11 +87,13 @@ def main():
                                  *sys.argv[1:],"--ready"])
     before=a.raw/("sealed_"+a.first)/"selection_lock.json"
     gate=a.raw/"decision_receipts"/a.first/"study.json"
-    keep=boundaries(a.raw,before)
+    refine=a.cutoff-time()>=80*60
+    keep=boundaries(a.raw,before,refine=refine)
     plan=confirmation(gate,before,keep)
     parent=a.raw/"decision_receipts"/a.scope
     parent.mkdir(parents=True)
-    write(parent/"repeat_points.json",dict(points=keep,scope="Shared sustained bracket; no configuration change.",
+    write(parent/"repeat_points.json",dict(points=keep,allow_grid_refinement=refine,
+                                          scope="Repeat the shared bracket. With time, promote one existing short grid point to a sustained test. No configuration change.",
                                           previous_lock_sha256=digest(before)))
     if not plan:
         print("No common sustained bracket to repeat.",flush=True)

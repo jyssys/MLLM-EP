@@ -26,6 +26,13 @@ for the four full curves. This gives the TP arm the same chance to
 establish a low-load bracket. The additional queue-only arm runs a
 predeclared subset of the same sustained points.
 
+When an independent start can still use at least 80 minutes of wall-clock
+budget, refine a LongBench bracket of four or more QPS. Promote at most
+one already registered short load nearest the midpoint to a sustained
+test. Use the planned grid, not its short-run outcomes. Keep the original
+deployment. The added point has one sustained measurement unless another
+independent sustained start also measures it.
+
 Use exact batch-invariant Greedy output parity against same-TP Target AR.
 Check the AR reference with independent starts. Report any AR instability
 separately. Exercise every Prefill–DV pair. Check Natural EOS, full fixed
