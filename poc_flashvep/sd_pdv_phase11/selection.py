@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+import json
 from pathlib import Path
 from random import Random
 from statistics import median
@@ -74,6 +75,20 @@ def choose(development, spec, system, policies, registry):
     return ranked[0] if ranked else None,ranked
 
 
+def development_rows(raw, banks):
+    """Only use archived completed cohorts from the registered development bank."""
+    for path in sorted((raw/"runs").glob("dev_*/*/0*_0.json")):
+        try:
+            r=scores(path)[0]
+        except json.JSONDecodeError:
+            # Another GPU group can still be writing its development receipt.
+            continue
+        if (r["bank_split"]!="screen" or
+                banks["banks"]["screen:"+r["workload"]]["sha256"]!=r["bank_sha256"]):
+            raise ValueError(f"Development cannot use another prompt bank: {path}")
+        yield r
+
+
 POLICIES={"HOM":{"policy":"rr"},"H6":{"policy":"rr"},"H7":{"policy":"queue"},
           "H8":{"policy":"aggregate"},"H9":{"policy":"hswa"},"FEEDBACK":{"policy":"feedback"},
           "TP_AGG2":{"layout":"agg_tp2"},"TP_AGG4":{"layout":"agg_tp4"},
@@ -94,9 +109,11 @@ def build_arm(raw,series,system,config,manifest,i,override=None):
     available=read(path)["rows"][warm:]
     rate_counts=[]
     targets=[]
+    arrival_budget_s=0.
     for offered in series["qps"]:
         sustained=offered in series["sustained"]
-        n,_=points_at(offered,series["seed"],series.get("seconds",198.)) if sustained else (96,0)
+        n,elapsed=points_at(offered,series["seed"],series.get("seconds",198.)) if sustained else (96,96/offered)
+        arrival_budget_s+=elapsed
         if n>len(available):
             raise ValueError("The requested trace is longer than the frozen test bank.")
         rate_counts.append([w,float(offered),n])
@@ -109,6 +126,10 @@ def build_arm(raw,series,system,config,manifest,i,override=None):
     fit=series.get("fit")
     ks=config["ks"] if (system not in {"TP_AGG2","TP_AGG4","TP_PVD2","TP_PVD4"}
                          and len(gpus)>=3) else []
+    if system=="HOM" and pol=="rr" and ks and set(ks)=={config["producer_k"]}:
+        # The unchanged Native round robin already selects these same workers.
+        # Do not burden the uniform-K baseline with an unused policy wrapper.
+        ks=[]
     threshold=primary(w)
     cfg=dict(ks=ks,policy=pol,fit=fit,fit_sha256=digest(Path(fit)) if fit else None,
              cancel=False,cancel_fresh_http=False,tpot=threshold.tpot_ms,
@@ -133,9 +154,11 @@ def build_arm(raw,series,system,config,manifest,i,override=None):
     if series.get("extra_native"):
         args+=series["extra_native"]
     return base,dict(name=base,system=system,protocol=series.get("protocol","A"),method=m,
-        layout=config["layout"],gpus=gpus,repeat=series.get("repeat",1),args=args,h_flags=extras,
+        case_id=series["id"],layout=config["layout"],gpus=gpus,repeat=series.get("repeat",1),
+        args=args,h_flags=extras,
         routing=cfg,banks={w:bank["sha256"]},points=targets,configuration=config,
-        correctness_receipt=series.get("correctness"))
+        correctness_receipt=series.get("correctness"),
+        minimum_lease_time_s=int(420+arrival_budget_s+30*len(targets)))
 
 
 def freeze(raw, spec_path, inputs, out):
@@ -146,7 +169,7 @@ def freeze(raw, spec_path, inputs, out):
             or not {"dev_test_source_overlap","dev_test_prompt_overlap",
                     "history_test_source_overlap","history_test_prompt_overlap"} <= leakage.keys()):
         raise ValueError("The input leakage check did not pass.")
-    dev=[scores(x)[0] for x in sorted((raw/"runs").glob("dev_*/*/0*_0.json"))]
+    dev=list(development_rows(raw,banks))
     arms, decisions={},[]
     out.mkdir()
     for series in cases:
@@ -181,7 +204,7 @@ def freeze(raw, spec_path, inputs, out):
         commands.append(dict(name=arm["name"],module=__package__+".serve",gpus=arm["gpus"],
             args=arm["args"][4:]+arm["h_flags"]+
                  ["--h-lock",str(lock),"--h-digest",digest(lock)],
-            min_remaining_s=540,env={"SD6_DMA_MARKS":"0"}))
+            min_remaining_s=arm["minimum_lease_time_s"],env={"SD6_DMA_MARKS":"0"}))
     write(out/"heldout_commands.json",commands)
     print("Sealed",len(arms),"deployments",digest(lock),flush=True)
 

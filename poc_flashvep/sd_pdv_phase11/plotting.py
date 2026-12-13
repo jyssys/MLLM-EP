@@ -10,6 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch
 import numpy as np
 
 from ..sd_pdv_phase10.motivation import load_csv, valid
@@ -44,10 +45,12 @@ def ci(row, key):
         return None
 
 
-def write(fig, out, name):
+def write(fig, out, name, caption=None):
     for ext in ("png","pdf"):
         fig.savefig(out/f"{name}.{ext}",dpi=185,bbox_inches="tight",facecolor="white")
     plt.close(fig)
+    if caption:
+        (out/f"{name}.caption.txt").write_text(caption+"\n",encoding="utf-8")
 
 
 def format_ax(ax):
@@ -87,14 +90,16 @@ def physical(rows, out):
         ax.set(title="Exposed overhead by offered load\n"+title+" • DFlash K15, budget 8192",
                xlabel="Offered QPS (requests/s)",ylabel="Mean latency per request (ms)",ylim=(0,None))
         if family=="NATURAL_3GPU":
-            ax.set_xticks(QPS[family])
+            ax.set_xticks(range(1,7))
         format_ax(ax)
         handles,_=ax.get_legend_handles_labels()
         if family=="NATURAL_3GPU":
             handles += [Line2D([],[],c="#555",marker="o",ls="none",label="Phase XI"),
                         Line2D([],[],c="#555",marker="s",mfc="white",ls="none",label="Phase X reference")]
-        ax.legend(handles=handles,loc="lower left",fontsize=8,frameon=False)
-        write(fig,out,"kv_dv_qps_"+family.lower())
+        fig.legend(handles=handles,loc="outside lower center",ncol=2,fontsize=8,frameon=False)
+        write(fig,out,"kv_dv_qps_"+family.lower(),
+              "Only qualified physical observations appear as cost points. Intervals are document-bootstrap "
+              "95% confidence intervals when available. The recurrent boundary is not remote-only overhead.")
 
     qualified=[r for r in rows if r["axis"]=="NATURAL_3GPU" and valid(r)]
     if not qualified:
@@ -111,7 +116,9 @@ def physical(rows, out):
         ax.set(xlabel="Offered QPS (requests/s)",ylabel=label)
         format_ax(ax)
     fig.suptitle("Qualified LongBench physical captures • DFlash K15")
-    write(fig,out,"physical_rounds_ratio_draft_activity")
+    write(fig,out,"physical_rounds_ratio_draft_activity",
+          "Circles denote Phase XI and squares denote Phase X. The metrics describe the captured window "
+          "or its paired request subset, not all scheduled requests.")
 
 
 def serving(rows,out):
@@ -169,7 +176,125 @@ def serving(rows,out):
         fig.legend(handles=handles,loc="outside lower center",ncol=min(4,len(handles)),
                    fontsize=8,frameon=False)
         fig.suptitle(f"Fixed deployment across load • {WORK.get(w,w)} • {m.upper()}, {b} GPU")
-        write(fig,out,f"serving_qps_{m}_{b}g_{w}")
+        write(fig,out,f"serving_qps_{m}_{b}g_{w}",
+              "Fixed deployment across offered load. Filled markers have at least a 180-second arrival window. "
+              "Hollow markers are shorter held-out runs. Bars show across-start range, or the document-bootstrap "
+              "interval for goodput from one sustained start. Crosses mark sustained ineligible points.")
+
+
+def headroom(rows,out):
+    groups=defaultdict(list)
+    for r in rows:
+        if r.get("evidence")=="DEVELOPMENT_SCREEN_MEASURED_ORACLE_ONLY" and np.isfinite(f(r,"gain")):
+            groups[r["method"],r["budget"]].append(r)
+    for (m,b),subset in sorted(groups.items()):
+        labels=sorted({r["workload"] for r in subset})
+        fig,axs=plt.subplots(1,len(labels),figsize=(3*len(labels),3.1),sharey=True,
+                            squeeze=False,layout="constrained")
+        for w,ax in zip(labels,axs[0],strict=True):
+            rows_w=[r for r in subset if r["workload"]==w]
+            ax.scatter([f(r,"qps") for r in rows_w],[100*f(r,"gain") for r in rows_w],
+                       color="#167a6c",s=30)
+            ax.axhline(0,color="#555",ls="--",lw=1)
+            ax.set(title=WORK.get(w,w),xlabel="Offered QPS (requests/s)")
+            format_ax(ax)
+        axs[0,0].set_ylabel("SLO-goodput difference (%)")
+        fig.suptitle(f"Measured screening headroom • {m.upper()}, {b} GPU")
+        write(fig,out,f"development_headroom_{m}_{b}g",
+              "Oracle-like comparison over development arms only. Not a sustained capacity or held-out result.")
+
+
+def capacity(rows,out):
+    groups=defaultdict(list)
+    for r in rows:
+        if r.get("evidence")=="MEASURED_SUSTAINED" and r.get("system") in STYLE:
+            groups[r["method"],r["budget"],r["workload"]].append(r)
+    for (m,b,w),series in sorted(groups.items()):
+        fig,ax=plt.subplots(figsize=(6.6,2.7),layout="constrained")
+        for i,r in enumerate(series):
+            x=f(r,"maximum_measured_sustainable_qps")
+            high=f(r,"minimum_tested_infeasible_qps_above")
+            col,mark,_=STYLE[r["system"]]
+            ax.scatter(x,i,color=col,marker=mark,s=44,zorder=3)
+            if np.isfinite(high):
+                ax.hlines(i,x,high,color=col,alpha=.6,linestyle=":")
+                ax.scatter(high,i,c=col,marker="x",s=36)
+            else:
+                ax.text(x,i,"   lower bound",fontsize=8,va="center")
+        ax.set_yticks(range(len(series)),[STYLE[r["system"]][2] for r in series])
+        ax.set(title=f"Measured sustainable SLO load • {WORK.get(w,w)}, {m.upper()}, {b} GPU",
+               xlabel="Offered QPS (requests/s)",xlim=(0,None))
+        format_ax(ax)
+        write(fig,out,f"sustainable_capacity_{m}_{b}g_{w}",
+              "Filled markers give the highest measured eligible QPS. Crosses give the next measured "
+              "ineligible bound. An absent upper marker means that the experiment did not measure an upper bound.")
+
+
+def routes(evidence,workers,out):
+    candidates=[r for r in evidence if r.get("system")=="H9" and r.get("workload")=="mix"
+                and r.get("evidence")=="SUSTAINED_HELDOUT"]
+    if not candidates:
+        return
+    ref=max(candidates,key=lambda r:(r.get("primary_feasible")=="True",f(r,"qps"),f(r,"goodput")))
+    paired=[r for r in evidence if r.get("system") in {"H8","H9"} and
+            all(r.get(k)==ref.get(k) for k in ("workload","method","budget","qps","repeat"))]
+    assigned=defaultdict(int)
+    for r in workers:
+        if r.get("role")!="d" or r.get("workload")!="mix" or f(r,"qps")!=f(ref,"qps"):
+            continue
+        for arm in paired:
+            if r["run"]==arm["run"]:
+                assigned[arm["system"],r["cls"],r["k"]]+=int(r["assigned"])
+    if not assigned:
+        return
+    classes=sorted({x[1] for x in assigned})
+    ks=sorted({x[2] for x in assigned},key=int)
+    names=sorted({x[0] for x in assigned})
+    fig,axs=plt.subplots(1,len(names),figsize=(3.4*len(names),3.4),sharey=True,
+                        squeeze=False,layout="constrained")
+    for name,ax in zip(names,axs[0],strict=True):
+        counts=np.asarray([[assigned[name,c,k] for k in ks] for c in classes])
+        totals=counts.sum(axis=1,keepdims=True)
+        fractions=np.divide(counts,totals,out=np.zeros_like(counts,dtype=float),where=totals>0)
+        im=ax.imshow(fractions,vmin=0.,vmax=1.,cmap="Blues",aspect="auto")
+        for y,x in np.ndindex(counts.shape):
+            ax.text(x,y,str(counts[y,x]),color="white" if fractions[y,x]>.60 else "#222",ha="center",va="center")
+        ax.set(title=STYLE[name][2],xlabel="DV worker speculation length")
+        ax.set_xticks(range(len(ks)),[f"K{k}" for k in ks])
+        ax.set_yticks(range(len(classes)),[x.title() for x in classes])
+    fig.colorbar(im,ax=list(axs[0]),label="Fraction of requests in class",shrink=.77)
+    fig.suptitle(f"Actual routing • mixed interactive, {ref['budget']} GPU, QPS {ref['qps']}")
+    write(fig,out,"observed_mixed_class_to_k",
+          "Labels give assigned requests. Color shows within-class share. This is realized routing, not a "
+          "counterfactual estimate of the best K for each class.")
+
+
+def method_overview(out):
+    fig,ax=plt.subplots(figsize=(8.3,3.2),layout="constrained")
+    ax.set(xlim=(0,1),ylim=(0,1))
+    ax.axis("off")
+    def box(x,y,w,h,txt,color):
+        ax.add_patch(FancyBboxPatch((x,y),w,h,boxstyle="round,pad=.015",facecolor=color,
+                                    edgecolor="#657483",linewidth=.8))
+        ax.text(x+w/2,y+h/2,txt,ha="center",va="center",fontsize=10,color="#203346")
+    def arrow(x,y,a,b,text=None):
+        ax.annotate("",xy=(a,b),xytext=(x,y),arrowprops=dict(arrowstyle="->",color="#586b7d",lw=1.35))
+        if text:
+            ax.text((x+a)/2,(y+b)/2+.038,text,ha="center",fontsize=8)
+    box(.32,.77,.38,.14,"Historical capacity + development SLOs\nFreeze one worker composition", "#f0f1f3")
+    box(.03,.38,.19,.17,"Native Prefill\nworker pool", "#dce8f4")
+    box(.39,.35,.25,.22,"Online DV routing\nQueue + streaming risk", "#d7eee7")
+    box(.79,.56,.18,.16,"DV pool: K7", "#f8e5d5")
+    box(.79,.20,.18,.16,"DV pool: K15", "#f8e5d5")
+    arrow(.51,.75,.51,.588)
+    arrow(.24,.47,.375,.47,"KV descriptor")
+    arrow(.65,.52,.775,.64)
+    arrow(.65,.40,.775,.28)
+    ax.text(.5,.075,"K stays fixed on each worker. A request never migrates.",ha="center",fontsize=10)
+    fig.suptitle("Heterogeneous speculation-aware P/DV • conceptual")
+    write(fig,out,"hswa_method_overview",
+          "Example DFlash composition. Each DV pool can contain more than one worker. Only new requests route "
+          "to a selected worker. The diagram does not imply a measured performance gain.")
 
 
 def main():
@@ -178,8 +303,13 @@ def main():
         p.add_argument("--"+n,type=Path,required=True)
     a=p.parse_args()
     a.out.mkdir()
+    method_overview(a.out)
     physical(load_csv(a.motivation/"qps_overhead_sweep.csv"),a.out)
-    serving(load_csv(a.serving/"main_qps_sweep.csv"),a.out)
+    actual=load_csv(a.serving/"main_qps_sweep.csv")
+    serving(actual,a.out)
+    headroom(load_csv(a.serving/"heterogeneous_headroom.csv"),a.out)
+    capacity(load_csv(a.serving/"sustainable_capacity.csv"),a.out)
+    routes(actual,load_csv(a.serving/"worker_utilization.csv"),a.out)
 
 
 if __name__=="__main__":

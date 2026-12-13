@@ -1,0 +1,88 @@
+"""Record upstream execution separately from performance comparison."""
+
+import argparse
+from pathlib import Path
+import subprocess
+
+from ..sd_pdv_phase7.common import digest, read, write
+from ..sd_pdv_phase7.evaluation import csv_write
+from ..sd_pdv_phase10.external_eval import external, full_pair
+
+
+SYSTEMS={
+    "MineDraft":("https://proceedings.mlr.press/v306/tang26w.html",
+        "https://github.com/electron-shaders/MineDraft","HOLD_CORRECTNESS"),
+    "StarSD":("https://arxiv.org/abs/2601.21622",
+        "https://github.com/NICE-HKU/StarSD","HOLD_CORRECTNESS"),
+    "SwiftSpec":("https://arxiv.org/abs/2506.11309",
+        "https://github.com/ByteDance-Seed/SwiftSpec","HOLD_ENVIRONMENT"),
+    "SPECTRE":("https://arxiv.org/abs/2605.08151",
+        "https://github.com/sgl-project/sglang/pull/22272","HOLD_CORRECTNESS"),
+}
+
+
+def revisions(previous):
+    from hashlib import sha256
+    for name,(paper,url,prior) in SYSTEMS.items():
+        tree=previous/"upstream"/name
+        def git(*args):
+            return subprocess.check_output(["git","--no-optional-locks","-C",str(tree),*args])
+        yield dict(system=name,paper=paper,official_source=url,
+                   existing_environment=str(tree),
+                   revision=git("rev-parse","HEAD").decode().strip(),
+                   existing_patch_sha256=sha256(git("diff","--binary","HEAD")).hexdigest(),
+                   license_filenames=sorted(p.name for p in tree.glob("LICENSE*")),
+                   phase_x_status=prior,common_platform=False)
+
+
+def analyze(raw,previous,out):
+    out.mkdir()
+    receipts, refs=external(raw)
+    meta=list(revisions(previous))
+    tests=raw/"runs"
+    ar=[tests/name/"engine"/"result.json" for name in
+        ("official_mine_xi_ar_eager_a","official_mine_xi_ar_eager_b")]
+    control=None
+    if all(p.is_file() for p in ar):
+        control=full_pair(*(read(p)["rows"] for p in ar),
+                          lambda r:(r["id"],r["prompt_sha256"])) | dict(
+                              source_sha256={str(p):digest(p) for p in ar})
+    for item in receipts:
+        item.update(compare_to_native=False)
+        if item["system"]=="MineDraft" and item.get("role")!="ar" and item.get("independent_ar_checks"):
+            prior=item["evidence"]
+            independent=[x for x in item["independent_ar_checks"] if x["same_graph_mode"]]
+            if (len(independent)<2 or control is None
+                    or control["status"]!="OFFICIAL_CORRECTNESS_QUALIFIED"
+                    or any(x["status"]!="OFFICIAL_CORRECTNESS_QUALIFIED" for x in independent)):
+                item["evidence"]="HOLD_CORRECTNESS" if independent else "REFERENCE_ONLY"
+                item["original_reference_status"]=prior
+    by_run={r["run"]:r for r in receipts}
+    for row in refs:
+        r=by_run[row["run"]]
+        # Independent AR gates apply to the treatment, not the AR arms.
+        if row["system"]=="MineDraft":
+            row["evidence"]=r["evidence"]
+        row["compare_to_native"]=False
+    for r in meta:
+        stage=[x for x in receipts if x["system"]==r["system"]]
+        r["phase_xi_runs"]=[dict(run=x["run"],evidence=x["evidence"]) for x in stage]
+        r["scope"]="Official or diagnostic reference; not a comparable Native Qwen3-8B serving arm."
+        if not stage:
+            receipts.append(dict(system=r["system"],evidence="NOT_RUN",prior_evidence=r["phase_x_status"]))
+    write(out/"external_baseline_registry.json",dict(systems=meta,minedraft_ar_repeat=control))
+    csv_write(out/"external_baseline_reproduction.csv",receipts)
+    csv_write(out/"external_baseline_online_results.csv",refs or [{"evidence":"UNMEASURED"}])
+    print("External reference attempts",len(by_run),flush=True)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    for key in ("raw","previous","out"):
+        p.add_argument("--"+key,type=Path,required=True)
+    a=p.parse_args()
+    analyze(a.raw,a.previous,a.out)
+
+
+if __name__=="__main__":
+    main()

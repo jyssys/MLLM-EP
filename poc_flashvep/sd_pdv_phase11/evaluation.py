@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from itertools import product
 from pathlib import Path
 import re
 from statistics import median
@@ -86,13 +87,14 @@ def scores(file, arm=None, lock_hash=None):
     roles=plan["servers"]
     gpus=sorted({int(g) for s in roles for g in s.get("target_physical_gpus",[s["gpu"]])}
                       |{int(s["draft_physical_gpu"]) for s in roles if "draft_physical_gpu" in s})
-    ks=cfg["ks"] or [r["k"]]
+    match=re.fullmatch(r"\d+p_(\d+)dv",r["layout"])
+    ks=cfg["ks"] or ([r["k"]]*int(match[1]) if match else [r["k"]])
     config=fingerprint([r["method"],r["layout"],cfg["ks"],r["k"],cfg["policy"],cfg["fit_sha256"],gpus])
     base=dict(run=path.name,path=str(file),workload=workload,qps=qps,method=r["method"],
               layout=r["layout"],gpus=gpus,budget=len(gpus),policy=cfg["policy"],
               workers_k=ks,producer_k=r["k"],heterogeneous=len(set(ks))>1,
               deployment_hash=config,phase11_receipt_sha256=digest(path.with_suffix(".phase11.json")),
-              source_sha256=digest(file),offered=n,bank_sha256=r["manifest_sha256"],
+              source_sha256=digest(file),offered=n,bank_sha256=r["manifest_sha256"],bank_split=r.get("split"),
               arrival=r.get("arrival"),arrival_seed=r.get("arrival_seed"),
               prompt_order_sha256=fingerprint([x["prompt_sha256"] for x in r["rows"]]) if n else None,
               repeat=arm.get("repeat",1) if arm else 1,system=arm.get("system") if arm else None,
@@ -205,11 +207,17 @@ def table_capacity(rows):
                    scope="Measured low/high bracket. No interpolation.")
 
 
-def comparisons(rows):
+def comparisons(rows, *, development=False):
     families=defaultdict(list)
     for r in rows:
-        if r["evidence"] in {"SUSTAINED_HELDOUT","SCREENING_HELDOUT"}:
-            families[(r["method"],r["budget"],r["workload"],r["qps"],r["repeat"],r["protocol"])].append(r)
+        key=(r["method"],r["budget"],r["workload"],r["qps"],r["repeat"],r["protocol"])
+        if development and r["evidence"]=="DEVELOPMENT_SCREEN" and r.get("heterogeneous"):
+            key+=tuple(r["gpus"])+(-1,)+tuple(r["workers_k"])+(r["producer_k"],)
+            role={"aggregate":"H8","hswa":"H9","rr":"H6","random":"H6_RANDOM","queue":"H7",
+                  "feedback":"FEEDBACK"}.get(r["policy"],r["policy"])
+            families[key].append(r|dict(system=role))
+        elif not development and r["evidence"] in {"SUSTAINED_HELDOUT","SCREENING_HELDOUT"}:
+            families[key].append(r)
     for key, arms in sorted(families.items()):
         ours=next((r for r in arms if r["system"]=="H9"),None)
         if not ours:
@@ -233,6 +241,9 @@ def comparisons(rows):
                     for u,v in zip(x,y,strict=True)]
             agree=[(u,v) for u,v,xx,yy in zip(x,y,a["rows"],r["rows"],strict=True)
                    if u["normal"] and v["normal"] and xx["output_ids"]==yy["output_ids"]]
+            routed=[(u["routing"]["dv_k"],v["routing"]["dv_k"])
+                    for u,v in zip(a["rows"],r["rows"],strict=True)
+                    if u.get("routing") and v.get("routing")]
             matched_delta=[dict(document=u["document"],delta_ms=v["values"][1]-u["values"][1])
                            for u,v in agree if v["values"][1] is not None and u["values"][1] is not None]
             g=lambda field: (ours[field]/other[field]-1) if ours.get(field) is not None and other.get(field) else None
@@ -249,6 +260,9 @@ def comparisons(rows):
                        paired_attainment_difference=sum(t["delta"] for t in paired)/len(paired),
                        paired_attainment_ci95=document_ci(paired,lambda t:t["delta"]),
                        exact_matched_completion_outputs=len(agree),
+                       paired_routing_observations=len(routed),
+                       paired_different_k_assignments=sum(i!=j for i,j in routed),
+                       same_worker_k_vector=ours["workers_k"]==other["workers_k"],
                        matched_output_tpot_mean_delta_ms=float(np.mean([d["delta_ms"] for d in matched_delta]))
                                                        if matched_delta else None,
                        matched_output_tpot_delta_ci95_ms=document_ci(matched_delta,lambda d:d["delta_ms"]),
@@ -281,6 +295,46 @@ def headroom(dev):
                     qualification_scope="Clean development screen; consult the exact-vector registry before promotion.")
 
 
+def sensitivity(rows):
+    for r in rows:
+        if r["evidence"] not in {"SUSTAINED_HELDOUT","SCREENING_HELDOUT"}:
+            continue
+        data=read(Path(r["path"]))
+        details=quantify(data["rows"],primary(r["workload"]))
+        x=np.asarray([z["values"] for z in details],dtype=float)
+        cap=np.asarray([z["cap"] for z in details],dtype=int)
+        eligible=np.asarray([z["normal"] for z in details]) & (x[:,2]<=5000+33*cap)
+        for t,p,b in product((1000,2000,5000),(5,10,15,20,33),(50,100,150)):
+            n=int((eligible & (x[:,0]<=t) & (x[:,1]<=p) & (x[:,3]<=b)).sum())
+            rate=n/len(details)
+            yield dict(run=r["run"],workload=r["workload"],qps=r["qps"],system=r["system"],
+                       method=r["method"],budget=r["budget"],repeat=r["repeat"],
+                       ttft_ms=t,tpot_ms=p,burst_p95_ms=b,offered=len(details),passing=n,
+                       attainment=rate,goodput=n/r["e2e_window_s"],stable=r["stable"],
+                       feasible_85=r["stable"] and rate>=.85,feasible_90=r["stable"] and rate>=.90,
+                       feasible_95=r["stable"] and rate>=.95,
+                       serving_evidence=r["evidence"],evidence="OFFLINE_SLO_SENSITIVITY")
+
+
+def oracle(rows):
+    groups=defaultdict(list)
+    for r in rows:
+        if (r["evidence"] in {"SCREENING_HELDOUT","SUSTAINED_HELDOUT"} and
+                (r["layout"]=="pd" or re.fullmatch(r"\d+p_\d+dv",r["layout"]))):
+            s=(r["method"],tuple(r["gpus"]),r["workload"],r["qps"],r["repeat"],r["protocol"],
+               r["prompt_order_sha256"],r["arrival_seed"])
+            groups[s].append(r)
+    for (_,_,_,_,_,_,_,_),arms in groups.items():
+        feasible=[r for r in arms if r["primary_feasible"]]
+        best=max(feasible,key=lambda r:(r["goodput"],-r["tpot_ms_p95"]),default=None)
+        for r in arms:
+            yield {k:r[k] for k in ("run","workload","qps","system","method","budget","repeat","goodput")}|dict(
+                measured_candidates=len(arms),eligible_candidates=len(feasible),
+                oracle_run=best["run"] if best else None,oracle_goodput=best["goodput"] if best else None,
+                regret=1-r["goodput"]/best["goodput"] if best and r["primary_feasible"] else None,
+                evidence="OFFLINE_MEASURED_SUBSET_ORACLE")
+
+
 def analyze(raw,out,locks=()):
     data,details,usage,feed=[],[],[],[]
     dev_path=sorted((raw/"runs").glob("dev_*/*/0*_0.json"))
@@ -310,7 +364,10 @@ def analyze(raw,out,locks=()):
                  heterogeneous_headroom=list(headroom(data)),routing_decisions=details,
                  routing_feedback=feed,worker_utilization=usage,
                  sustainable_capacity=list(table_capacity(main)),
+                 slo_sensitivity=list(sensitivity(main)),
+                 oracle_results=list(oracle(main)),
                  method_ablation=list(comparisons(main)),
+                 development_policy_comparison=list(comparisons(data,development=True)),
                  homogeneous_baseline_results=[r for r in data+main if r.get("heterogeneous") is False],
                  heterogeneous_aggregate_results=[r for r in data+main if r.get("policy")=="aggregate"],
                  tp_baseline_results=[r for r in main if (r.get("system") or "").startswith("TP")])

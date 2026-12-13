@@ -16,3 +16,19 @@ The common platform has two TP families. Use pure Agg+TP and PV/D+TP.
 Only compare equal physical budgets. Do not add Agg TP3 or TP5 to this
 Qwen3-8B matrix. Keep TP4 on hold until independent same-TP Target AR
 runs and the associated speculative path pass.
+
+The pinned MineDraft tree has an MIT license. SwiftSpec and the
+SGLang SPECTRE tree have Apache 2.0 licenses. The audited StarSD tree
+has no license file. Do not redistribute that tree, its local patch,
+or its weights. The campaign uses the existing private copies.
+
+The SPECTRE pull request was closed when audited. The retained
+reference is `1a8520879c53462b7ac1861d3aad7de4bf5860d4`.
+It is not a released upstream SGLang baseline. Its source has a
+Target TP communication path. That is not a TP correctness result.
+
+StarSD assigns a communication thread to each Target client and
+uses a shared inference engine. This does not show a merged Draft
+forward. The SwiftSpec repository has a web demo and a single-query
+benchmark. The campaign uses the local benchmark. It does not
+expose the web demo or treat that demo as a qualified QPS sweep.

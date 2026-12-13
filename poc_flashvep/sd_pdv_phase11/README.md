@@ -14,3 +14,16 @@ checkpoints, prompt text, full token arrays, or upstream source to this branch.
 
 See [Method](METHOD.md), [routing](routing_design.md), [evaluation](EVALUATION.md),
 [physical costs](cost_definition.md), and [baseline audit](UPSTREAM.md).
+
+The archive is `/home/esjung/external/sd-pdv-phase11-20261214`.
+Use `launch` with the registered plans in `plans/`. The `stage`
+entry point makes the input-time selection lock after its
+correctness prerequisites finish. It does not use held-out results.
+The `confirm` entry point repeats the pre-declared measured capacity
+bracket with the same deployment and a different arrival seed.
+
+Use `evaluation --raw <archive> --out <new-dir> --lock <selection-lock>`
+for the serving tables. Repeat `--lock` for independent starts.
+Use `motivation` for physical evidence and `plotting` for PNG/PDF.
+`release` writes the GPU ledger and raw SHA-256 inventory. It verifies
+checkout preservation and eight-GPU fresh generation before publication.

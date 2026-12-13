@@ -25,6 +25,8 @@ def cmp(reference, variant, cancel=False):
     first=[]
     exact=normal=eos=rejections=consistent=0
     routes=Counter()
+    observed_k=Counter()
+    observed_k_mismatches=[]
     for i,(a,b) in enumerate(zip(outputs,rows)):
         same = all(a[k]==b[k] for k in ("id","prompt_sha256","expected_output_tokens","natural"))
         match &= same
@@ -42,10 +44,16 @@ def cmp(reference, variant, cancel=False):
             c=w["cmd"]
             spec=json.loads(c[c.index("--speculative-config")+1])
             if (route.get("dv_k")==w["phase11_worker_k"]==spec["num_speculative_tokens"]
-                    and route.get("dv_gpu")==w["gpu"] and b["handoff"]["block_entries"]>0):
+                    and route.get("dv_gpu")==w["gpu"] and (b.get("handoff") or {}).get("block_entries",0)>0):
                 consistent += 1
                 routes[prefill[b["p_target"]]["gpu"],w["gpu"],route["dv_k"]] += 1
         ob=b.get("speculative_decoding") or {}
+        if w and ob.get("num_spec_steps",0)>0:
+            seen=ob.get("num_spec_tokens")
+            if seen==w["phase11_worker_k"]:
+                observed_k[w["gpu"],seen]+=1
+            else:
+                observed_k_mismatches.append(dict(ordinal=i,expected=w["phase11_worker_k"],observed=seen))
         rejections += (ob.get("num_draft_tokens",0)>ob.get("num_accepted_draft_tokens",0))
         ok=(same and b["status"]==a["status"]=="OK" and bool(b["output_ids"])
             and b["output_ids"]==a["output_ids"])
@@ -61,7 +69,9 @@ def cmp(reference, variant, cancel=False):
                            for p in prefill.values() for d in candidates.values()}
     complete_cancel=not cancel or (len(cuts)==len(candidates) and y["all_cuts_observed"]
                                   and y["siblings_complete"])
-    gate=across and (balanced or cancel) and complete_cancel and rejections>0
+    k_gate=(not observed_k_mismatches and
+            set(observed_k)=={(w["gpu"],w["phase11_worker_k"]) for w in candidates.values()})
+    gate=across and (balanced or cancel) and complete_cancel and rejections>0 and k_gate
     return dict(qualified=gate,status="QUALIFIED_GREEDY" if gate else "HOLD_CORRECTNESS",
         source=str(variant),reference=str(reference),source_sha256=digest(variant),
         reference_sha256=digest(reference),method=y["method"],workload=y["workload"],
@@ -69,6 +79,8 @@ def cmp(reference, variant, cancel=False):
         producer_k=y["k"],worker_ks=[w["phase11_worker_k"] for w in candidates.values()],
         offered=len(rows),normal=normal,exact=exact,matched_input_contract=match,
         valid_handoffs=consistent,eos_completions=eos,requests_with_rejections=rejections,
+        observed_k_match=bool(k_gate),observed_k_mismatches=observed_k_mismatches,
+        observed_k_counters=[dict(gpu=g,k=k,requests=n) for (g,k),n in sorted(observed_k.items())],
         all_pairs_exercised=balanced,cancellation_replay_count=len(cuts),
         all_cuts_and_replays_complete=complete_cancel,first_divergences=first,
         routes=[dict(p_gpu=p,dv_gpu=d,k=k,requests=n) for (p,d,k),n in sorted(routes.items())],
@@ -131,7 +143,7 @@ def suite(entries):
             parity=[cmp(x,run) for x in (a,b)]
         pa=parity[0]
         cut=cmp(a,cancel,True) if cancel and cancel.is_file() and ar["qualified"] else None
-        same_cut=(cut and cut["qualified"] and all(pa[k]==cut[k] for k in
+        same_cut=(cut and cut["qualified"] and all(pa.get(k)==cut.get(k) for k in
                   ("method","workload","layout","producer_k","physical_gpus","worker_ks")))
         good=ar["qualified"] and all(r["qualified"] for r in parity)
         status=("QUALIFIED_GREEDY" if good else
