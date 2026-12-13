@@ -42,7 +42,8 @@ def full_pair(a,b,index,output="output_ids"):
     right={index(x):x for x in b}
     if len(left)!=len(a) or len(right)!=len(b) or left.keys()!=right.keys():
         return dict(matched_requests=len(left.keys()&right.keys()),exact=0,status="HOLD_TRACE_MATCH")
-    n=sum(left[k].get(output) is not None and left[k].get(output)==right[k].get(output)
+    n=sum(bool(left[k].get(output)) and left[k].get(output)==right[k].get(output)
+          and left[k].get("status","OK")=="OK" and right[k].get("status","OK")=="OK"
           for k in left)
     return dict(matched_requests=len(left),exact=n,
                 status="OFFICIAL_CORRECTNESS_QUALIFIED" if len(left) and n==len(left) else "HOLD_CORRECTNESS")
@@ -134,10 +135,11 @@ def external(raw):
                 online.append(common|y|dict(evidence=status))
             elif family=="SPECTRE":
                 status="REFERENCE_ONLY"
-                ref=next((read(x/"reference_result.json") for x in spectre_ar
-                          if (x/"reference_result.json").is_file()),None)
+                ref=max((read(x/"reference_result.json") for x in spectre_ar
+                          if (x/"reference_result.json").is_file()),default=None,
+                        key=lambda r:len(r.get("rows",[])))
                 if y["role"]=="spectre" and ref:
-                    common.update(full_pair(ref["rows"],y["rows"],lambda r:(r["service"],r["index"])))
+                    common.update(full_pair(ref["rows"],y["rows"],lambda r:(r["id"],r["source"])))
                     status=common["status"]
                 online.extend(common|r|dict(evidence=status,service=service,role=y["role"],budget=len(y["gpus"]))
                               for service,r in y["services"].items())

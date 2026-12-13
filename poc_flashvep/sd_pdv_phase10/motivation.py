@@ -49,6 +49,18 @@ def default_budget(row,root):
             ("--batch" not in args or args[args.index("--batch")+1]=="8192"))
 
 
+def provenance(row,root):
+    path=root/"runs"/row["run"]/"invocation.json"
+    source=read(path)
+    args=source["argv"]
+    def value(flag):
+        return args[args.index(flag)+1] if flag in args else None
+    return row|dict(invocation_sha256=digest(path),
+        request_bank_sha256=(source.get("manifest_sha256") or {}).get(row["workload"]),
+        requested_n=value("--n"),warmup_n=value("--warm"),seed=value("--seed"),
+        runtime_batch_tokens=8192,requested_arrival=value("--arrival"))
+
+
 def paired_axis(new, prior):
     points=[]
     for stage, collection in (("VIII",prior),("X",new)):
@@ -90,7 +102,8 @@ def main():
             a.raw,measurements,a.accounted,exact,require_target_ar=True)
     else:
         new,qual,requests,edges=[],[],[],[]
-    points=paired_axis([r for r in new if default_budget(r,a.raw)],old_points)
+    points=paired_axis([provenance(r,a.raw) for r in new if default_budget(r,a.raw)],
+                       [provenance(r,a.previous) for r in old_points])
     csv_write(a.out/"qps_overhead_sweep.csv",points)
     csv_write(a.out/"communication_requests.csv",
               [r|dict(source_phase="VIII") for r in old_req if r["run"] in old_runs]

@@ -155,9 +155,18 @@ def aggregate_result(r, slo):
     if spec is not None:
         rounds, drafted, passed = map(int,spec)
         out = sum(a[5] for a in r["rows"] if a[8] is not None)
+        after_first=sum(max(0,a[5]-1) for a in r["rows"] if a[8] is not None)
+        prefix=[0]*max(len(a[3]) for a in accepted)
+        for a in accepted:
+            for i,n in enumerate(a[3]):
+                prefix[i]+=int(n)
         s.update(rounds=rounds, drafted=drafted, accepted=passed, committed_with_rounds=out,
                  acceptance=passed/drafted if drafted else None,
-                 committed_per_round=out/rounds, rounds_per_output=rounds/out)
+                 committed_per_round=out/rounds if rounds else None,
+                 rounds_per_output=rounds/out if out else None,
+                 post_first_output_per_reported_round=after_first/rounds if rounds else None,
+                 rounds_per_post_first_output=rounds/after_first if after_first else None,
+                 accepted_prefix_histogram=prefix)
     return s
 
 

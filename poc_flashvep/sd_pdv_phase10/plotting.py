@@ -329,6 +329,79 @@ def method(out, headroom, heldout):
     save(fig,out,"16_oracle_regret","Missing bars are ineligible, incomplete, or not measured. "
          "Zero regret is not a modeled speedup. The oracle is limited to the eligible measured arms.")
 
+    prediction=table(heldout/"prediction_results.csv")
+    labels2=(("predicted_attainment","actual_attainment","Joint SLO attainment"),
+             ("predicted_goodput","actual_goodput","SLO-goodput (req/s)"),
+             ("tpot_p95_ms","actual_tpot_ms_p95","TPOT p95 (ms/token)"))
+    fig,aa=plt.subplots(1,3,figsize=(10.6,3.6),layout="constrained")
+    for ax,(x,y,label) in zip(aa,labels2,strict=True):
+        estimates=[]
+        for policy,col in (("C7",BLUE),("C8",RED)):
+            rows=[r for r in prediction if r.get("policy")==policy and r.get("actual_complete_repeats")=="True"
+                  and r.get(x) and r.get(y)]
+            a,b=[number(r,x) for r in rows],[number(r,y) for r in rows]
+            estimates.extend(a+b)
+            ax.scatter(a,b,color=col,s=18,alpha=.62,label=policy)
+        if estimates:
+            hi=max(estimates)*1.03+.0001
+            ax.plot([0,hi],[0,hi],color=GRAY,lw=1,ls="--")
+        ax.set(xlabel="Frozen prediction",ylabel="Actual measurement",title=label)
+    aa[0].legend(frameon=False)
+    save(fig,out,"17_prediction_vs_serving",
+         "One point per available policy, measured candidate, and held-out case. Use only complete "
+         "registered starts. A point is not an independent start or a new selected configuration.")
+
+
+def external_figures(out, external):
+    data=read(external/"external_baseline_registry.json")
+    order=("MineDraft","StarSD","SwiftSpec","SPECTRE")
+    summaries=defaultdict(Counter)
+    for r in data["attempts"]:
+        summaries[r["system"]][r["evidence"]]+=1
+    if any(summaries.values()):
+        fig,ax=plt.subplots(figsize=(6.8,3.7),layout="constrained")
+        stacks=[("OFFICIAL_CORRECTNESS_QUALIFIED",GREEN),("REFERENCE_ONLY",BLUE),
+                ("OFFICIAL_CALIBRATION_ONLY",ORANGE),("HOLD_CORRECTNESS",RED),
+                ("HOLD_ENVIRONMENT",GRAY),("NOT_RUN","#e1e1e1")]
+        start=np.zeros(len(order))
+        for state,color in stacks:
+            values=[summaries[k][state] for k in order]
+            if any(values):
+                ax.barh(order,values,left=start,color=color,label=state.replace("_"," "))
+                start+=values
+        ax.set(xlabel="Registered attempts with results",title="External reference status")
+        ax.legend(frameon=False,fontsize=7)
+        save(fig,out,"18_external_reproduction",
+             "Count attempts, not GPU ranks or performance wins. A correctness-qualified reference "
+             "can differ from the common platform in its model, algorithm, and serving contract.")
+    physical=table(external/"external_physical_activity.csv")
+    if any(r.get("process") for r in physical):
+        phys=[r for r in physical if r.get("process")]
+        fig,ax=plt.subplots(figsize=(6.2,3.5),layout="constrained")
+        bars=ax.bar([r["process"] for r in phys],[100*number(r,"kernel_active") for r in phys],
+                   color=[GREEN if r["evidence"]=="QUALIFIED_PHYSICAL_REFERENCE" else GRAY for r in phys])
+        ax.set(ylabel="Kernel-active share (%)",ylim=(0,100),title="StarSD physical reference window")
+        for bar,row in zip(bars,phys,strict=True):
+            ax.text(bar.get_x()+bar.get_width()/2,bar.get_height()+2,
+                    "Qualified" if row["evidence"].startswith("QUALIFIED") else "Diagnostic",
+                    ha="center",fontsize=8)
+        save(fig,out,"19_star_draft_activity",
+             "The window uses a host NVTX interval on each process and a union of physical kernels. "
+             "It does not mean the GPU transfer engines or the runtime were idle.")
+
+    online=table(external/"external_baseline_online_results.csv")
+    index={(r.get("role"),r.get("service")):r for r in online
+           if r.get("system")=="SPECTRE" and number(r,"offered",0)>0 and r.get("service")}
+    if all((role,s) in index for role in ("ar","spectre") for s in ("main","secondary")):
+        fig,aa=plt.subplots(1,2,figsize=(8.1,3.4),layout="constrained")
+        for ax,s in zip(aa,("main","secondary"),strict=True):
+            ax.bar(["Two-service AR","SPECTRE"],[number(index[r,s],"slo_goodput") for r in ("ar","spectre")],
+                   color=[GRAY,BLUE])
+            ax.set(ylabel="SLO-goodput (req/s)",title=f"{s.capitalize()} service")
+        fig.suptitle("SPECTRE isolated two-service reference")
+        save(fig,out,"20_spectre_two_service",
+             "Two devices in both reference arms. Plot the main and secondary services separately. "
+             "This is not a matched Qwen3-8B DFlash or EAGLE3 comparison.")
 
 def index(out):
     html=["<!doctype html><meta charset='utf-8'><title>SD-PDV Phase X figures</title>",
@@ -347,6 +420,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("motivation","architecture","headroom","heldout","previous","out"):
         p.add_argument("--"+name,type=Path,required=True)
+    p.add_argument("--external",type=Path)
     a=p.parse_args()
     a.out.mkdir()
     plt.rcParams.update({"axes.spines.right":False,"axes.spines.top":False,"pdf.fonttype":42,"font.size":10})
@@ -354,6 +428,8 @@ def main():
     architecture(a.out,read(a.architecture/"architecture_receipt.json")["outcomes"],
                  table(a.architecture/"architecture_slo_sensitivity.csv"))
     method(a.out,read(a.headroom/"headroom.json"),a.heldout)
+    if a.external:
+        external_figures(a.out,a.external)
     index(a.out)
 
 

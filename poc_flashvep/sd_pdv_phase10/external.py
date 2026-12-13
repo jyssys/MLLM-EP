@@ -175,6 +175,7 @@ def main():
     p.add_argument("--eager",action="store_true")
     p.add_argument("--in-process",action="store_true")
     p.add_argument("--role",choices=("mine","ar","sd"),default="mine")
+    p.add_argument("--engine-timeout",type=int,default=900)
     p.add_argument("--star-ar",choices=("same-target","hf"),default="same-target")
     p.add_argument("--profile-window",action="store_true")
     a=p.parse_args()
@@ -227,7 +228,7 @@ def main():
                 child=launch("engine",args,devices,numeric=True,extra=dict(
                     VLLM_USE_V1="0",VLLM_PLUGINS="" if a.role=="ar" else "minedraft",
                     VLLM_WORKER_MULTIPROC_METHOD="spawn"))
-                state=child.wait(timeout=900)
+                state=child.wait(timeout=a.engine_timeout)
                 if state!=0:
                     raise RuntimeError(f"MineDraft engine exit {state}.")
             else:

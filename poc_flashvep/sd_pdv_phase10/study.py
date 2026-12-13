@@ -140,6 +140,8 @@ def main():
     write(predictions_file,predictions,compact=True)
     hold=a.out/"selection_lock.json"
     write(hold, dict(sealed_epoch=time(),source_sha256=source_manifest(),arms=arms,
+        fit_source_sha256={name:digest(Path(__file__).parent/name)
+                           for name in ("study.py","optimizer.py","records.py","correctness.py","inputs.py")},
         case_manifest_sha256=digest(a.cases),predictions_sha256=digest(predictions_file),
         model_parameters_sha256=digest(model_parameters),
         history_sha256={s:digest(a.history/f"history_{s}.json") for s in "ABC"},

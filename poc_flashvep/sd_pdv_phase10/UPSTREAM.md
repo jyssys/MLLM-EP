@@ -13,3 +13,37 @@ A smoke test or a mechanism port does not satisfy that gate. StarSD upstream
 source lacks a recorded redistribution license at this pin. Do not add it
 to the release. The raw archive records configurations and compatibility
 changes for independent reproduction.
+
+## Harness boundaries
+
+- **MineDraft.** Use the original plugin and an isolated vLLM 0.9.2 V0
+  environment. Pass one extra physical device for Draft. The first TP2
+  start enabled both TETRIS and parallel Draft/Verify in the log. It failed
+  during Target KV allocation before serving. The next start sets a smaller
+  explicit KV block count. A start flag is not evidence that TETRIS ran
+  on a completed request.
+- **StarSD.** Use the released Vicuna/EAGLE path. The raw compatibility
+  patch only locates cached model and tokenizer files. A Target instance
+  serves one sequence at a time. The inference loop dequeues a client
+  task and invokes that client's Draft work before it dequeues another
+  task. A shared process is not a merged Draft batch. The original
+  depth change remains active. The harness compares full returned tokens
+  with the same Target's autoregressive kernels. The first start used a
+  separate Hugging Face AR diagnostic.
+- **SwiftSpec.** The local Python 3.10, PyTorch 2.5.1+cu124, and
+  FlashAttention 2.7.3 environment uses the host CUDA 12.8 toolchain.
+  The public Git tree does not include a CUTLASS gitlink at the declared
+  path. The compatibility build pins CUTLASS v3.8.0 at
+  `afa1772203677c5118fcd82537a9c8fefbcc7008`. The raw patch records
+  the include path, half overload, and initializer diagnostic fixes.
+  The reference uses the public DeepSeek-Coder 6.7B and 1.3B checkpoints
+  with the official AWQ calibration and independent TP conversion.
+  It uses MT-Bench questions from EAGLE at
+  `cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b`. This is a scoped
+  single-query reference, not a reproduction of the paper's 33B or
+  70B scale results or a sustained multi-user service.
+- **SPECTRE.** Use the pinned PR head, Python 3.10, PyTorch 2.9.1+cu128,
+  and the local ZeroMQ C++ extension. The two-service harness sends
+  independent arrival streams to the main Target and the secondary
+  service. Its two-GPU AR arm also runs both services. Do not ignore
+  the secondary service in throughput or GPU accounting.

@@ -139,6 +139,8 @@ def main():
     children=[]
     invocations=[]
     env=os.environ|{"HF_HUB_OFFLINE":"1","OMP_NUM_THREADS":"2","PYTHONUNBUFFERED":"1",
+                    "PATH":str(a.python.parent)+":"+os.environ["PATH"],
+                    "CUDA_HOME":"/usr/local/cuda-12.8",
                     "LD_LIBRARY_PATH":str(a.libdir)+":"+os.environ.get("LD_LIBRARY_PATH","")}
     with ExitStack() as st:
         def launch(role,g,model,tp,port):
@@ -171,6 +173,8 @@ def main():
                      for name in ("main","secondary")}
             write(a.out/"reference_result.json",result|dict(services=reports,role=a.role,gpus=gpus,
                 settings={"target":TARGET_REPO,"draft":DRAFTS["draft_model"],
+                          "seed":a.seed,"cap":a.cap,"main_qps":a.qps,"secondary_qps":a.secondary_qps,
+                          "main_requests":a.n,"graph_enabled":not a.eager,
                           "scope":"REFERENCE_ONLY, separate runtime and SD algorithm"}))
             print(reports,flush=True)
         finally:
