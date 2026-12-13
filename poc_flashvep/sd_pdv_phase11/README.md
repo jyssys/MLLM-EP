@@ -35,5 +35,8 @@ separately qualified KV and D/V observations. Use `profiles` for class and
 K summaries after serving analysis. Use `legacy_controls` for the Phase X
 policy replay on the homogeneous development candidates. Use `startup` for
 worker-reported graph and KV initialization times. Use `plotting` for PNG/PDF.
+Pass `--phase8-tables` with the archived Phase VIII `tables_final/` directory
+to update the load panel of the multi-factor figure. This step preserves
+the Phase VIII source files and records their hashes.
 `release` writes the GPU ledger and raw SHA-256 inventory. It verifies
 checkout preservation and eight-GPU fresh generation before publication.

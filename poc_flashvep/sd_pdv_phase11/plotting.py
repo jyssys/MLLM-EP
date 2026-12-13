@@ -14,6 +14,8 @@ from matplotlib.patches import FancyBboxPatch
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 import numpy as np
 
+from ..sd_pdv_phase7.common import digest, read, write as write_json
+from ..sd_pdv_phase8 import plotting as phase8
 from ..sd_pdv_phase10.motivation import load_csv, valid
 from .motivation import QPS
 
@@ -149,6 +151,76 @@ def component_figure(rows,out):
           "Do not interpret the values as a paired decomposition or a causal comparison.")
 
 
+def updated_motivation(natural, reference, out):
+    """Reuse qualified Phase VIII evidence and replace just the load panel."""
+    archive=reference/"results.json"
+    selected=reference/"representative_workload_selection.json"
+    data=read(archive)
+    rows=data["estimates"]
+    bank=dict(
+        input=[r|dict(input_k=r["input_tokens"]/1024) for r in rows
+               if r["run"].startswith("sweep_in_") and r["output_tokens"]==512
+               and r["input_tokens"]],
+        output=[r for r in rows if r["run"].startswith("sweep_out_")
+                and r["input_tokens"]==8192],
+        acceptance=[r|dict(acceptance_percent=100*r["remote_acceptance_mean"])
+                    for r in data["acceptance"] if r["run"]=="sweep_in_i8k"
+                    and r["unique_documents"]>=4 and r.get("remote_acceptance_mean") is not None],
+        k=[r for r in phase8.k_contracts([r for r in rows if r["run"].startswith("sweep_k_")])
+           if r["method"]=="dflash"])
+    fig,ax=plt.subplots(2,3,figsize=(13.8,7.7),layout="constrained")
+    for at,key,field,label,grid,title in (
+            (ax[0,0],"input","input_k","Input tokens (Ki)",[1,4,8,16,32],
+             "(a) Input length • DFlash K15, 512 output"),
+            (ax[0,1],"output","output_tokens","Output tokens",[64,128,256,512,1024],
+             "(b) Output length • DFlash K15, 8K input"),
+            (ax[1,0],"acceptance","acceptance_percent","Draft acceptance (%)",[],
+             "(d) Acceptance • DFlash K15, 8K/512"),
+            (ax[1,1],"k","k","Speculation length K",[7,15],
+             "(e) Speculation length • DFlash, 8K/512")):
+        rate=phase8.aspect(bank[key],"qps")
+        suffix=f", {rate:g} QPS" if rate is not None else ""
+        phase8.curve(at,bank[key],field,label,expected=grid,
+                     note=title+suffix+"\nPhase VIII, 2 GPU",legend=False,
+                     styles="None" if key=="acceptance" else "-")
+    case=read(selected)["displayed_case"]
+    rep=next((r for r in rows if r["run"]==case),None)
+    phase8.two_bars(ax[1,2],rep)
+    ax[1,2].set_title("(f) Held-out representative • Phase VIII, 2 GPU"+
+                     ("\n"+phase8.case_label(rep) if rep else ""),fontsize=8,wrap=True)
+    at=ax[0,2]
+    points=[r for r in natural if r["axis"]=="NATURAL_3GPU" and valid(r)
+            and r["source_phase"]=="XI"]
+    grid=range(1,7)
+    for key,interval,col in (("mean_kv_ms","kv_exposed_ci95_ms",phase8.BLUE),
+                             ("mean_recurrent_ms","dv_remote_boundary_ci95_ms",phase8.RED)):
+        xy={f(r,"qps"):f(r,key) for r in points}
+        at.plot(grid,[xy.get(q,np.nan) for q in grid],color=col)
+        for r in points:
+            y=f(r,key)
+            c=ci(r,interval)
+            error=[[max(0,y-c[0])],[max(0,c[1]-y)]] if c else None
+            at.errorbar(f(r,"qps"),y,yerr=error,fmt="o",color=col,ms=4.7,capsize=2.5)
+    at.set(title="(c) Load • DFlash K15, LongBench Natural EOS\nPhase XI, 3 GPU",
+           xlabel="Offered QPS (requests/s)",ylabel=phase8.Y,xticks=list(grid),ylim=(0,None))
+    at.title.set_fontsize(9)
+    for at in ax.flat:
+        format_ax(at)
+    handles=[Line2D([],[],c=co,lw=1.8,marker="o",label=label) for co,label in
+             ((phase8.BLUE,"Exposed KV handoff"),(phase8.RED,"Recurrent D/V boundary"))]
+    fig.legend(handles=handles,loc="outside lower center",ncol=2,frameon=False)
+    fig.suptitle("Initial KV handoff and recurrent execution boundaries • measured workloads")
+    write(fig,out,"multifactor_motivation_update",
+          "Panels a, b, d, e and f reuse Phase VIII qualified 2-GPU measurements. "
+          "Panel c uses qualified joint Phase XI 3-GPU captures; missing loads are blank. "
+          "The acceptance panel uses qualified bins of the Phase VIII 8K input anchor with "
+          "at least four unique documents per bin. This comparison is observational. "
+          "Panels use different workloads and are not one dose-response series. "
+          "D/V boundary is not a measure of remote-only cost.")
+    write_json(out/"multifactor_reference_sources.json",{
+        str(x):digest(x) for x in (archive,selected)})
+
+
 def serving(rows,out,*,extra=False):
     cohorts=defaultdict(list)
     for r in rows:
@@ -220,7 +292,7 @@ def serving(rows,out,*,extra=False):
         handles=[Line2D([],[],c=STYLE[s][0],marker=STYLE[s][1],label=STYLE[s][2])
                  for s,v in groups.items() if v]
         handles += [Line2D([],[],c="#555",marker="o",mfc="white",ls="none",label="Short held-out"),
-                    Line2D([],[],c="#333",marker="x",ls="none",label="Sustained SLO-infeasible")]
+                    Line2D([],[],c="#333",marker="x",ls="none",label="Sustained ineligible")]
         fig.legend(handles=handles,loc="outside lower center",ncol=min(4,len(handles)),
                    fontsize=8,frameon=False)
         fig.suptitle(f"Fixed deployment across load • {WORK.get(w,w)} • {m.upper()}, {b} GPU")
@@ -326,12 +398,14 @@ def routes(evidence,workers,out):
     paired=[r for r in evidence if r.get("system") in {"H8","H9"} and
             all(r.get(k)==ref.get(k) for k in ("workload","method","budget","qps","repeat","protocol"))]
     assigned=defaultdict(int)
+    per_worker=defaultdict(list)
     for r in workers:
         if r.get("role")!="d" or r.get("workload")!="mix" or f(r,"qps")!=f(ref,"qps"):
             continue
         for arm in paired:
             if r["run"]==arm["run"]:
                 assigned[arm["system"],r["cls"],r["k"]]+=int(r["assigned"])
+                per_worker[arm["system"],int(r["gpu"]),int(r["k"])].append(r)
     if not assigned:
         return
     classes=sorted({x[1] for x in assigned})
@@ -354,6 +428,31 @@ def routes(evidence,workers,out):
     write(fig,out,"observed_mixed_class_to_k",
           "Labels give assigned requests. Color shows within-class share. This is realized routing, not a "
           "counterfactual estimate of the best K for each class.")
+    if len(names)<2 or not per_worker:
+        return
+    lanes=sorted({(g,k) for _,g,k in per_worker})
+    fig,axs=plt.subplots(1,2,figsize=(7.55,3.5),layout="constrained")
+    xx=np.arange(len(lanes))
+    for i,name in enumerate(names):
+        batches=[per_worker[name,g,k] for g,k in lanes]
+        counts=[sum(int(r["assigned"]) for r in group) for group in batches]
+        means=[sum(int(r["assigned"])*f(r,"avg_active_before") for r in g)/n if n else np.nan
+               for g,n in zip(batches,counts,strict=True)]
+        offsets=xx+(i-(len(names)-1)/2)*.35
+        axs[0].bar(offsets,100*np.asarray(counts)/sum(counts),width=.34,
+                   color=STYLE[name][0],label=STYLE[name][2])
+        axs[1].bar(offsets,means,width=.34,color=STYLE[name][0])
+    for at,yl in zip(axs,("Share of DV assignments (%)","Mean active before assignment"),
+                     strict=True):
+        at.set_xticks(xx,[f"GPU {g}\nK{k}" for g,k in lanes])
+        at.set(ylabel=yl)
+        format_ax(at)
+    handles,labels=axs[0].get_legend_handles_labels()
+    fig.legend(handles,labels,loc="outside lower center",ncol=2,frameon=False,fontsize=8)
+    fig.suptitle(f"Observed DV routing load • mixed interactive, {ref['budget']} GPU, QPS {ref['qps']}")
+    write(fig,out,"observed_mixed_per_worker_load",
+          "Denominators are routed requests. Active counts are observed when routing selects that worker. "
+          "These counts are not GPU kernel utilization or a causal estimate of pool fragmentation.")
 
 
 def feedback_timeline(rows,out):
@@ -443,10 +542,14 @@ def main():
     for n in ("motivation","serving","out"):
         p.add_argument("--"+n,type=Path,required=True)
     p.add_argument("--components",type=Path)
+    p.add_argument("--phase8-tables",type=Path)
     a=p.parse_args()
     a.out.mkdir()
     method_overview(a.out)
-    physical(load_csv(a.motivation/"qps_overhead_sweep.csv"),a.out)
+    physical_rows=load_csv(a.motivation/"qps_overhead_sweep.csv")
+    physical(physical_rows,a.out)
+    if a.phase8_tables:
+        updated_motivation(physical_rows,a.phase8_tables,a.out)
     if a.components:
         component_figure(load_csv(a.components/"independent_components.csv"),a.out)
     actual=load_csv(a.serving/"main_qps_sweep.csv")

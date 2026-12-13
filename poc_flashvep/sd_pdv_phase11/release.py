@@ -98,7 +98,7 @@ def publish(public, roots, figures):
     dest=public/"figures"
     dest.mkdir()
     for f in sorted(figures.iterdir()):
-        if f.suffix in {".png",".pdf",".txt"}:
+        if f.suffix in {".png",".pdf",".txt"} or f.name=="multifactor_reference_sources.json":
             copy2(f,dest/f.name)
     entries=[f for f in sorted(public.rglob("*")) if f.is_file()]
     write(public/"artifact_inventory.json",dict(
