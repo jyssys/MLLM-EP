@@ -40,6 +40,11 @@ changes for independent reproduction.
   the include path, half overload, and initializer diagnostic fixes.
   The reference uses the public DeepSeek-Coder 6.7B and 1.3B checkpoints
   with the official AWQ calibration and independent TP conversion.
+  The CPU import check hid all CUDA devices. FastChat's local MT-Bench
+  loader imports its optional judge clients. The isolated environment
+  uses `anthropic==0.31.2` and `distro==1.9.0` to resolve that import.
+  The wrapper keeps the official script directory on the search path.
+  It does not call an online judge or change the speculative model.
   It uses MT-Bench questions from EAGLE at
   `cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b`. This is a scoped
   single-query reference, not a reproduction of the paper's 33B or

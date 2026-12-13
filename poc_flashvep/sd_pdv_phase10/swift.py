@@ -105,6 +105,7 @@ def main():
         write(a.out/"reference_invocation.json",dict(
             commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=tree,text=True).strip(),
             source_sha256=digest(Path(__file__)),upstream_patch_sha256=sha256(changed).hexdigest(),
+            launcher_sha256=digest(Path(__file__).with_name("swift_worker.py")),
             dataset_sha256=digest(a.dataset),target_config_sha256=digest(a.target/"config.json"),
             draft_config_sha256=digest(a.draft/"config.json"),commands=commands))
 
