@@ -19,6 +19,8 @@ The archive is `/home/esjung/external/sd-pdv-phase11-20261214`.
 Use `launch` with the registered plans in `plans/`. The `stage`
 entry point makes the input-time selection lock after its
 correctness prerequisites finish. It does not use held-out results.
+Use `controller` to detach a CPU-only stage or confirmation from an
+interactive command session. Its receipts are in `controllers/`.
 The `confirm` entry point repeats the pre-declared measured capacity
 bracket with the same deployment and a different arrival seed.
 The `loadaware` entry point uses the nearest development load to select

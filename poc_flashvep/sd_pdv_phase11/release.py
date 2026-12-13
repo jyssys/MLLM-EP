@@ -69,7 +69,7 @@ def assemble(raw, destination, roots, figures):
 def add_inventory(raw,out):
     extra=[]
     wanted=("inputs","accounted","fit*","sealed*","*registry*","*correctness*","motivation*",
-            "serving*","external*","figures*")
+            "serving*","external*","figures*","controllers","decision_receipts")
     for pattern in wanted:
         for item in sorted(raw.glob(pattern)):
             if item.is_dir():
