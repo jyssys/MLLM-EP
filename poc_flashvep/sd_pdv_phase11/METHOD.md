@@ -17,7 +17,10 @@ streaming tails. H9 may prefer a K when the worker queue permits it.
 A growing queue can override that preference. Past accepted tokens
 and actual committed output tokens are different counters.
 
-Use grouped development runs to select each policy and freeze it before
-held-out serving. If the experiment finds no heterogeneous headroom,
+Use matched measured development runs to select each worker composition
+and freeze it before held-out serving. Historical estimates drive online
+routing and a separate offline composition analysis. A fixed-configuration
+curve is not evidence for a history-only deployment selector.
+If the experiment finds no heterogeneous headroom,
 retain the strongest homogeneous result and limit further model changes.
 An offline measured oracle does not represent a deployed selector.

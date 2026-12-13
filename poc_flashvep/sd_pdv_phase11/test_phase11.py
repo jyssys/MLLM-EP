@@ -1,8 +1,11 @@
 """Contract tests for routing, measured headroom, and capacity brackets."""
 
 import unittest
+from json import JSONDecodeError
+from pathlib import Path
+from unittest.mock import patch
 
-from .evaluation import prefill_intervals, table_capacity, tail_ci
+from .evaluation import memory_telemetry, prefill_intervals, table_capacity, tail_ci
 from .events import BufferedSink
 from .routing import Router
 from .selection import POLICIES, choose, points_at, qualified
@@ -26,6 +29,12 @@ class PolicyTests(unittest.TestCase):
         route=Router(self.plan,"cross",{},47)
         seen={(i%2,route.choose(self.row,i)[0].gpu) for i in range(4)}
         self.assertEqual(seen,{(0,2),(0,3),(1,2),(1,3)})
+
+    def test_incomplete_nvml_sidecar_is_not_serving_failure(self):
+        incomplete=JSONDecodeError("Partial read of telemetry","{",1)
+        with patch(memory_telemetry.__module__+".read",side_effect=incomplete):
+            self.assertEqual(memory_telemetry(Path("device_memory.json"),[]),
+                             ({},"HOLD_TELEMETRY_FILE"))
 
     def test_hswa_uses_latency_when_aggregate_capacity_prefers_another_k(self):
         agg=Router(self.plan,"aggregate",self.fit,47)

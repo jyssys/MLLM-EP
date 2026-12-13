@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from itertools import product
+from json import JSONDecodeError
 from pathlib import Path
 import re
 from statistics import median
@@ -95,6 +96,20 @@ def tail_ci(sample, idx, draws=1000):
     tails=[np.quantile(np.concatenate([values[i] for i in block]),.95)
            for block in draws_of_documents]
     return np.quantile(tails,[.025,.975]).tolist()
+
+
+def memory_telemetry(path, rows):
+    """Keep optional NVML telemetry separate from the serving receipt."""
+    try:
+        source=read(path)
+    except FileNotFoundError:
+        return {},"UNMEASURED"
+    except (JSONDecodeError, OSError):
+        # A live worker or an interrupted monitor can leave an incomplete
+        # sidecar. Do not treat that sidecar as a failed serving cohort.
+        return {},"HOLD_TELEMETRY_FILE"
+    use=utilization(source,rows) or {}
+    return use, "SAMPLED_NVML" if use else "NO_ALIGNED_SAMPLES"
 
 
 def scores(file, arm=None, lock_hash=None, *, latency_ci=False):
@@ -209,8 +224,8 @@ def scores(file, arm=None, lock_hash=None, *, latency_ci=False):
               dv_queue_peak=stage_queue.get("d",{}).get("peak"),
               dv_queue_slope_req_s=stage_queue.get("d",{}).get("slope_req_s"),
               incomplete_queue_samples=skipped)
-    mem=file.with_name("device_memory.json")
-    use=(utilization(read(mem),r["rows"]) or {}) if mem.is_file() else {}
+    use,mem_evidence=memory_telemetry(file.with_name("device_memory.json"),r["rows"])
+    tp.update(memory_evidence=mem_evidence)
     roles_by_gpu={}
     for s in roles:
         for g in s.get("target_physical_gpus",[s["gpu"]]):
@@ -227,12 +242,14 @@ def scores(file, arm=None, lock_hash=None, *, latency_ci=False):
              avg_active_before=float(np.mean([x["routing"]["active_before"] for x in xx])),
              observed_throughput_tok_s=sum(x["output"] for x in yy)/seconds,
              resource_scope="Native HTTP routing and sampled NVML. Not kernel-active time.",
+             memory_evidence=mem_evidence,
              memory=use.get(str(gpu)) or use.get(gpu))|speculate(xx))
     for gpu,usage in sorted(use.items()):
         if int(gpu) not in {k[0] for k in pools}:
             role=roles_by_gpu.get(int(gpu),"unattributed")
             worker.append(dict(run=path.name,workload=workload,qps=qps,gpu=gpu,role=role,
-                               resource_scope="Sampled NVML. Not kernel-active time.",memory=usage))
+                               resource_scope="Sampled NVML. Not kernel-active time.",
+                               memory_evidence=mem_evidence,memory=usage))
     feed=[dict(run=path.name,workload=workload,qps=qps)|x for x in r.get("routing_feedback",[])]
     return tp, detail, worker, feed
 
