@@ -177,6 +177,11 @@ def main():
                        [provenance(r,a.previous) for r in old_points])
     csv_write(a.out/"qps_overhead_sweep.csv",points)
     csv_write(a.out/"physical_trial_status.csv",trials)
+    recorded={r["run"] for r in trials}
+    companion=[r|dict(evidence="CLEAN_BATCH_INVARIANT_COMPANION",
+        scope="Conventional joint SLO. A short queue screen does not establish sustained capacity.")
+        for r in measurements if r["run"] in recorded and r["part"] in (0,2)]
+    csv_write(a.out/"qps_clean_serving_companion.csv",companion or [{"evidence":"UNMEASURED"}])
     csv_write(a.out/"communication_requests.csv",
               [r|dict(source_phase="VIII") for r in old_req if r["run"] in old_runs]
               +[r|dict(source_phase="X") for r in requests])

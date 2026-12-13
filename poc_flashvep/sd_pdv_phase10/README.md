@@ -35,6 +35,7 @@ Use a new output directory when repeating an analysis.
 | `plotting` | Qualified figures in PNG and vector PDF, with captions and an HTML index. |
 | `release` | GPU reservations, reproduction arguments, source checksums, and checkout preservation. |
 | `bundle` | Rebuild the Phase X tables and figures without launching a GPU run. |
+| `publish` | Export prompt-free aggregate tables and figures from the analysis bundle. |
 
 The external harnesses use `external`, `spectre`, and `swift`. Do not start
 them outside a registered GPU lease. Their model, precision, transport, and

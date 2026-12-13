@@ -215,7 +215,7 @@ def sensitivity(arms):
         caps=np.asarray([u[1] for u in rows])
         complete=np.asarray([u[6] for u in rows],dtype=bool)
         seconds=r["summary"]["first_arrival_to_drain_s"]
-        for head,tail,gap in product((1000,2000,5000),(10,20,33),(100,150)):
+        for head,tail,gap in product((500,1000,2000,5000),(5,10,20,33),(50,100,150)):
             slo=SLO(ttft_ms=head,tpot_ms=tail,burst_ms=gap)
             n=int(slo.pass_vector(values,caps,complete).sum())
             x=n/len(rows)
