@@ -98,6 +98,28 @@ def covered_request_check(path):
     return stats
 
 
+def streaming_observer(path):
+    """Keep the burst diagnostic separate from the pinned physical gate."""
+    data=read(path)
+    for arm in ("local","remote"):
+        middle=Path(data[arm]["source"])
+        base=middle.name.removesuffix("_1.json")
+        files=[middle.with_name(f"{base}_{i}.json") for i in range(3)]
+        if not all(x.is_file() for x in files):
+            continue
+        rows=[(read(f).get("summary") or {}).get("request_burst_p95_ms") for f in files]
+        if not all(r and r.get("p95") and r["p95"]>0 for r in rows):
+            continue
+        a,b,c=(r["p95"] for r in rows)
+        baseline=(a+c)/2
+        drift=abs(a-c)/baseline
+        change=b/baseline-1
+        yield dict(run=path.stem,arm=arm,source=str(middle),before_p95_ms=a,profile_p95_ms=b,
+                   after_p95_ms=c,clean_drift=drift,profile_relative_change=change,
+                   burst_guard_met=max(drift,abs(change))<=.05,
+                   scope="ADDITIONAL_BURST_DIAGNOSTIC_NOT_A_PHASE_VIII_PHYSICAL_GATE")
+
+
 def paired_axis(new, prior):
     points=[]
     for stage, collection in (("VIII",prior),("X",new)):
@@ -188,6 +210,8 @@ def main():
     csv_write(a.out/"physical_edge_pairs.csv",edges or [{"evidence":"UNMEASURED"}])
     window=[r for obs in sorted(a.accounted.glob("physical_*.json")) for r in covered_request_check(obs)]
     csv_write(a.out/"observer_covered_requests.csv",window or [{"evidence":"UNMEASURED"}])
+    burst=[r for obs in sorted(a.accounted.glob("physical_*.json")) for r in streaming_observer(obs)]
+    csv_write(a.out/"streaming_observer_diagnostic.csv",burst or [{"evidence":"UNMEASURED"}])
     write(a.out/"qps_qualification_receipts.json",dict(new=qual,new_accuracy=exact,trials=trials,
            old_release_sha256={str(f):digest(f) for f in files},
            accounting_receipt=digest(a.accounted/"analysis_receipt.json")

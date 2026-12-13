@@ -15,6 +15,9 @@ TABLES={
         "mean_recurrent_ms kv_exposed_ci95_ms dv_remote_boundary_ci95_ms "
         "ratio_mean_boundary_to_kv ratio_mean_ci95 remote_rounds_mean "
         "dv_boundary_ms_per_observed_cycle observed_physical_cycle_total"),
+    "motivation/streaming_observer_diagnostic.csv":(
+        "run arm before_p95_ms profile_p95_ms after_p95_ms clean_drift "
+        "profile_relative_change burst_guard_met scope"),
     "architecture/architecture_tradeoff.csv":(
         "method k budget workload qps width pd_layout evidence ttft_ratio tpot_ratio "
         "practical_quadrant agg_ttft_p95_ms pd_ttft_p95_ms agg_tpot_p95_ms pd_tpot_p95_ms "

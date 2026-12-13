@@ -20,3 +20,8 @@ cycle, or both. The decomposition is an identity, not causal attribution.
 Report GPU idleness as a conditional fraction with its denominator.
 Reserve the term kernel-active for trace evidence. A sampled NVML
 utilization measure is not a kernel-active fraction.
+
+The pinned Phase VIII physical observer gate uses TTFT, TPOT, and E2E p95,
+plus committed-token throughput. Separately record Clean/Profile/Clean
+changes in the p95 across requests of their positive burst-gap p95.
+Passing the physical gate does not qualify an altered streaming tail.

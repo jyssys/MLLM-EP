@@ -8,6 +8,14 @@ import sys
 from ..sd_pdv_phase7.common import digest, read, write
 
 
+def export_correctness(out, joined=None):
+    gates=joined if joined is not None else read(out/"qualification_receipts.json")
+    write(out/"correctness_receipts.json",dict(
+        native=gates["native_correctness"],tensor_parallel=gates["tp_correctness"],
+        physical_target_ar=gates["physical"]["new_accuracy"],
+        frozen_evaluation_lock_hashes=gates["holdout_locks"]))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("raw","phase7","phase8","phase9","historical","out"):
@@ -45,6 +53,7 @@ def main():
         tp_correctness=read(a.out/"external"/"tp_correctness_receipts.json"),
         holdout_locks={x.name:digest(x/"selection_lock.json") for x in locks})
     write(a.out/"qualification_receipts.json",joined)
+    export_correctness(a.out,joined)
     write(a.out/"analysis_commands.json",ledger)
 
 

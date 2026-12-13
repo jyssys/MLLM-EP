@@ -456,17 +456,17 @@ def fixed_k_confirmations(out, heldout):
     keys=[k for k in labels if k in groups]
     if not keys:
         return
-    fig,axes=plt.subplots(2,len(keys),figsize=(3.8*len(keys),6.0),
+    fig,axes=plt.subplots(3,len(keys),figsize=(3.8*len(keys),7.8),
                          squeeze=False,layout="constrained")
     for i,k in enumerate(keys):
         rows=groups[k]
-        a,b=axes[:,i]
+        a,b,c=axes[:,i]
         ticks=sorted({int(r["repeat"]) for r in rows})
         ks=sorted({int(r["k"]) for r in rows})
         for j,v in enumerate(ks):
             arms=sorted([r for r in rows if int(r["k"])==v],key=lambda r:int(r["repeat"]))
             x=[int(r["repeat"])+(.1 if j else -.1) for r in arms]
-            for ax,metric,factor in ((a,"attainment",100),(b,"tpot_ms_p95",1)):
+            for ax,metric,factor in ((a,"attainment",100),(b,"tpot_ms_p95",1),(c,"ttft_ms_p95",1)):
                 ax.scatter(x,[factor*number(r,metric) for r in arms],color=(BLUE,RED)[j],
                            marker=("o","s")[j],label=f"K{v}",zorder=3)
                 ax.set_xticks(ticks,["Initial" if t==1 else f"Repeat {t-1}" for t in ticks])
@@ -475,10 +475,12 @@ def fixed_k_confirmations(out, heldout):
         a.set(title=labels[k],ylabel="Joint attainment (%)",ylim=(max(0,floor),101))
         a.legend(frameon=False,fontsize=8,loc="lower right")
         b.set(ylabel="TPOT p95 (ms/token)")
+        c.set(ylabel="TTFT p95 (ms)")
     fig.suptitle("Fixed-K contrasts at the same P/DV allocation")
     save(fig,out,"23_fixed_k_replication",
          "Each marker is a separate server start. Within a start pair, requests and scheduled arrivals match. "
          "Repeats use the initial held-out document bank with new arrival seeds. "
+         "The p95 contrasts do not indicate the sign of the paired mean. "
          "Post-discovery runs test fixed candidates; they do not change the scored selector decisions.")
 
 

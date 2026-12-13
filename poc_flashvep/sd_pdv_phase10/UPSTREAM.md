@@ -54,6 +54,8 @@ changes for independent reproduction.
   inference command used only one width per depth and omitted the root.
   The final reference uses the upstream width rule and reuses the
   checksummed TP2 Target and TP1 Draft rank files.
+  The Draft rank completes graph capture and then exits with SIGSEGV.
+  No query record or comparable serving measurement is available.
   It does not call an online judge or change the speculative model.
   It uses MT-Bench questions from EAGLE at
   `cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b`. This is a scoped
