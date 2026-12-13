@@ -18,6 +18,11 @@ from .optimizer import decision_key
 from .records import aggregate_result,cohort
 
 
+def slo_fields(contract):
+    return dict(slo_ttft_ms=contract.ttft_ms,slo_tpot_ms_per_token=contract.tpot_ms,
+                slo_positive_burst_p95_ms=contract.burst_ms,slo_minimum_attainment=contract.minimum)
+
+
 def verify(raw, lock_path, lock, arm, case):
     out=raw/"runs"/arm["name"]
     receipt=out.with_suffix(".phase10.json")
@@ -41,7 +46,8 @@ def verify(raw, lock_path, lock, arm, case):
     drift=max(abs((r[4]-rows[0][4])-a) for r,a in zip(rows,c["arrival_schedule"],strict=True))
     if drift>2e-6:
         raise ValueError(f"The matched arrival trace changed: {arm['name']}")
-    scores=aggregate_result(r,SLO(**c["slo"]))
+    contract=SLO(**c["slo"])
+    scores=aggregate_result(r,contract)|slo_fields(contract)
     q=r["elapsed_queue"]
     scores.update({key:q.get(key) for key in (
         "arrival_window_s","queue_growth_req_s","queue_screen_pass","mean_outstanding",
@@ -90,6 +96,7 @@ def analyze(rows, cases):
     deltas=[]
     for label,pred in cases.items():
         c=pred["case"]
+        scope=slo_fields(SLO(**c["slo"]))
         grouped=score_groups(by_case[label],c)
         matching=[r for r in grouped.values() if r["eligible"] and r["complete_repeats"]]
         best=max(matching,key=lambda v:(v["goodput"],-v["tpot_ms_p95"]),default=None)
@@ -109,10 +116,10 @@ def analyze(rows, cases):
                 data={f"actual_{x}":observation.get(x) for x in (
                     "goodput","attainment","ttft_ms_p95","tpot_ms_p95","e2e_ms_p95",
                     "request_burst_p95_ms_p95","complete_repeats","eligible")}
-                predictions.append(r|data|dict(case=label,policy=name,rank=rank,
+                predictions.append(r|data|scope|dict(case=label,policy=name,rank=rank,
                     selected=(r["k"],r["layout"])==k,regime="FROZEN_PREDICTION_VS_MEASUREMENT"))
             if picked:
-                choices.append(picked|actual|{"policy":name,"case":label,"status":policy["status"],
+                choices.append(picked|actual|scope|{"policy":name,"case":label,"status":policy["status"],
                     "actual_scope":"LOCKED_HELDOUT_ONLINE" if actual else "NOT_RUN",
                     "oracle_goodput":best["goodput"] if best else None,
                     "oracle_k":best["k"] if best else None,"oracle_layout":best["layout"] if best else None,
@@ -280,9 +287,9 @@ def replication_manifest(raw,manifest):
         if r["same_gpu_set"]!=plan["gpus"] or r["k"]!=fixed["k"]:
             raise ValueError("The runtime did not use its fixed physical configuration.")
         later[run["repeat"]].append(r)
-        output.append(aggregate_result(r,contract)|key|dict(evidence="MEASURED_FIXED_CHOICES"))
+        output.append(aggregate_result(r,contract)|slo_fields(contract)|key|dict(evidence="MEASURED_FIXED_CHOICES"))
     for r in original.values():
-        output.append(aggregate_result(r,contract)|dict(name=r["name"],repeat=1,
+        output.append(aggregate_result(r,contract)|slo_fields(contract)|dict(name=r["name"],repeat=1,
             frozen_case=plan["case"],evidence="ORIGINAL_FROZEN_SINGLE_START",
             scope="INITIAL_HELDOUT_DISCOVERY"))
     for rs in later.values():

@@ -27,6 +27,7 @@ TABLES={
     "heldout/method_ablation.csv":(
         "case policy status k layout budget starts complete_repeats eligible predicted_attainment "
         "predicted_goodput attainment attaining offered goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 "
+        "slo_ttft_ms slo_tpot_ms_per_token slo_positive_burst_p95_ms slo_minimum_attainment "
         "request_burst_p95_ms_p95 tok_s oracle_near oracle_regret actual_scope"),
     "heldout/incremental_method.csv":(
         "case c7 c8 identical_arm complete_repeats c7_feasible c8_feasible "
@@ -34,7 +35,8 @@ TABLES={
         "e2e_p95_change throughput_change latency_throughput_guard"),
     "heldout/joint_k_replication.csv":(
         "frozen_case repeat layout k evidence scope offered attaining attainment "
-        "goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 tok_s"),
+        "goodput ttft_ms_p95 tpot_ms_p95 e2e_ms_p95 tok_s "
+        "slo_ttft_ms slo_tpot_ms_per_token slo_positive_burst_p95_ms slo_minimum_attainment"),
     "external/external_baseline_reproduction.csv":(
         "system run evidence correctness_status exit_status actual_gpus offered completed "
         "ar_exact ar_checked matched_requests exact normal_output_pairs first_token_divergences "

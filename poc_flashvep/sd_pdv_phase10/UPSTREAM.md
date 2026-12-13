@@ -44,6 +44,9 @@ changes for independent reproduction.
   loader imports its optional judge clients. The isolated environment
   uses `anthropic==0.31.2` and `distro==1.9.0` to resolve that import.
   The wrapper keeps the official script directory on the search path.
+  The first TP conversion stopped at an unused `StreamGenerator` import.
+  The repository does not contain the imported module. The compatibility
+  retry removes that import, not any conversion or inference operation.
   It does not call an online judge or change the speculative model.
   It uses MT-Bench questions from EAGLE at
   `cb7e0841fe0c206c6ed74a197ad5e2a1f13f5a2b`. This is a scoped
