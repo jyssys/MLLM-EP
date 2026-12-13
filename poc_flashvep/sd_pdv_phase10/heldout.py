@@ -230,9 +230,11 @@ def sensitivity(arms):
 
 def replication(raw):
     """Report post-discovery, fixed-choice checks outside the selector score."""
-    manifest=raw/"g4_generation_replication.json"
-    if not manifest.is_file():
-        return []
+    return [row for name in ("g4_generation_replication.json","eagle_sustained_replication.json")
+            if (manifest:=raw/name).is_file() for row in replication_manifest(raw,manifest)]
+
+
+def replication_manifest(raw,manifest):
     plan=read(manifest)
     seal=Path(plan["seal"])
     if digest(seal)!=plan["seal_sha256"]:
