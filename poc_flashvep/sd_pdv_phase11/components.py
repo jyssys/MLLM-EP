@@ -60,24 +60,29 @@ def host_kv(raw,refs):
             yield dict(run=root.name,component="KV",evidence="HOLD_MEASUREMENT",error=str(exc)),[]
 
 
+def remote_component(name,source,refs):
+    try:
+        cohort,items,qualification=read_arm(source.parent)
+        check=exact_ar(cohort,refs)
+        rows=[dict(ordinal=i,document=origin(cohort["rows"][i]),ms=row["dv_noncompute_boundary_ms"])
+              for i,(row,_) in sorted(items.items()) if row["dv_noncompute_boundary_ms"] is not None]
+        ok=qualification["phase8_gate"] and check["exact"]==check["offered"]>0
+        return dict(run=name,component="DV",qps=cohort["qps"],source=str(source),
+            source_sha256=digest(source),evidence="QUALIFIED_REMOTE_COMPONENT" if ok else "DIAGNOSTIC",
+            metric="Non-compute D/V transition boundary",observer="physical",
+            observer_gate=qualification,target_ar=check)|estimate(rows),rows
+    except (FileNotFoundError, ValueError, KeyError, TypeError) as exc:
+        return dict(run=name,component="DV",evidence="HOLD_MEASUREMENT",error=str(exc)),[]
+
+
 def remote_boundary(raw,refs):
     for path in sorted((raw/"accounted").glob("physical_lb_*.json")):
         meta=read(path)
-        if meta["qualified"] or not meta["remote"].get("phase8_gate"):
-            continue
-        try:
-            source=Path(meta["remote"]["source"])
-            cohort,items,qualification=read_arm(source.parent)
-            check=exact_ar(cohort,refs)
-            rows=[dict(ordinal=i,document=origin(cohort["rows"][i]),ms=row["dv_noncompute_boundary_ms"])
-                  for i,(row,_) in sorted(items.items()) if row["dv_noncompute_boundary_ms"] is not None]
-            ok=qualification["phase8_gate"] and check["exact"]==check["offered"]>0
-            yield dict(run=path.stem,component="DV",qps=meta["qps"],source=str(source),
-                source_sha256=digest(source),evidence="QUALIFIED_REMOTE_COMPONENT" if ok else "DIAGNOSTIC",
-                metric="Non-compute D/V transition boundary",observer="physical",
-                observer_gate=qualification,target_ar=check)|estimate(rows),rows
-        except (FileNotFoundError, ValueError, KeyError, TypeError) as exc:
-            yield dict(run=path.stem,component="DV",evidence="HOLD_MEASUREMENT",error=str(exc)),[]
+        if not meta["qualified"] and meta["remote"].get("phase8_gate"):
+            yield remote_component(path.stem,Path(meta["remote"]["source"]),refs)
+    for run in sorted((raw/"runs").glob("physical_dv_*")):
+        if run.is_dir():
+            yield remote_component(run.name,run/"2pv_1d"/"00_w6_1.json",refs)
 
 
 def main():
