@@ -21,6 +21,10 @@ of the arrival window. Require achieved rate at least 93% of the
 scheduled rate in that interval. The backlog slope limit is the larger
 of 0.10 requests/s and 5% of the scheduled rate. Use all independent
 starts for a measured QPS point. Report brackets and do not interpolate.
+On LongBench, include the lowest registered load as a sustained point
+for the four full curves. This gives the TP arm the same chance to
+establish a low-load bracket. The additional queue-only arm runs a
+predeclared subset of the same sustained points.
 
 Use exact batch-invariant Greedy output parity against same-TP Target AR.
 Check the AR reference with independent starts. Report any AR instability

@@ -87,7 +87,7 @@ def physical(rows, out):
         if absent:
             ax.text(.99,.98,"Not qualified: "+", ".join(f"{x:g}" for x in absent)+" QPS",
                     color="#555",ha="right",va="top",fontsize=8,transform=ax.transAxes)
-        ax.set(title="Exposed overhead by offered load\n"+title+" • DFlash K15, budget 8192",
+        ax.set(title="Exposed overhead by offered load\n"+title+" • DFlash K15, 8192 batched tokens",
                xlabel="Offered QPS (requests/s)",ylabel="Mean latency per request (ms)",ylim=(0,None))
         if family=="NATURAL_3GPU":
             ax.set_xticks(range(1,7))
@@ -104,11 +104,14 @@ def physical(rows, out):
     qualified=[r for r in rows if r["axis"]=="NATURAL_3GPU" and valid(r)]
     if not qualified:
         return
-    fig,frames=plt.subplots(2,2,figsize=(8,6),layout="constrained")
+    fig,frames=plt.subplots(2,3,figsize=(10.6,5.8),layout="constrained")
     for ax,key,label in zip(frames.flat,("dv_boundary_ms_per_observed_cycle","remote_rounds_mean",
-                                  "ratio_mean_boundary_to_kv","remote_draft_kernel_active_percent"),
+                                  "ratio_mean_boundary_to_kv","remote_draft_kernel_active_percent",
+                                  "remote_admitted_outstanding_at_arrival_mean",
+                                  "remote_observed_remote_outstanding_at_send_mean_mean"),
                            ("D/V boundary (ms per observed cycle)","Speculative rounds per request",
-                            "Mean D/V boundary / mean KV handoff","Draft GPU kernel-active (%)"),strict=True):
+                            "Mean D/V boundary / mean KV handoff","Draft GPU kernel-active (%)",
+                            "Outstanding at request arrival","Remote Draft outstanding at send"),strict=True):
         for r in qualified:
             if np.isfinite(f(r,key)):
                 ax.scatter(f(r,"qps"),f(r,key),s=32,color=RED,
