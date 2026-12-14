@@ -38,5 +38,7 @@ worker-reported graph and KV initialization times. Use `plotting` for PNG/PDF.
 Pass `--phase8-tables` with the archived Phase VIII `tables_final/` directory
 to update the load panel of the multi-factor figure. This step preserves
 the Phase VIII source files and records their hashes.
+Pass `--history` with the output directory from `history_analysis` to plot
+the offline ranking of measured development candidates.
 `release` writes the GPU ledger and raw SHA-256 inventory. It verifies
 checkout preservation and eight-GPU fresh generation before publication.

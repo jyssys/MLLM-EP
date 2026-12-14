@@ -509,6 +509,78 @@ def prefill_response(rows,out):
           "and response handling. It is not Prefill GPU time. Client dispatch time is outside the bars.")
 
 
+def routing_ablation(rows,out):
+    same=[r for r in rows if r.get("protocol")=="A" and r.get("scope")=="SUSTAINED_HELDOUT"
+          and r.get("other") in {"H7","H8"} and r.get("same_worker_k_vector")=="True"
+          and r.get("same_producer_k")=="True" and f(r,"paired_routing_observations")>0]
+    if not same:
+        return
+    fig,axs=plt.subplots(1,2,figsize=(8.2,3.7),sharex=True,layout="constrained")
+    for ax,metric,band,yl in (
+            (axs[0],"paired_goodput_difference_req_s","paired_goodput_difference_ci95_req_s",
+             "HSWA − baseline goodput (requests/s)"),
+            (axs[1],"matched_output_tpot_mean_delta_ms","matched_output_tpot_delta_ci95_ms",
+             "HSWA − baseline mean TPOT (ms/token)")):
+        ax.axhline(0,color="#666",ls=":",lw=1)
+        for r in same:
+            x=100*f(r,"paired_different_k_assignments")/f(r,"paired_routing_observations")
+            y=f(r,metric)
+            if not np.isfinite(y):
+                continue
+            color=STYLE[r["other"]][0]
+            ok=r["ours_feasible"]==r["other_feasible"]=="True"
+            if (c:=ci(r,band)):
+                ax.vlines(x,*c,color=color,alpha=.43)
+            ax.scatter(x,y,s=31,facecolors=color if ok else "white",
+                       edgecolors=color,marker=STYLE[r["other"]][1])
+        ax.set(xlabel="Requests with a different assigned K (%)",ylabel=yl)
+        format_ax(ax)
+    handles=[Line2D([],[],ls="none",color=STYLE[s][0],marker=STYLE[s][1],label=STYLE[s][2])
+             for s in ("H7","H8")]
+    handles.append(Line2D([],[],ls="none",color="#777",marker="o",mfc="white",
+                          label="At least one arm ineligible"))
+    fig.legend(handles=handles,loc="outside lower center",ncol=3,fontsize=8,frameon=False)
+    fig.suptitle("Routing changes and performance • same worker composition, sustained starts")
+    write(fig,out,"routing_ablation_matched_sustained",
+          "Each marker is one matched load and independent start. The TPOT panel uses only "
+          "requests with identical full outputs. Bars give document-bootstrap 95% intervals. "
+          "A different K assignment is not a randomized treatment.")
+
+
+def history_comparison(rows,out):
+    groups=defaultdict(list)
+    for r in rows:
+        if r.get("evidence")=="PREDICTED_DEVELOPMENT_ONLY":
+            groups[r["history"]].append(r)
+    names=[h for h in ("A","B","C","all","A_equal","B_equal","C_equal") if groups.get(h)]
+    if not names:
+        return
+    fig,axs=plt.subplots(1,2,figsize=(8,3.45),layout="constrained")
+    xx=np.arange(len(names))
+    cols=["#476d91" if not h.endswith("_equal") else "#92a9bf" for h in names]
+    labels=[h.replace("_equal","\n40 cohorts").replace("all","A+B+C") for h in names]
+    passing=[[r for r in groups[h] if r.get("actual_development_feasible")=="True"] for h in names]
+    rate=[100*len(ok)/len(groups[h]) for h,ok in zip(names,passing,strict=True)]
+    axs[0].bar(xx,rate,color=cols)
+    for x,h,ys,y in zip(xx,names,passing,rate,strict=True):
+        axs[0].annotate(f"{len(ys)}/{len(groups[h])}",(x,y),xytext=(0,3),
+                        textcoords="offset points",ha="center",fontsize=8)
+    regret=[[100*f(r,"development_regret") for r in ok if np.isfinite(f(r,"development_regret"))]
+            for ok in passing]
+    axs[1].bar(xx,[median(g) if g else np.nan for g in regret],color=cols)
+    for ax,yl in zip(axs,("Eligible choices (% of cells)",
+                          "Median goodput regret of eligible choices (%)"),strict=True):
+        ax.set_xticks(xx,labels,fontsize=7)
+        ax.set(ylabel=yl)
+        format_ax(ax)
+    axs[0].set_ylim(0,112)
+    fig.suptitle("History source comparison • offline ranking of measured development candidates")
+    write(fig,out,"historical_capacity_replay",
+          "Bars are from rankings of available homogeneous development configurations. "
+          "They are not held-out deployment accuracy or measured capacity. Candidate K "
+          "coverage can differ even when sources use the same number of historical cohorts.")
+
+
 def method_overview(out):
     fig,ax=plt.subplots(figsize=(8.3,3.2),layout="constrained")
     ax.set(xlim=(0,1),ylim=(0,1))
@@ -543,6 +615,7 @@ def main():
         p.add_argument("--"+n,type=Path,required=True)
     p.add_argument("--components",type=Path)
     p.add_argument("--phase8-tables",type=Path)
+    p.add_argument("--history",type=Path)
     a=p.parse_args()
     a.out.mkdir()
     method_overview(a.out)
@@ -561,6 +634,9 @@ def main():
     prefill_response(actual,a.out)
     routes(actual,load_csv(a.serving/"worker_utilization.csv"),a.out)
     feedback_timeline(load_csv(a.serving/"routing_feedback.csv"),a.out)
+    routing_ablation(load_csv(a.serving/"method_ablation.csv"),a.out)
+    if a.history:
+        history_comparison(load_csv(a.history/"history_comparison.csv"),a.out)
 
 
 if __name__=="__main__":
