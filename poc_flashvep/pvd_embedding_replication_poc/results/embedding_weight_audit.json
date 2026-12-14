@@ -1,0 +1,409 @@
+{
+  "checkpoints": {
+    "dflash": {
+      "config_sha256": "9834d608c9ca53d5548b415471ae9e8ebc9aab6cedfc2a7af95b6bd097373102",
+      "repo": "z-lab/Qwen3-8B-DFlash-b16",
+      "revision": "9b41424b7109f9c5413454f481b09a82b85333f4",
+      "selected_checkpoint_keys": {}
+    },
+    "eagle3": {
+      "config_sha256": "360aa6861f74205c9b07dede8325b4638464d077c895f438e4ee20f0b2512dd7",
+      "repo": "AngelSlim/Qwen3-8B_eagle3",
+      "revision": "9629dfce7a4a10564dd48d3e5485c3976095653c",
+      "selected_checkpoint_keys": {
+        "d2t": {
+          "dtype": "torch.int64",
+          "shape": [
+            32000
+          ]
+        },
+        "lm_head.weight": {
+          "dtype": "torch.bfloat16",
+          "shape": [
+            32000,
+            4096
+          ]
+        }
+      }
+    },
+    "target": {
+      "config_sha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+      "repo": "Qwen/Qwen3-8B",
+      "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "selected_checkpoint_keys": {
+        "lm_head.weight": {
+          "dtype": "BF16",
+          "shape": [
+            151936,
+            4096
+          ]
+        },
+        "model.embed_tokens.weight": {
+          "dtype": "BF16",
+          "shape": [
+            151936,
+            4096
+          ]
+        }
+      }
+    }
+  },
+  "methods": {
+    "dflash": {
+      "hardware_proof": {
+        "draft": {
+          "cuda_ordinal": 1,
+          "lookup_kernels": {
+            "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)": 1
+          },
+          "proposal_embedding_fusions": {
+            "initial": {
+              "triton_red_fused__to_copy_embedding_rms_norm_0": 1
+            },
+            "recurrent": {
+              "triton_red_fused__to_copy_embedding_rms_norm_0": 1
+            }
+          },
+          "proposal_matches": {
+            "initial": {},
+            "recurrent": {}
+          }
+        },
+        "target": {
+          "cuda_ordinal": 0,
+          "lookup_kernels": {
+            "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)": 1
+          },
+          "proposal_embedding_fusions": {
+            "initial": {},
+            "recurrent": {}
+          },
+          "proposal_matches": {
+            "initial": {},
+            "recurrent": {}
+          }
+        }
+      },
+      "raw_packet_receipt": "/home/esjung/external/pvd-embedding-replication-20261214/runs/dflash_graph_audit/pv_d/packet_fields.jsonl",
+      "raw_pointer_receipt": "/home/esjung/external/pvd-embedding-replication-20261214/runs/dflash_graph_audit/pv_d/runtime_embedding_audit.json",
+      "runtime": {
+        "after_warmup_memory": {
+          "cuda:0": {
+            "allocated": 39764822528,
+            "max_allocated": 40762701312,
+            "reserved": 41406169088
+          },
+          "cuda:1": {
+            "allocated": 8497679872,
+            "max_allocated": 8933706752,
+            "reserved": 9078571008
+          }
+        },
+        "draft_gpu": 1,
+        "draft_has_own_embed_tokens": false,
+        "draft_has_own_lm_head": false,
+        "draft_unique_parameter_bytes": 4586580480,
+        "equal_embedding_weights": true,
+        "equal_lm_heads": true,
+        "equal_lookup_outputs_on_probe_ids": true,
+        "graph_state": {
+          "query_cudagraph_manager": {
+            "graphs": 32,
+            "mode": "FULL_DECODE_ONLY"
+          },
+          "target": {
+            "graphs": 32,
+            "mode": "FULL_AND_PIECEWISE"
+          }
+        },
+        "lookup_checks": {
+          "draft": {
+            "dtype": "torch.bfloat16",
+            "exact_to_local_parameter": true,
+            "input_device": "cuda:1",
+            "output_device": "cuda:1",
+            "per_vector_bytes": 8192,
+            "probe": {
+              "evidence": "DIAGNOSTIC_CUPTI",
+              "kernels": [
+                {
+                  "device_index": 1,
+                  "name": "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)"
+                }
+              ],
+              "trace_file": "draft_local_lookup.chrome.json"
+            },
+            "shape": [
+              9,
+              4096
+            ]
+          },
+          "target": {
+            "dtype": "torch.bfloat16",
+            "exact_to_local_parameter": true,
+            "input_device": "cuda:0",
+            "output_device": "cuda:0",
+            "per_vector_bytes": 8192,
+            "probe": {
+              "evidence": "DIAGNOSTIC_CUPTI",
+              "kernels": [
+                {
+                  "device_index": 0,
+                  "name": "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)"
+                }
+              ],
+              "trace_file": "target_local_lookup.chrome.json"
+            },
+            "shape": [
+              9,
+              4096
+            ]
+          }
+        },
+        "method": "dflash",
+        "peer_buffer": "PeerBuffer",
+        "placement": {
+          "draft": {
+            "embedding": {
+              "cuda_device": "cuda:1",
+              "dtype": "torch.bfloat16",
+              "name": "model.embed_tokens.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 1,
+              "sha256": "458b4af1d22ed8d7d12235ed5249a4606c7606e35e775e7ea2244ba623b0312e",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            },
+            "lm_head": {
+              "cuda_device": "cuda:1",
+              "dtype": "torch.bfloat16",
+              "name": "lm_head.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 1,
+              "sha256": "6e46ee56769d64b9a338f350100bdfca5f26a91c3fb5bf479ffcb36c733f7939",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            }
+          },
+          "target": {
+            "embedding": {
+              "cuda_device": "cuda:0",
+              "dtype": "torch.bfloat16",
+              "name": "model.embed_tokens.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 0,
+              "sha256": "458b4af1d22ed8d7d12235ed5249a4606c7606e35e775e7ea2244ba623b0312e",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            },
+            "lm_head": {
+              "cuda_device": "cuda:0",
+              "dtype": "torch.bfloat16",
+              "name": "lm_head.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 0,
+              "sha256": "6e46ee56769d64b9a338f350100bdfca5f26a91c3fb5bf479ffcb36c733f7939",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            }
+          }
+        },
+        "target_gpu": 0,
+        "target_unique_parameter_bytes": 16381470720
+      },
+      "status": "ALREADY_REPLICATED_LOCAL_EMBEDDING"
+    },
+    "eagle3": {
+      "hardware_proof": {
+        "draft": {
+          "cuda_ordinal": 1,
+          "lookup_kernels": {
+            "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)": 1
+          },
+          "proposal_embedding_fusions": {
+            "initial": {},
+            "recurrent": {}
+          },
+          "proposal_matches": {
+            "initial": {
+              "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)": 8
+            },
+            "recurrent": {
+              "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)": 8
+            }
+          }
+        },
+        "target": {
+          "cuda_ordinal": 0,
+          "lookup_kernels": {
+            "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)": 1
+          },
+          "proposal_embedding_fusions": {
+            "initial": {},
+            "recurrent": {}
+          },
+          "proposal_matches": {
+            "initial": {},
+            "recurrent": {}
+          }
+        }
+      },
+      "raw_packet_receipt": "/home/esjung/external/pvd-embedding-replication-20261214/runs/eagle3_graph_audit/pv_d/packet_fields.jsonl",
+      "raw_pointer_receipt": "/home/esjung/external/pvd-embedding-replication-20261214/runs/eagle3_graph_audit/pv_d/runtime_embedding_audit.json",
+      "runtime": {
+        "after_warmup_memory": {
+          "cuda:0": {
+            "allocated": 41923552256,
+            "max_allocated": 42800030720,
+            "reserved": 43392172032
+          },
+          "cuda:1": {
+            "allocated": 3189195264,
+            "max_allocated": 4664471552,
+            "reserved": 3342860288
+          }
+        },
+        "draft_gpu": 1,
+        "draft_has_own_embed_tokens": false,
+        "draft_has_own_lm_head": true,
+        "draft_unique_parameter_bytes": 2043963392,
+        "equal_embedding_weights": true,
+        "equal_lm_heads": false,
+        "equal_lookup_outputs_on_probe_ids": true,
+        "graph_state": {
+          "decode_cudagraph_manager": {
+            "graphs": 9,
+            "mode": "FULL_DECODE_ONLY"
+          },
+          "prefill_cudagraph_manager": {
+            "graphs": 25,
+            "mode": "FULL_AND_PIECEWISE"
+          },
+          "target": {
+            "graphs": 25,
+            "mode": "FULL_AND_PIECEWISE"
+          }
+        },
+        "lookup_checks": {
+          "draft": {
+            "dtype": "torch.bfloat16",
+            "exact_to_local_parameter": true,
+            "input_device": "cuda:1",
+            "output_device": "cuda:1",
+            "per_vector_bytes": 8192,
+            "probe": {
+              "evidence": "DIAGNOSTIC_CUPTI",
+              "kernels": [
+                {
+                  "device_index": 1,
+                  "name": "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)"
+                }
+              ],
+              "trace_file": "draft_local_lookup.chrome.json"
+            },
+            "shape": [
+              9,
+              4096
+            ]
+          },
+          "target": {
+            "dtype": "torch.bfloat16",
+            "exact_to_local_parameter": true,
+            "input_device": "cuda:0",
+            "output_device": "cuda:0",
+            "per_vector_bytes": 8192,
+            "probe": {
+              "evidence": "DIAGNOSTIC_CUPTI",
+              "kernels": [
+                {
+                  "device_index": 0,
+                  "name": "void at::native::(anonymous namespace)::indexSelectSmallIndex<c10::BFloat16, long, unsigned int, 2, 2, -2>(at::cuda::detail::TensorInfo<c10::BFloat16, unsigned int>, at::cuda::detail::TensorInfo<c10::BFloat16 const, unsigned int>, at::cuda::detail::TensorInfo<long const, unsigned int>, int, int, unsigned int, long)"
+                }
+              ],
+              "trace_file": "target_local_lookup.chrome.json"
+            },
+            "shape": [
+              9,
+              4096
+            ]
+          }
+        },
+        "method": "eagle3",
+        "peer_buffer": "PeerBuffer",
+        "placement": {
+          "draft": {
+            "embedding": {
+              "cuda_device": "cuda:1",
+              "dtype": "torch.bfloat16",
+              "name": "model.embed_tokens.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 1,
+              "sha256": "458b4af1d22ed8d7d12235ed5249a4606c7606e35e775e7ea2244ba623b0312e",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            },
+            "lm_head": {
+              "cuda_device": "cuda:1",
+              "dtype": "torch.bfloat16",
+              "name": "lm_head.weight",
+              "parameter_bytes": 262144000,
+              "physical_gpu": 1,
+              "sha256": "8b31aaa2d88b6b9dc844dc413b6cd1f0e78ab166b19d27aaa83ce34b57193552",
+              "shape": [
+                32000,
+                4096
+              ],
+              "storage_bytes": 262144000
+            }
+          },
+          "target": {
+            "embedding": {
+              "cuda_device": "cuda:0",
+              "dtype": "torch.bfloat16",
+              "name": "model.embed_tokens.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 0,
+              "sha256": "458b4af1d22ed8d7d12235ed5249a4606c7606e35e775e7ea2244ba623b0312e",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            },
+            "lm_head": {
+              "cuda_device": "cuda:0",
+              "dtype": "torch.bfloat16",
+              "name": "lm_head.weight",
+              "parameter_bytes": 1244659712,
+              "physical_gpu": 0,
+              "sha256": "6e46ee56769d64b9a338f350100bdfca5f26a91c3fb5bf479ffcb36c733f7939",
+              "shape": [
+                151936,
+                4096
+              ],
+              "storage_bytes": 1244659712
+            }
+          }
+        },
+        "target_gpu": 0,
+        "target_unique_parameter_bytes": 16381470720
+      },
+      "status": "ALREADY_REPLICATED_LOCAL_EMBEDDING"
+    }
+  }
+}
