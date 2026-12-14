@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from .evaluation import memory_telemetry, prefill_intervals, table_capacity, tail_ci
 from .events import BufferedSink
+from .external_results import official_scope_status
 from .routing import Router
 from .selection import POLICIES, choose, points_at, qualified
 from .serve import DeferredChoice
@@ -35,6 +36,13 @@ class PolicyTests(unittest.TestCase):
         with patch(memory_telemetry.__module__+".read",side_effect=incomplete):
             self.assertEqual(memory_telemetry(Path("device_memory.json"),[]),
                              ({},"HOLD_TELEMETRY_FILE"))
+
+    def test_reference_matrix_distinguishes_skips_holds_and_runs(self):
+        self.assertEqual(official_scope_status([{"evidence":"NOT_RUN"}]),"NOT_RUN")
+        self.assertEqual(official_scope_status([{"evidence":"HOLD_ENVIRONMENT"}]),
+                         "HOLD_ENVIRONMENT")
+        self.assertEqual(official_scope_status([{"evidence":"REFERENCE_ONLY"}]),
+                         "REFERENCE_SCOPE_ONLY")
 
     def test_hswa_uses_latency_when_aggregate_capacity_prefers_another_k(self):
         agg=Router(self.plan,"aggregate",self.fit,47)

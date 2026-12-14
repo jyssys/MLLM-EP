@@ -59,6 +59,17 @@ def revisions(previous):
                    phase_x_status=prior,common_platform=False)
 
 
+def official_scope_status(runs):
+    """Do not count a time-reserve skip as an executed reference."""
+    states={r["evidence"] for r in runs}-{"NOT_RUN"}
+    if not states:
+        return "NOT_RUN"
+    if all(s.startswith("HOLD_") for s in states):
+        return "HOLD_CORRECTNESS" if "HOLD_CORRECTNESS" in states else (
+            next(iter(states)) if len(states)==1 else "HOLD_RUNTIME_OR_MEASUREMENT")
+    return "REFERENCE_SCOPE_ONLY"
+
+
 def matrix(raw, refs, serving, out):
     observed=defaultdict(list)
     for r in refs:
@@ -83,7 +94,7 @@ def matrix(raw, refs, serving, out):
         for n in (2,3,4,5,8):
             if system in SYSTEMS:
                 runs=observed[system,n]
-                results.append(dict(system=system,gpus=n,evidence="REFERENCE_SCOPE_ONLY" if runs else "NOT_RUN",
+                results.append(dict(system=system,gpus=n,evidence=official_scope_status(runs),
                                     same_contract=False,attempts=runs))
                 continue
             supported=keys[system].get(n)
@@ -103,7 +114,8 @@ def matrix(raw, refs, serving, out):
 def analyze(raw,previous,out,serving=None):
     out.mkdir()
     receipts, refs=external(raw)
-    for run in replay_records(raw):
+    launches={r["name"]:r for r in replay_records(raw)}
+    for run in launches.values():
         if run["name"]=="official_xi_starsd":
             result, online=star_reference(raw,run)
             receipts.append(result)
@@ -119,7 +131,8 @@ def analyze(raw,previous,out,serving=None):
                           lambda r:(r["id"],r["prompt_sha256"])) | dict(
                               source_sha256={str(p):digest(p) for p in ar})
     for item in receipts:
-        item.update(compare_to_native=False)
+        item.update(compare_to_native=False,
+                    launch_state=launches.get(item["run"],{}).get("status"))
         if item["system"]=="MineDraft" and item.get("role")!="ar" and item.get("independent_ar_checks"):
             prior=item["evidence"]
             independent=[x for x in item["independent_ar_checks"] if x["same_graph_mode"]]
